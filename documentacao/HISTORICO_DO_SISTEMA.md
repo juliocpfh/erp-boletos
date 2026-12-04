@@ -28,7 +28,7 @@ Documento de 24/11/2026 (pedido C5 de 24/11). Ele junta, por assunto, tudo o que
 - **18 a 21/11:** comunicado de contatos, regras especiais por contrato, mutirão de 19/11 (345 erros corrigidos), decisão "**não existe pagamento em parte**" (20/11), boleto do saldo da saída, 14 decisões do dono de 21/11.
 - **21 a 23/11:** assinatura digital com o certificado da ANK (funcionou e foi conferida em 24/11); "Dados e backup" vira **Sistema**.
 - **24/11:** vários ajustes no mesmo boleto (#364) e os pedidos novos (boletos quebrados, termo de aceite da reserva, visual da assinatura, modelos em PDF, estes três documentos).
-- **Parado por fora:** o banco C6 (as chaves não chegaram) e a CBS 2027 (espera o Senado, até 15/12/2026).
+- **Parado por fora:** o banco C6 (as chaves não chegaram) e a CBS 2027 (espera o Senado, até 22/12/2026; `CBS_2027.md`).
 - **Parado esperando você:** termo de aceite da reserva (falta confirmar os 40% e o "documento falso"), taxas extras (este pacote), seguro fiança (tirar ou não).
 - **Nunca feito:** proprietário de terceiros com repasse, NF pelo sistema do governo (2027), botão de assinar no contrato, aditivos e carta de reajuste.
 
@@ -95,7 +95,7 @@ Documento de 24/11/2026 (pedido C5 de 24/11). Ele junta, por assunto, tudo o que
 - **Boletos alterados à mão antes de 24/11/2026** — existe em parte: não se sabe quais campos foram digitados, então ficam como estão e só ganham aviso quando o IPTU ou o seguro não batem com o cadastro.
 - **Régua com contato automático** (pedido futuro do dono de 07/11) — existe em parte: os prazos e as mensagens são escolhidos em Regras, e os e-mails são preparados, mas tudo depende da autorização do administrador (o envio direto vem desligado). Envio sozinho não existe, por decisão dele.
 - **NF pelo sistema do governo em 2027** — não existe: nada no código sobre NFS-e nacional; o sistema do governo ainda não foi definido.
-- **CBS 2027 nos impostos da NF** — não existe: a palavra CBS não aparece no código. Espera a alíquota do Senado (até 15/12/2026) e as respostas do contador.
+- **CBS 2027 nos impostos da NF** — não existe: a palavra CBS não aparece no código. Espera a alíquota do Senado (até 22/12/2026) e as respostas do contador. **NFS-e nacional obrigatória na locação desde 01/01/2027** e o sistema não emite (pesquisa de 03/12, `CBS_2027.md`).
 - **NF com a divisão ANK/JCK da data do pagamento** (mutirão 3000, Regras 45) — não existe: a NF usa a divisão de hoje (imóvel 100% ANK em 10/03, mudado depois para 50/50, sairia em duas NFs de R$ 900,00). Ficou como "futuro".
 - **Tela de ressarcimento barrar mês em acordo** — não feito (2ª rodada de 16/11, ROTINA_DE_MELHORIA.md).
 - **Pendências da importação de 2026** — ficaram como alertas "A verificar" em 5 contratos (aditivo, nome, CPF e número de NF a conferir, data de saída). Os pagamentos de mar–jun de um boleto de controle nunca foram lançados por falta de dados.
@@ -252,7 +252,7 @@ Documento de 24/11/2026 (pedido C5 de 24/11). Ele junta, por assunto, tudo o que
 - ⚠ Fontes discordam: a memória `regras-configuraveis.md` diz que as Regras do sistema foram feitas "sem PR" (só um registro de 12/11). Na verdade entraram pela PR #201, juntada em 12/11/2026.
 
 ### Pela metade ou nunca feito
-- **CBS 2027 nos impostos** — não existe. Conferido: a aba Impostos (`IMPOSTOS`, `regras.js`) só tem PIS/COFINS 3,65%, IRPJ e CSLL; a palavra "CBS" não aparece no código. Parou de propósito: falta a alíquota final do Senado (prazo até 15/12/2026; tema volta em 16/12/2026). Também falta a resposta do contador sobre contratos antigos ficarem em 3,65%, e decidir se o aluguel passa a ser "valor + CBS". Estimativa já dada ao dono: aluguel residencial de R$ 3.000,00 → (3.000 − 600) × 3,39% ≈ R$ 81,00 (hoje R$ 109,50).
+- **CBS 2027 nos impostos** — não existe. Conferido: a aba Impostos (`IMPOSTOS`, `regras.js`) só tem PIS/COFINS 3,65%, IRPJ e CSLL; a palavra "CBS" não aparece no código. Parou de propósito: falta a alíquota final do Senado (prazo até 22/12/2026, Agência Senado; tema volta em 16/12/2026; pesquisa de 03/12 em `CBS_2027.md`). Também falta a resposta do contador sobre contratos antigos ficarem em 3,65%, e decidir se o aluguel passa a ser "valor + CBS". Estimativa já dada ao dono: aluguel residencial de R$ 3.000,00 → (3.000 − 600) × 3,39% ≈ R$ 81,00 (hoje R$ 109,50).
 - **Multa de saída, aviso prévio e prazo da vistoria de saída como regra escolhida** (C3, C4, C6 de `REGRAS_CONFIGURAVEIS.md`) — existem em parte. Estão escritos no texto dos modelos de contrato, que o dono pode editar, mas não entraram na lista de regras (conferido em `config-regras.js`). O documento diz que "ficam com outras sessões" e nenhuma sessão os transformou em regra.
 - **Assinatura digital no contrato, nos termos aditivos e na carta de reajuste** — não existe. Conferido: a assinatura (`assinatura.js`) só liga os recibos e termos de quitação. Fica para quando o dono pedir (`PENDENCIAS_DO_DONO.md`, item 2.5).
 - **Cláusulas de taxas e cobranças extras** (despesas de cobrança, visita perdida, serviço extra pedido pelo inquilino) — não existe. A pesquisa de 21/11 foi entregue no chat. Falta o dono decidir se o Claude escreve as cláusulas para o advogado conferir ou se calcula quanto embutir no aluguel (`PENDENCIAS_DO_DONO.md`, item 6 e item C4 de 24/11).
@@ -463,7 +463,7 @@ Junta as listas dos sete assuntos, sem repetir. **Quem faz:** "Claude" (programa
 6. [x] **Claude:** **visual da assinatura digital** (pedido C1): página de assinatura mais bonita e o selo no campo "assinatura" do documento. (Feito em 24/11, PR #369.)
 7. [ ] **Você:** **renovar o certificado da ANK antes de 02/01/2027** (o aviso começa em 03/12/2026). Sem ele, a assinatura para.
 8. [ ] **Você:** ligar a **verificação em duas etapas e a proteção da branch principal no GitHub** (`SEGURANCA.md`, bloco 2). Quem tomar a conta pode trocar o site.
-9. [ ] **Você + contador → Claude:** **CBS 2027** nos impostos a partir de 01/2027. O Senado decide até 15/12/2026; em 16/12 responder as 4 pendências e confirmar com um exemplo em reais.
+9. [ ] **Você + contador → Claude:** **CBS 2027** nos impostos a partir de 01/2027. O Senado decide até 22/12/2026; em 16/12 responder as 4 pendências e confirmar com um exemplo em reais.
 10. [ ] **Você:** **conferir o que mudou** (`CONFERIR_O_QUE_MUDOU.md`), começando pelas páginas de Sistema e pelos boletos.
 11. [ ] **Você:** decidir as **taxas extras** (`TAXAS_COBRAVEIS.md`); depois o Claude escreve as cláusulas para o advogado. Já decidido em 24/11: tarifa do boleto **sempre cobrada** (o Claude volta a cláusula ao modelo de contrato), empresa é **locadora direta**, reserva fica 100% com a empresa na desistência (PR #372).
 11b. [x] **Claude:** **honorários e despesas de cobrança** no sistema (sugestão em `TAXAS_COBRAVEIS.md`, item 6: regra do percentual, botão "Passar para cobrança", linhas no acordo e no cálculo final, despesas com comprovante), depois da resposta do dono. (Feito em 24–25/11, PR #415: só no acordo e no cálculo final.)
