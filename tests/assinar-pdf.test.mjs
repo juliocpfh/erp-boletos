@@ -213,7 +213,7 @@ test('certificado no PC: guarda cifrado (aqui de mentira), recusa vencido e senh
   const proteger = (t) => `cifrado(${t})`;
   assert.throws(() => CERT.guardarCertificado({ pfx: 'QUJD', senha: '' }, env, { dados, proteger }), /senha do certificado/);
   assert.throws(() => CERT.guardarCertificado({ pfx: 'QUJD', senha: 'x' }, env, { dados: () => ({ ...dados(), validade: '2025-01-01' }), proteger, hoje: '2026-11-21' }), /venceu em 01\/01\/2025/);
-  assert.deepEqual(CERT.guardarCertificado({ pfx: 'QUJD', senha: 'segredo' }, env, { dados, proteger, hoje: '2026-11-21' }), dados());
+  assert.deepEqual(CERT.guardarCertificado({ pfx: 'QUJD', senha: 'segredo' }, env, { dados, proteger, hoje: '2026-11-21' }), { ...dados(), principal: true });
   const guardado = fs.readFileSync(path.join(env.IMOVEIS_CONFIG, 'certificado.json'), 'utf8');
   assert.ok(!guardado.includes('"segredo"') && guardado.includes(`cifrado(${Buffer.from('segredo').toString('base64')})`), 'a senha só vai cifrada (em base64 por dentro, para não perder espaço nas pontas)');
   assert.equal(CERT.resumoDoCertificado(env).cnpj, '11.222.333/0001-81');

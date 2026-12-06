@@ -14,7 +14,8 @@ import { fileURLToPath } from 'node:url';
 import { ARQUIVO_REGISTRO, EXE, PASTA_COPIA, principal } from './atualizador.mjs';
 import { ICONE_ICO, NOME_ICONE } from './icone.mjs';
 import { receberDoSistema } from './certificado-local.mjs';
-import { assinarFila, informarNuvem, janelaDoCertificado, lerCertificado, resumoDoCertificado } from './certificado.mjs';
+import { assinarFila, informarNuvem, janelaDoCertificado, lerCertificado, lerCertificados, resumoDoCertificado, resumoDosOutros } from './certificado.mjs';
+import { rodadaNfse } from './nfse.mjs';
 
 export { NOME_ICONE };import { ARQUIVO_CONFIG, lerLigacao, pastaConfig } from './ligar.mjs';
 import { NOME_NOVO, NOME_TRAVA, NOME_VELHO, seAtualizar } from './se-atualizar.mjs';
@@ -557,8 +558,8 @@ export async function executar(args = [], { env = process.env, dizer = console.l
       try { lig = lerLig(env); } catch { /* crachá que não abre nesta conta do Windows: o site manda ligar de novo */ }
       // a nuvem fica sabendo antes da resposta à tela: a caixa do certificado já mostra o certo quando a janela fecha
       const r = await receberCert({ env, ligacao: lig, relerLigacao: () => lerLig(env),
-        aoInstalar: async (l) => { const tarefa = !EXE || criarTarefaDaAssinatura(env, { rodar: rodarTarefas }); if (l) await informar(l, resumoDoCertificado(env), { versao }); return tarefa; },
-        aoRemover: async (l) => { if (l) await informar(l, null, { versao }); } });
+        aoInstalar: async (l) => { const tarefa = !EXE || criarTarefaDaAssinatura(env, { rodar: rodarTarefas }); if (l) await informar(l, resumoDoCertificado(env), { versao, outros: resumoDosOutros(env) }); return tarefa; },
+        aoRemover: async (l) => { if (l) await informar(l, resumoDoCertificado(env), { versao, outros: resumoDosOutros(env) }); } });
       if (r.situacao === 'removido') return 0;
       if (r.situacao !== 'instalado') return 0;
       return await rodadaDeAssinatura({ env, dizer, lerLig, lerCert, assinar: assinarFilaFn, versao });
@@ -603,15 +604,25 @@ export async function executar(args = [], { env = process.env, dizer = console.l
  * Uma rodada da assinatura digital (--assinar, a cada minuto): sem certificado, sai na hora (0) sem ir à internet; com ele,
  * assina a fila da nuvem. Devolve 0 (ok) ou 1 (falhou: sem internet, computador desligado do sistema).
  */
-export async function rodadaDeAssinatura({ env = process.env, dizer = console.log, lerLig = lerLigacao, lerCert = lerCertificado, assinar = assinarFila, versao = '' } = {}) {
-  if (!resumoDoCertificado(env)) return 0;
+export async function rodadaDeAssinatura({ env = process.env, dizer = console.log, lerLig = lerLigacao, lerCert = lerCertificado, assinar = assinarFila, versao = '', nfse = rodadaNfse, lerCerts = lerCertificados } = {}) {
+  const temPrincipal = !!resumoDoCertificado(env);
+  const outros = resumoDosOutros(env);
+  if (!temPrincipal && !outros.length) return 0;
   const lig = lerLig(env);
   if (!lig) { dizer('Assinatura digital: este computador não está ligado ao sistema.'); return 1; }
+  let falhou = 0;
+  if (temPrincipal) {
+    try {
+      const r = await assinar(lig, lerCert(env), { versao, outros });
+      if (r.assinados || r.erros.length) dizer(`Assinatura digital: ${r.assinados} documento(s) assinado(s)${r.erros.length ? `; não assinados: ${r.erros.join('; ')}` : ''}.`);
+    } catch (e) { dizer(`Assinatura digital: ${e.message}`); falhou = 1; }
+  }
+  // NFS-e nacional (06/12/2026): a fila das notas, com o certificado de cada empresa (sem pedido na fila, só a consulta)
   try {
-    const r = await assinar(lig, lerCert(env), { versao });
-    if (r.assinados || r.erros.length) dizer(`Assinatura digital: ${r.assinados} documento(s) assinado(s)${r.erros.length ? `; não assinados: ${r.erros.join('; ')}` : ''}.`);
-    return 0;
-  } catch (e) { dizer(`Assinatura digital: ${e.message}`); return 1; }
+    const r = await nfse(lig, lerCerts(env), { versao });
+    if (r.feitos || r.erros.length) dizer(`NFS-e: ${r.feitos} pedido(s) atendido(s)${r.erros.length ? `; com erro: ${r.erros.join('; ')}` : ''}.`);
+  } catch (e) { dizer(`NFS-e: ${e.message}`); falhou = 1; }
+  return falhou;
 }
 
 // no .exe quem chama é a entrada gerada por tools/gerar-exe.mjs; pelo Node: node programa.mjs --ajuda

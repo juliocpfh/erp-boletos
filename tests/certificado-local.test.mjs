@@ -80,7 +80,7 @@ test('instala uma vez: devolve os dados sem a senha, cria a tarefa e fecha a por
   const recebidos = [];
   let tarefas = 0;
   const { porta, fim } = await abrir({ guardar: (d) => { recebidos.push(d); return DADOS; }, aoInstalar: () => { tarefas += 1; return true; } });
-  assert.deepEqual((await pedir(porta)).dados, { programa: CL.IDENTIDADE, ligado: true, atual: null });
+  assert.deepEqual((await pedir(porta)).dados, { programa: CL.IDENTIDADE, ligado: true, atual: null, outros: [] });
   const r = await instalar(porta, { corpo: JSON.stringify({ pfx: PFX, senha: ' çã segredo ' }) });
   assert.deepEqual(r.dados, { ...DADOS, tarefa: true });
   assert.deepEqual(recebidos, [{ pfx: PFX, senha: ' çã segredo ' }]);
@@ -117,7 +117,7 @@ test('tentativas erradas têm limite; segundo clique não derruba quem já esper
 test('site: o arquivo e a senha vão só para 127.0.0.1, sem cookie e sem seguir redirecionamento', async () => {
   const chamadas = [];
   const buscar = async (url, op) => { chamadas.push({ url, op }); return Response.json({ programa: CP.IDENTIDADE, ligado: true, ...DADOS, tarefa: true }); };
-  assert.deepEqual(await CP.programaEsperando({ buscar }), { ligado: true, atual: null });
+  assert.deepEqual(await CP.programaEsperando({ buscar }), { ligado: true, atual: null, outros: [] });
   await CP.entregarCertificado(new File([Buffer.from([0, 255, 128, 7])], 'empresa.PFX'), 'ção', { buscar });
   for (const { url, op } of chamadas) {
     assert.ok(url.startsWith(`http://127.0.0.1:${CL.PORTA}/`), url);
@@ -303,7 +303,7 @@ test('--certificado-sistema: anexar e remover avisam a nuvem antes de responder 
     const porta = new Promise((ok) => { aberto = ok; });
     const rodando = P.executar(['--certificado-sistema'], { env, dizer: () => {}, lerLig: () => LIGACAO, lerCert: () => DADOS, informar,
       assinarFilaFn: async () => ({ assinados: 0, erros: [] }),
-      receberCert: (op) => CL.receberDoSistema({ ...op, porta: 0, parado: 3000, guardar: () => DADOS, remover: () => {}, aoAbrir: aberto }) });
+      receberCert: (op) => CL.receberDoSistema({ ...op, porta: 0, parado: 3000, guardar: () => DADOS, remover: () => fs.rmSync(path.join(env.IMOVEIS_CONFIG, CT.ARQUIVO_CERTIFICADO), { force: true }), aoAbrir: aberto }) });
     const p = await porta;
     const r = await pedir(p, { metodo: 'POST', caminho, corpo, cab: { 'Content-Type': 'application/json' } });
     assert.equal(r.status, 200, caminho);
@@ -317,8 +317,8 @@ test('resumo do certificado para a nuvem: só o que aparece na tela; a nuvem lim
   const cert = { ...DADOS, pfx: 'SEGREDO-DO-ARQUIVO', senha: 'SEGREDO-DA-SENHA', emissor: 'AC TESTE', instalado_em: '2026-11-22T20:00:00.000Z' };
   const b64 = CT.resumoParaNuvem(cert, 'PC DA ANK');
   assert.doesNotMatch(Buffer.from(b64, 'base64').toString(), /SEGREDO/, 'nunca o arquivo nem a senha');
-  assert.deepEqual(N.lerResumoCertificado(b64), { computador: 'PC DA ANK', certificado: { nome: 'ANK TESTE LTDA', cnpj: '11.222.333/0001-81', validade: '2099-01-01', emissor: 'AC TESTE', instalado_em: '2026-11-22T20:00:00.000Z' } });
-  assert.deepEqual(N.lerResumoCertificado(CT.resumoParaNuvem(null, 'PC')), { computador: 'PC', certificado: null }, 'removido');
+  assert.deepEqual(N.lerResumoCertificado(b64), { computador: 'PC DA ANK', certificado: { nome: 'ANK TESTE LTDA', cnpj: '11.222.333/0001-81', validade: '2099-01-01', emissor: 'AC TESTE', instalado_em: '2026-11-22T20:00:00.000Z' }, outros: [] });
+  assert.deepEqual(N.lerResumoCertificado(CT.resumoParaNuvem(null, 'PC')), { computador: 'PC', certificado: null, outros: [] }, 'removido');
   const nome = 'ADMINISTRAÇÃO <b>X</b>';
   assert.equal(N.lerResumoCertificado(CT.resumoParaNuvem({ ...cert, nome }, '')).certificado.nome, 'ADMINISTRAÇÃO  b X /b', 'sem < >');
   for (const ruim of ['', 'nao-e-base64!', Buffer.from('{"certificado":{"nome":"X","validade":"amanha"}}').toString('base64'), 'A'.repeat(2001)]) assert.equal(N.lerResumoCertificado(ruim), undefined, ruim.slice(0, 20));

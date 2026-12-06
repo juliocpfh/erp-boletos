@@ -403,7 +403,7 @@ export function inserirAssinatura({ pdf, inicio, fim }, der) {
 // ---------------------------------------------------------------------------
 // O PowerShell 5.1 lê e escreve na página de código antiga (850): tudo vai e volta só em ASCII. Senha com acento vai como \uXXXX
 // no JSON e os textos do certificado voltam em base64 do UTF-8.
-const jsonAscii = (dados) => JSON.stringify(dados).replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
+export const jsonAscii = (dados) => JSON.stringify(dados).replace(/[\u007f-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'));
 const TEMPO_WINDOWS = 60000; // um PowerShell preso não pode segurar o programa para sempre
 const ERROS_CERTIFICADO = {
   CERT_SENHA: 'A senha do certificado não confere.',
@@ -411,8 +411,8 @@ const ERROS_CERTIFICADO = {
   CERT_SEM_CHAVE: 'O arquivo não tem a chave do certificado: use o .pfx completo (A1) que a certificadora entregou.',
 };
 
-function powershell(script, entrada) {
-  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], { input: entrada, encoding: 'utf8', windowsHide: true, maxBuffer: 64 * 1024 * 1024, timeout: TEMPO_WINDOWS });
+export function powershell(script, entrada, { tempo = TEMPO_WINDOWS } = {}) {
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script], { input: entrada, encoding: 'utf8', windowsHide: true, maxBuffer: 64 * 1024 * 1024, timeout: tempo });
   if (r.error || r.status !== 0) {
     const erro = /ERRO:([A-Za-z0-9+/=]+)$/.exec(String(r.stdout || '').trim());
     if (erro) throw new Error(`O Windows não conseguiu usar o certificado (${Buffer.from(erro[1], 'base64').toString('utf8').replace(/\s+/g, ' ').trim().slice(0, 300)}).`);
@@ -426,7 +426,7 @@ function powershell(script, entrada) {
 }
 
 // carrega o .pfx (o certificado com a chave e a cadeia que vier junto) sem gravar a chave no Windows
-const PS_CERTIFICADO = `trap { [Console]::Out.Write('ERRO:' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([string]$_.Exception.GetBaseException().Message))); exit 4 };
+export const PS_CERTIFICADO = `trap { [Console]::Out.Write('ERRO:' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes([string]$_.Exception.GetBaseException().Message))); exit 4 };
 $j = [Console]::In.ReadToEnd() | ConvertFrom-Json; Add-Type -AssemblyName System.Security;
 $col = New-Object System.Security.Cryptography.X509Certificates.X509Certificate2Collection;
 try { $col.Import([Convert]::FromBase64String($j.pfx), $j.senha, [System.Security.Cryptography.X509Certificates.X509KeyStorageFlags]::Exportable) }

@@ -4,7 +4,7 @@
 // Segurança: só aceita o Host daqui e a origem exata do site em que o computador está ligado (um outro site pode até acordar o
 // programa, mas não lê nem grava nada), só JSON pequeno, poucas tentativas, e fecha depois de instalar ou de ficar parado.
 import http from 'node:http';
-import { apagarCertificado, guardarCertificado, MAX_PFX, resumoDoCertificado } from './certificado.mjs';
+import { apagarCertificado, guardarCertificado, MAX_PFX, resumoDoCertificado, resumoDosOutros } from './certificado.mjs';
 import { SITE_PADRAO } from './ligar.mjs';
 
 /** A mesma de docs/js/certificado-pc.js (tests/certificado-local.test.mjs confere). */
@@ -21,7 +21,7 @@ export const MAX_TENTATIVAS = 10;
  * tarefa da assinatura e avisa a nuvem, e devolve se a tarefa ficou criada; `aoRemover(lig)`: avisa a nuvem. Os dois rodam ANTES
  * da resposta: quando a janela fecha, a caixa do certificado (que lê a nuvem) já mostra o certo.
  */
-export function receberDoSistema({ env = process.env, ligacao = null, relerLigacao = () => null, guardar = guardarCertificado, resumo = resumoDoCertificado,
+export function receberDoSistema({ env = process.env, ligacao = null, relerLigacao = () => null, guardar = guardarCertificado, resumo = resumoDoCertificado, outros = resumoDosOutros,
   remover = apagarCertificado, aoInstalar = () => true, aoRemover = () => {}, porta = PORTA, parado = TEMPO_PARADO, aoAbrir = () => {} } = {}) {
   let lig = ligacao;
   const origemDoSite = () => {
@@ -58,15 +58,20 @@ export function receberDoSistema({ env = process.env, ligacao = null, relerLigac
       if (acabou) return responder(409, { erro: 'O programa já terminou. Clique no botão de novo.' });
       if (req.method === 'GET' && req.url === '/estado') {
         adiar();
-        let atual = null;
-        try { atual = resumo(env); } catch { /* arquivo estragado: instalar de novo conserta */ }
-        return responder(200, { programa: IDENTIDADE, ligado: !!lig, atual });
+        let atual = null; let demais = [];
+        try { atual = resumo(env); demais = outros(env); } catch { /* arquivo estragado: instalar de novo conserta */ }
+        // `outros`: os certificados das outras empresas (NFS-e nacional, 06/12/2026)
+        return responder(200, { programa: IDENTIDADE, ligado: !!lig, atual, outros: demais });
       }
       if (req.method === 'POST' && req.url === '/remover' && /^application\/json\b/.test(req.headers['content-type'] || '')) {
         if (!lig) return responder(409, { erro: 'Este computador ainda não está ligado ao sistema.' });
+        // com o CNPJ de outra empresa, só o dela sai (o corpo é pequeno: { cnpj })
+        let cnpj = '';
+        try { const partes = []; let tam = 0; for await (const p of req) { tam += p.length; if (tam > 1024) throw new Error('grande'); partes.push(p); } cnpj = String(JSON.parse(Buffer.concat(partes).toString('utf8') || '{}').cnpj || '').replace(/\D/g, ''); } catch { cnpj = ''; }
+        if (cnpj && !/^\d{14}$/.test(cnpj)) cnpj = '';
         let tinha = null;
-        try { tinha = resumo(env); } catch { /* estragado: remove assim mesmo */ }
-        try { remover(env); } catch (e) { return responder(500, { erro: `Não consegui remover o certificado deste computador (${e.code || e.message}).` }); }
+        try { tinha = cnpj ? outros(env).find((c) => String(c.cnpj || '').replace(/\D/g, '') === cnpj) || resumo(env) : resumo(env); } catch { /* estragado: remove assim mesmo */ }
+        try { remover(env, cnpj); } catch (e) { return responder(500, { erro: `Não consegui remover o certificado deste computador (${e.code || e.message}).` }); }
         acabou = true;
         try { await aoRemover(lig); } catch { /* sem internet: a rodada seguinte conta */ }
         return responder(200, { removido: true, tinha: !!tinha }, () => fechar('removido'));

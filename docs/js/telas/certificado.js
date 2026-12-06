@@ -31,6 +31,7 @@ function abrirJanela(modo = 'anexar') {
         </fieldset>
       </form>
       <p data-remover-area hidden><button type="button" class="perigo pequeno" data-remover>Remover o certificado deste computador</button></p>
+      <div data-outros-area hidden></div>
     </div>
     <div class="acoes" style="justify-content:flex-end"><button type="button" class="secundario" data-fechar>Fechar</button></div>`;
 
@@ -58,6 +59,18 @@ function abrirJanela(modo = 'anexar') {
     } catch (e) { dizer(esc(e.message), 'perigo'); botaoRemover.disabled = false; campos.disabled = false; }
   };
   areaRemover.querySelector('button').addEventListener('click', remover);
+  // certificados das outras empresas (NFS-e nacional, 06/12/2026): cada um sai sozinho, sem mexer na assinatura dos recibos
+  const areaOutros = dlg.querySelector('[data-outros-area]');
+  const mostrarOutros = (outros) => {
+    areaOutros.hidden = !outros.length;
+    areaOutros.innerHTML = outros.length ? `<p class="suave">Também neste computador, só para a nota fiscal nacional (NFS-e):</p>${outros.map((o, i) => `<p>${descricao(o)} <button type="button" class="perigo pequeno" data-remover-outro="${i}">Remover</button></p>`).join('')}` : '';
+    areaOutros.querySelectorAll('[data-remover-outro]').forEach((b) => b.addEventListener('click', async () => {
+      const o = outros[Number(b.dataset.removerOutro)];
+      if (!(await confirmar(`O certificado de ${o.nome} sai deste computador e as notas fiscais nacionais dessa empresa deixam de ser emitidas aqui. Para voltar, anexe de novo.`, { titulo: 'Remover o certificado?', sim: 'Remover', forte: true }))) return;
+      b.disabled = true;
+      try { await CP.removerCertificado({ cnpj: o.cnpj }); b.closest('p').remove(); dizer(`Certificado de ${esc(o.nome)} removido deste computador.`, 'ok'); } catch (e) { dizer(esc(e.message), 'perigo'); b.disabled = false; }
+    }));
+  };
   dlg.querySelector('[data-fechar]').addEventListener('click', () => dlg.close());
   // ao fechar, a página se redesenha: a caixa mostra o certificado e a assinatura como ficaram
   dlg.addEventListener('close', () => { aberta = false; form.reset(); dlg.remove(); mostrar(); });
@@ -77,6 +90,10 @@ function abrirJanela(modo = 'anexar') {
       const semCnpj = c.cnpj ? '' : '<br><b>Atenção:</b> não achei CNPJ neste certificado. Confira se é o e-CNPJ da empresa (e não o e-CPF de uma pessoa).';
       const ligar = R.regra('assinatura_digital') ? '<br>A assinatura digital já está ligada.'
         : '<br><span data-falta-ligar>Falta ligar a assinatura digital: <button type="button" class="pequeno" data-ligar-assinatura>Ligar a assinatura digital agora</button></span>';
+      if (c.principal === false) {
+        dizer(`Pronto: certificado de ${descricao(c)} guardado neste computador, junto do principal, para a nota fiscal nacional (NFS-e) desta empresa.${tarefa}`, c.tarefa ? 'ok' : 'aviso');
+        return;
+      }
       dizer(`Pronto: certificado de ${descricao(c)} guardado neste computador.${semCnpj}${tarefa}${ligar}`, c.tarefa && c.cnpj ? 'ok' : 'aviso');
       const ligarAgora = estado.querySelector('[data-ligar-assinatura]');
       ligarAgora?.addEventListener('click', async () => {
@@ -110,9 +127,10 @@ function abrirJanela(modo = 'anexar') {
           break;
         }
         if (modo === 'remover' && !p.atual) { dizer('Este computador não tem certificado anexado. Nada a remover.', 'info'); break; }
-        dizer(p.atual ? `Programa encontrado. Hoje está instalado: ${descricao(p.atual)}. Anexar outro troca o atual.` : 'Programa encontrado. Escolha o arquivo e digite a senha.', 'ok');
+        dizer(p.atual ? `Programa encontrado. Hoje está instalado: ${descricao(p.atual)}. Anexar outro da mesma empresa troca o atual; o de outra empresa (outro CNPJ) fica junto, para a nota fiscal nacional.` : 'Programa encontrado. Escolha o arquivo e digite a senha.', 'ok');
         campos.disabled = false;
         areaRemover.hidden = !p.atual;
+        mostrarOutros(p.outros || []);
         if (modo === 'remover') remover();
         break;
       }

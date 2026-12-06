@@ -1,0 +1,213 @@
+// Fila da NFS-e nacional (decisão do dono de 06/12/2026: o sistema emite a nota da locação ligado direto ao governo). O site
+// monta a nota (docs/js/nfse.js) e põe na fila; o programa do PC, que guarda o certificado A1 de cada empresa
+// (atualizador-pc/nfse.mjs), busca, assina, manda ao governo e devolve a resposta; o site grava o resultado na NF.
+// Tudo em sistema/nfse/ do R2 (fora de RAIZES: as rotas genéricas de arquivos não chegam):
+//   <id>.json (o pedido: tipo, empresa, ambiente, situação, resultado), <id>-pedido.xml (a DPS ou o pedido de cancelamento,
+//   sem assinatura), <id>-nfse.xml (a nota autorizada, ou o evento de cancelamento) e <id>-danfse.pdf (o PDF da nota).
+// Rotas da equipe (login do Access, worker.mjs): POST /api/nfse (JSON), GET /api/nfse (a fila), GET /api/nfse/<id>/nfse.xml,
+// GET /api/nfse/<id>/danfse.pdf, DELETE /api/nfse/<id> (só pedido que não foi ao governo: pendente ou com erro).
+// Rotas do programa do PC (crachá do aparelho; a 2ª gravação do crachá, depois da fila da assinatura): GET /api/aparelho/nfse
+// (cabeçalho X-Certificados: os CNPJs que o PC tem; volta só os pedidos dessas empresas), GET /api/aparelho/nfse/<id>/pedido.xml,
+// PUT /api/aparelho/nfse/<id>/resultado (JSON) e POST /api/aparelho/nfse/<id>/erro.
+import { lerAteLimite } from './ficha-publica.mjs';
+
+export class ErroNfse extends Error {
+  constructor(status, mensagem) { super(mensagem); this.status = status; }
+}
+
+const PASTA = 'sistema/nfse';
+export const MAX_XML = 200 * 1024; // uma DPS tem poucos KB
+export const MAX_PDF = 3 * 1024 * 1024; // a DANFSe tem algumas centenas de KB
+export const DIAS_GUARDA = 120; // pedidos encerrados somem da fila depois disso (o XML e o PDF vão para a pasta das NFs)
+export const TIPOS = ['emitir', 'cancelar'];
+export const AMBIENTES = ['restrita', 'producao'];
+
+const json = (status, dados) => new Response(JSON.stringify(dados), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
+const idValido = (id) => { if (!/^[a-z0-9]{8,40}$/.test(String(id || ''))) throw new ErroNfse(404, 'Pedido de NFS-e não encontrado.'); return id; };
+const texto = (v, max) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, max);
+const novoId = () => `${Date.now().toString(36)}${[...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(36).padStart(2, '0')).join('')}`.slice(0, 24);
+const deBase64 = (b) => Uint8Array.from(atob(String(b || '')), (c) => c.charCodeAt(0));
+const doTexto = (bytes) => new TextDecoder().decode(bytes);
+
+async function lerPedido(env, id) {
+  const o = await env.DADOS.get(`${PASTA}/${idValido(id)}.json`);
+  if (!o) throw new ErroNfse(404, 'Pedido de NFS-e não encontrado.');
+  return JSON.parse(await o.text());
+}
+const gravarPedido = (env, p) => env.DADOS.put(`${PASTA}/${p.id}.json`, JSON.stringify(p), { httpMetadata: { contentType: 'application/json' } });
+const arquivosDo = (id) => [`${PASTA}/${id}.json`, `${PASTA}/${id}-pedido.xml`, `${PASTA}/${id}-nfse.xml`, `${PASTA}/${id}-danfse.pdf`];
+
+async function lerJson(request, max) {
+  const corpo = await lerAteLimite(request, max);
+  if (!corpo) throw new ErroNfse(413, 'Pedido grande demais.');
+  try { return JSON.parse(doTexto(new Uint8Array(corpo))); } catch { throw new ErroNfse(400, 'Pedido inválido.'); }
+}
+
+/** Todos os pedidos, do mais novo ao mais velho; os encerrados há mais de DIAS_GUARDA saem aqui (faxina). */
+async function todos(env) {
+  const out = [];
+  let cursor;
+  do {
+    const r = await env.DADOS.list({ prefix: `${PASTA}/`, cursor });
+    for (const o of r.objects.filter((x) => /\/[a-z0-9]+\.json$/.test(x.key))) {
+      const lido = await env.DADOS.get(o.key);
+      if (!lido) continue;
+      const p = JSON.parse(await lido.text());
+      const velho = p.situacao !== 'pendente' && Date.parse(p.atualizado_em || p.pedido_em) < Date.now() - DIAS_GUARDA * 86400000;
+      if (velho) { await env.DADOS.delete(arquivosDo(p.id)); continue; }
+      out.push(p);
+    }
+    cursor = r.truncated ? r.cursor : undefined;
+  } while (cursor);
+  return out.sort((a, b) => String(b.pedido_em).localeCompare(String(a.pedido_em)));
+}
+
+/**
+ * O pedido do site, conferido. A DPS precisa ser de locação de imóvel (código 99.03.01) e da empresa informada: o programa do PC
+ * confere de novo antes de assinar (nunca assina outra coisa com o certificado da empresa).
+ */
+export function conferirPedido(c) {
+  if (!c || typeof c !== 'object') throw new ErroNfse(400, 'Pedido inválido.');
+  if (!TIPOS.includes(c.tipo)) throw new ErroNfse(400, 'Tipo de pedido desconhecido.');
+  if (!AMBIENTES.includes(c.ambiente)) throw new ErroNfse(400, 'Ambiente desconhecido.');
+  const cnpj = String(c.cnpj || '').replace(/\D/g, '');
+  if (!/^\d{14}$/.test(cnpj)) throw new ErroNfse(400, 'CNPJ da empresa inválido.');
+  if (!Number.isInteger(c.fatura_id) || c.fatura_id < 1) throw new ErroNfse(400, 'NF do pedido inválida.');
+  const xml = String(c.xml || '');
+  if (!xml || xml.length > MAX_XML) throw new ErroNfse(400, 'XML do pedido vazio ou grande demais.');
+  if (c.tipo === 'emitir') {
+    if (!/^<DPS\s[^>]*xmlns="http:\/\/www\.sped\.fazenda\.gov\.br\/nfse"/.test(xml)) throw new ErroNfse(400, 'O pedido não é uma DPS da NFS-e nacional.');
+    if (!/<cTribNac>990301<\/cTribNac>/.test(xml)) throw new ErroNfse(400, 'Só a nota de locação de imóvel (99.03.01) passa por aqui.');
+    if (!new RegExp(`<prest><CNPJ>${cnpj}</CNPJ>`).test(xml)) throw new ErroNfse(400, 'A DPS não é da empresa informada.');
+    if (/<Signature[\s>]/.test(xml)) throw new ErroNfse(400, 'A DPS vai sem assinatura: quem assina é o programa do PC.');
+  } else {
+    if (!/^<pedRegEvento\s[^>]*xmlns="http:\/\/www\.sped\.fazenda\.gov\.br\/nfse"/.test(xml)) throw new ErroNfse(400, 'O pedido não é um pedido de evento da NFS-e nacional.');
+    if (!/^[0-9A-Z]{50}$/.test(String(c.chave_acesso || ''))) throw new ErroNfse(400, 'Chave de acesso da NFS-e inválida.');
+  }
+  return { tipo: c.tipo, ambiente: c.ambiente, cnpj, fatura_id: c.fatura_id, xml, titulo: texto(c.titulo, 200) || 'NFS-e',
+    chave_acesso: c.tipo === 'cancelar' ? String(c.chave_acesso) : null, id_dps: /^DPS\d{42}$/.test(String(c.id_dps || '')) ? c.id_dps : null };
+}
+
+/** Rotas da equipe (``rota``: o que vem depois de /api/nfse). ``exigir(nivel)``: confere o papel; ``conferirGravacao()``. */
+export async function atenderEquipeNfse(request, env, rota, email, { exigir, conferirGravacao }) {
+  const m = request.method;
+  if (rota === '' && m === 'GET') {
+    await exigir('consulta');
+    const pc = await env.DADOS.get(`${PASTA}/_pc.json`);
+    return json(200, { pedidos: await todos(env), pc: pc ? JSON.parse(await pc.text()) : null });
+  }
+  if (rota === '' && m === 'POST') {
+    conferirGravacao(); await exigir('operador');
+    const c = conferirPedido(await lerJson(request, MAX_XML * 2));
+    const fila = await todos(env);
+    // a mesma NF já esperando o PC: troca o pedido (dados corrigidos), sem duplicar; já mandado ao governo, não
+    const igual = fila.find((p) => p.fatura_id === c.fatura_id && p.tipo === c.tipo && p.ambiente === c.ambiente && (p.situacao === 'pendente' || p.situacao === 'erro'));
+    // já emitida neste ambiente e não cancelada: não sai outra (cancelada, pode emitir de novo)
+    const daNf = (tipo) => fila.filter((p) => p.fatura_id === c.fatura_id && p.ambiente === c.ambiente && p.tipo === tipo && p.situacao === 'feito');
+    const canceladas = new Set(daNf('cancelar').map((p) => p.chave_acesso));
+    if (c.tipo === 'emitir' && daNf('emitir').some((p) => !canceladas.has(p.resultado && p.resultado.chave_acesso))) {
+      throw new ErroNfse(409, 'Esta NF já tem a NFS-e emitida neste ambiente: cancele a NFS-e antes de pedir outra.');
+    }
+    if (c.tipo === 'cancelar' && canceladas.has(c.chave_acesso)) throw new ErroNfse(409, 'Esta NFS-e já foi cancelada.');
+    if (igual && igual.situacao === 'pendente' && igual.enviando_em && Date.parse(igual.enviando_em) > Date.now() - 10 * 60000) {
+      throw new ErroNfse(409, 'O programa do PC está mandando esta nota ao governo agora. Espere alguns minutos.');
+    }
+    const agora = new Date().toISOString();
+    const { xml, ...dados } = c;
+    const p = { id: igual ? igual.id : novoId(), ...dados, situacao: 'pendente', pedido_em: agora, pedido_por: email, atualizado_em: agora, erro: null, erros: [], resultado: null };
+    await env.DADOS.put(`${PASTA}/${p.id}-pedido.xml`, xml, { httpMetadata: { contentType: 'application/xml' } });
+    await env.DADOS.delete([`${PASTA}/${p.id}-nfse.xml`, `${PASTA}/${p.id}-danfse.pdf`]);
+    await gravarPedido(env, p);
+    return json(200, { ok: true, pedido: p });
+  }
+  const arq = rota.match(/^([a-z0-9]+)\/(nfse\.xml|danfse\.pdf)$/);
+  if (arq && m === 'GET') {
+    await exigir('consulta');
+    const p = await lerPedido(env, arq[1]);
+    const o = await env.DADOS.get(`${PASTA}/${p.id}-${arq[2]}`);
+    if (!o) throw new ErroNfse(404, 'Arquivo não encontrado.');
+    return new Response(o.body, { headers: { 'Content-Type': arq[2].endsWith('.pdf') ? 'application/pdf' : 'application/xml; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
+  }
+  const um = rota.match(/^([a-z0-9]+)$/);
+  if (um && m === 'GET') { await exigir('consulta'); return json(200, { pedido: await lerPedido(env, um[1]) }); }
+  if (um && m === 'DELETE') {
+    conferirGravacao(); await exigir('operador');
+    const p = await lerPedido(env, um[1]);
+    if (p.situacao === 'feito') throw new ErroNfse(409, 'Este pedido já foi atendido pelo governo: não sai da fila (fica o registro).');
+    if (p.situacao === 'pendente' && p.enviando_em && Date.parse(p.enviando_em) > Date.now() - 10 * 60000) throw new ErroNfse(409, 'O programa do PC está mandando este pedido ao governo agora. Espere alguns minutos.');
+    await env.DADOS.delete(arquivosDo(p.id));
+    return json(200, { ok: true });
+  }
+  throw new ErroNfse(404, 'Não encontrado.');
+}
+
+/** Os CNPJs que o programa do PC diz ter (cabeçalho X-Certificados: "11222333000181,..."). */
+export const cnpjsDoCabecalho = (cab) => String(cab || '').split(',').map((x) => x.trim()).filter((x) => /^\d{14}$/.test(x)).slice(0, 20);
+
+/** Resultado que o programa do PC devolve, conferido. */
+export function conferirResultado(r, p) {
+  if (!r || typeof r !== 'object') throw new ErroNfse(400, 'Resultado inválido.');
+  const ok = r.ok === true;
+  const erros = (Array.isArray(r.erros) ? r.erros : []).slice(0, 30).map((e) => ({ codigo: texto(e && e.codigo, 20), descricao: texto(e && e.descricao, 600), complemento: texto(e && e.complemento, 600) }));
+  const alertas = (Array.isArray(r.alertas) ? r.alertas : []).slice(0, 30).map((e) => ({ codigo: texto(e && e.codigo, 20), descricao: texto(e && e.descricao, 600) }));
+  if (!ok) return { ok, erros: erros.length ? erros : [{ codigo: '', descricao: 'O governo recusou o pedido.', complemento: '' }], alertas, numero_usado: r.numero_usado === true };
+  const chave = String(r.chave_acesso || '');
+  if (p.tipo === 'emitir' && !/^[0-9A-Z]{50}$/.test(chave)) throw new ErroNfse(400, 'Resultado sem a chave de acesso da NFS-e.');
+  if (p.tipo === 'cancelar' && chave !== p.chave_acesso) throw new ErroNfse(400, 'O cancelamento devolvido é de outra NFS-e.');
+  const xml = r.xml_b64 ? doTexto(deBase64(r.xml_b64)) : '';
+  if (!xml || xml.length > MAX_XML) throw new ErroNfse(400, 'Resultado sem o XML do governo (ou grande demais).');
+  if (p.tipo === 'emitir' && !xml.includes(chave)) throw new ErroNfse(400, 'O XML devolvido não é o da chave informada.');
+  const pdf = r.pdf_b64 ? deBase64(r.pdf_b64) : null;
+  if (pdf && (pdf.length > MAX_PDF || String.fromCharCode(...pdf.subarray(0, 5)) !== '%PDF-')) throw new ErroNfse(400, 'O PDF devolvido não é um PDF.');
+  return {
+    ok, erros: [], alertas, xml, pdf,
+    resultado: { chave_acesso: chave, numero: texto(r.numero, 20), id_dps: texto(r.id_dps, 60) || p.id_dps || null, data: /^\d{4}-\d{2}-\d{2}T[\d:.+-]+Z?$/.test(String(r.data || '')) ? r.data : null,
+      com_pdf: !!pdf, codigo_verificacao: texto(r.codigo_verificacao, 60), ja_existia: r.ja_existia === true },
+  };
+}
+
+/** Rotas do programa do PC (crachá já conferido; ``email``: de quem ligou o computador). */
+export async function atenderAparelhoNfse(request, env, rota, email) {
+  const m = request.method;
+  if (rota === '' && m === 'GET') {
+    const cnpjs = cnpjsDoCabecalho(request.headers.get('X-Certificados'));
+    await env.DADOS.put(`${PASTA}/_pc.json`, JSON.stringify({ visto_em: new Date().toISOString(), por: email, cnpjs }), { httpMetadata: { contentType: 'application/json' } });
+    const pendentes = (await todos(env)).filter((p) => p.situacao === 'pendente' && cnpjs.includes(p.cnpj)).reverse(); // do mais velho ao mais novo
+    return json(200, { pendentes: pendentes.map(({ id, tipo, ambiente, cnpj, titulo, chave_acesso, id_dps, pedido_em, enviando_em }) => ({ id, tipo, ambiente, cnpj, titulo, chave_acesso, id_dps, pedido_em, enviando_em: enviando_em || null })) });
+  }
+  const arq = rota.match(/^([a-z0-9]+)\/pedido\.xml$/);
+  if (arq && m === 'GET') {
+    const p = await lerPedido(env, arq[1]);
+    if (p.situacao !== 'pendente') throw new ErroNfse(409, 'Este pedido não está mais esperando.');
+    const o = await env.DADOS.get(`${PASTA}/${p.id}-pedido.xml`);
+    if (!o) throw new ErroNfse(404, 'Arquivo não encontrado.');
+    // anota que foi buscado para mandar ao governo: o site não deixa tirar da fila enquanto isso (o governo pode ter aceito)
+    p.enviando_em = new Date().toISOString();
+    await gravarPedido(env, p);
+    return new Response(o.body, { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
+  }
+  const volta = rota.match(/^([a-z0-9]+)\/(resultado|erro)$/);
+  if (!volta) throw new ErroNfse(404, 'Não encontrado.');
+  const p = await lerPedido(env, volta[1]);
+  if (p.situacao !== 'pendente') throw new ErroNfse(409, 'Este pedido não está mais esperando (foi trocado ou tirado da fila no site).');
+  const agora = new Date().toISOString();
+  if (volta[2] === 'erro' && m === 'POST') {
+    // erro do PC (sem internet com o governo, certificado vencido): o pedido fica com o erro e o site mostra; "tentar de novo" o põe na fila
+    const c = await lerJson(request, 4096).catch(() => ({}));
+    Object.assign(p, { situacao: 'erro', erro: texto(c.mensagem, 400) || 'O programa do PC não conseguiu mandar a nota.', erros: [], recusada: false, numero_usado: false, atualizado_em: agora, enviando_em: null });
+    await gravarPedido(env, p);
+    return json(200, { ok: true });
+  }
+  if (volta[2] !== 'resultado' || m !== 'PUT') throw new ErroNfse(405, 'Método não aceito.');
+  const r = conferirResultado(await lerJson(request, MAX_PDF * 2), p);
+  if (!r.ok) {
+    Object.assign(p, { situacao: 'erro', erro: 'O governo recusou a nota: veja os motivos.', erros: r.erros, alertas: r.alertas, recusada: true, numero_usado: r.numero_usado, atualizado_em: agora, enviando_em: null });
+    await gravarPedido(env, p);
+    return json(200, { ok: true });
+  }
+  await env.DADOS.put(`${PASTA}/${p.id}-nfse.xml`, r.xml, { httpMetadata: { contentType: 'application/xml' } });
+  if (r.pdf) await env.DADOS.put(`${PASTA}/${p.id}-danfse.pdf`, r.pdf, { httpMetadata: { contentType: 'application/pdf' } });
+  Object.assign(p, { situacao: 'feito', erro: null, erros: [], alertas: r.alertas, resultado: r.resultado, feito_em: agora, feito_por: email, atualizado_em: agora, enviando_em: null });
+  await gravarPedido(env, p);
+  return json(200, { ok: true });
+}

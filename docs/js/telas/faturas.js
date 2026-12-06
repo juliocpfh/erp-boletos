@@ -40,6 +40,20 @@ export const formNfExterna = (tipo, id, data) => `<details class="nf-externa"><s
   <form data-form="nfExterna" data-tipo="${tipo}" data-id="${id}" class="acoes"><input type="number" name="numero" min="1" placeholder="nº da NF" style="width:110px">
   <input type="date" name="emissao" value="${data}" title="Data de emissão da NF" style="width:150px">${atalhosData()}<button class="pequeno">Registrar</button></form></details>`;
 
+/**
+ * Atalho da NFS-e nacional na linha de cada empresa (só NF de boleto): a prévia, ou a situação da nota (nfse.js; aqui sem importar,
+ * para a tela das NFs não carregar a montagem da nota). ``campo``: nfse (nota de verdade) ou nfse_teste (teste do governo).
+ */
+const TEXTO_NFSE = { preparada: 'indo para a fila', na_fila: 'na fila', autorizada: 'autorizada', rejeitada: 'recusada', erro: 'não foi', cancelando: 'cancelando', cancelada: 'cancelada' };
+function atalhoNfse(f) {
+  if (f.origem_tipo !== 'cobranca') return '';
+  const campo = R.regra('nfse_ambiente') === 'producao' ? 'nfse' : 'nfse_teste';
+  const n = f[campo];
+  const andamento = n && ['preparada', 'na_fila', 'cancelando'].includes(n.situacao);
+  const texto = n ? `NFS-e${n.numero ? ` ${n.numero}` : ''}: ${TEXTO_NFSE[n.situacao] || n.situacao}` : (R.regra('nfse_nacional') ? 'NFS-e' : 'Prévia NFS-e');
+  return ` <a class="link-botao" href="#/nfse?id=${f.id}"${andamento ? ' data-nfse-pendente' : ''}>${esc(texto)}</a>`;
+}
+
 export const siglaEmpresa = (e) => (e.aba_modelo || e.nome.split(/\s+/)[0]).toLocaleUpperCase('pt-BR');
 
 /** Mês sem NF: o próximo passo (empresa, numerar os pagamentos que esperam ou confirmar um pagamento em Boletos). */
@@ -82,7 +96,7 @@ export function telaFaturas(mes) {
         ${botao('imprimirSelecionadas', 'Imprimir selecionadas')} ${botao('pdfSelecionadas', 'PDF das selecionadas (uma por empresa)')} ${botao('excelSelecionadas', 'Excel das selecionadas')}</div>` : ''}
       <table><tr><th></th><th>Nº</th><th>Emissão</th><th>Cliente</th><th>Origem</th><th>Empresas</th><th class="n">Total</th><th>Situação</th><th></th></tr>
       ${grupos.map(([n, fs]) => { const ok = fs[0].situacao === 'Emitida'; return `<tr class="${ok ? '' : 'cancelada'}"><td>${ok ? `<input type="checkbox" data-nf="${n}">` : ''}</td><td><b>${R.numeroFatura(n)}</b>${fs[0].externa ? `<br>${etiqueta('fora do sistema', 'neutra')}` : ''}</td><td>${dataBr(fs[0].emissao)}</td><td>${esc(fs[0].tomador_nome)}</td><td>${origemTexto(fs[0])}</td>
-        <td>${fs.map((f) => `${esc(buscar('emitentes', f.emitente_id).nome)}: ${reais(f.valor)}${ok ? ` ${botao('pdf', `PDF ${esc(siglaEmpresa(buscar('emitentes', f.emitente_id)))}`, { id: f.id }, 'link-botao')}` : ''}`).join('<br>')}</td><td class="n">${reais(fs.reduce((s, f) => s + f.valor, 0))}</td>
+        <td>${fs.map((f) => `${esc(buscar('emitentes', f.emitente_id).nome)}: ${reais(f.valor)}${ok ? ` ${botao('pdf', `PDF ${esc(siglaEmpresa(buscar('emitentes', f.emitente_id)))}`, { id: f.id }, 'link-botao')}${atalhoNfse(f)}` : ''}`).join('<br>')}</td><td class="n">${reais(fs.reduce((s, f) => s + f.valor, 0))}</td>
         <td>${etiqueta(fs[0].situacao, ok ? 'ok' : 'perigo')}</td>
         <td class="n nw">${ok ? `${link(`#/imprimir/faturas?numero=${n}`, 'Ver')} ${botao('excel', 'Excel', { numero: n })}${opera() ? ` ${botao('cancelarNumero', 'Cancelar a NF', { numero: n }, 'perigo pequeno', `Cancelar a NF nº ${R.numeroFatura(n)}? O pagamento volta para a fila e recebe um número novo. O número ${R.numeroFatura(n)} não será reaproveitado.`)}` : ''}`
           : (podeUsuario('admin') ? botao('apagarCanceladas', '×', { numero: n }, 'x-excluir', `Apagar a NF cancelada nº ${R.numeroFatura(n)} da lista? Fica só o registro no Histórico.`) : '')}</td></tr>`; }).join('')

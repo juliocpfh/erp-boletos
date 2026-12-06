@@ -3,7 +3,7 @@
 //   comum (componentes, pastas e anexos) · campos (preenchimento automático dos formulários) · imovel · contrato · cadastros (CADASTROS)
 //   avisos (conferência antes de salvar) · fechamento · cobrancas · faturas · consultas · reajustes · financeiro · documentos · admin
 //   envios (FORMULARIOS: envio de cada formulário) · acoes (ACOES: botões data-acao)
-import { aviso, E, loginDaTroca, podeUsuario } from './app.js';
+import { aviso, E, loginDaTroca, mostrar, podeUsuario } from './app.js';
 import * as S from './armazenamento.js';
 import * as AS from './assinatura.js';
 import { emailDeAcesso, PAPEIS, SENHA_MINIMA } from './auth.js';
@@ -114,6 +114,8 @@ export const TELAS = {
     ligarRegua(raiz);
     ligarMensagem(raiz);
     ligarIndiceBancoCentral(raiz);
+    // NFS-e mandada ao governo: a resposta passa para a NF ao abrir a tela de NFs (sem segurar o desenho)
+    if (raiz.querySelector('[data-nfse-pendente]')) parteAdiada('nfse').then((m) => m.conferirRespostas({ silencioso: true })).then((n) => n && mostrar()).catch(() => {});
     if (raiz.querySelector('[data-busca-regras]')) parteAdiada('regras').then((m) => m.ligarBuscaRegras(raiz)).catch(() => {}); // só na tela das regras (já carregada)
     ligarPastaImpressao(raiz).catch((e) => aviso(`Pasta física: ${e.message}`, 'erro'));
     // campos que aparecem conforme outro campo (garantia, tipo de inquilino, prazo, IPTU à vista)
@@ -434,6 +436,7 @@ export const TELAS = {
   banco: (rota) => telaBanco(rota),
   inadimplencia: () => telaInadimplencia(),
   regua: async () => (await parteAdiada('regua')).telaRegua(),
+  nfse: async (rota) => (await parteAdiada('nfse')).telaNfse(rota.q),
   // TEMPORÁRIA (20/11/2026): teste de todos os PDFs pelo dono; apagar depois do teste (ver o topo de telas/teste-pdfs.js)
   'teste-pdfs': async () => (await parteAdiada('testePdfs')).telaTestePdfs(),
   garantias: () => telaGarantias(),

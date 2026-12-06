@@ -69,17 +69,21 @@ async function todos(env) {
  */
 export function lerResumoCertificado(cabecalho) {
   const t = String(cabecalho || '');
-  if (!t || t.length > 2000 || !/^[A-Za-z0-9+/=]+$/.test(t)) return undefined;
+  if (!t || t.length > 4000 || !/^[A-Za-z0-9+/=]+$/.test(t)) return undefined;
   let r;
   try { r = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(t), (c) => c.charCodeAt(0)))); } catch { return undefined; }
   if (!r || typeof r !== 'object') return undefined;
   const computador = texto(r.computador, 60);
-  if (r.removido === true) return { computador, certificado: null };
-  const c = r.certificado;
   const data = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
-  if (!c || typeof c !== 'object' || !data(c.validade) || !texto(c.nome, 160)) return undefined;
-  return { computador, certificado: { nome: texto(c.nome, 160), cnpj: /^\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}$/.test(String(c.cnpj || '')) ? c.cnpj : '',
-    validade: data(c.validade), emissor: texto(c.emissor, 160), instalado_em: /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(String(c.instalado_em || '')) ? c.instalado_em : null } };
+  const um = (c) => (!c || typeof c !== 'object' || !data(c.validade) || !texto(c.nome, 160) ? null
+    : { nome: texto(c.nome, 160), cnpj: /^\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}$/.test(String(c.cnpj || '')) ? c.cnpj : '',
+      validade: data(c.validade), emissor: texto(c.emissor, 160), instalado_em: /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(String(c.instalado_em || '')) ? c.instalado_em : null });
+  // os certificados das outras empresas, para a NFS-e nacional (06/12/2026); programa antigo não manda: lista vazia
+  const outros = (Array.isArray(r.outros) ? r.outros : []).slice(0, 10).map(um).filter(Boolean);
+  if (r.removido === true) return { computador, certificado: null, outros };
+  const c = um(r.certificado);
+  if (!c) return undefined;
+  return { computador, certificado: c, outros };
 }
 
 async function pcVisto(env) {
@@ -139,8 +143,9 @@ export async function atenderAparelhoAssinaturas(request, env, rota, email, { co
     const antes = await pcVisto(env);
     // sem o resumo (programa antigo): fica o certificado que já se sabia
     const certificado = resumo === undefined ? antes?.certificado : resumo.certificado;
+    const outros = resumo === undefined ? antes?.outros : resumo.outros;
     await env.DADOS.put(`${PASTA}/_pc.json`, JSON.stringify({ visto_em: new Date().toISOString(), por: email, computador: resumo?.computador || texto(computador, 60) || antes?.computador || '',
-      ...(certificado !== undefined ? { certificado } : {}) }), { httpMetadata: { contentType: 'application/json' } });
+      ...(certificado !== undefined ? { certificado } : {}), ...(outros !== undefined ? { outros } : {}) }), { httpMetadata: { contentType: 'application/json' } });
     return json(200, { pendentes: (await todos(env)).filter((p) => p.situacao === 'pendente').map(({ id, titulo, nome, pedido_em, tamanho }) => ({ id, titulo, nome, pedido_em, tamanho })) });
   }
   const arq = rota.match(/^([a-z0-9]+)\.pdf$/);

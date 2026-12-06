@@ -2422,12 +2422,24 @@ export function indiceFaturas(d) {
 export const participacoesDo = (d, imovelId) => d.participacoes.filter((p) => p.imovel_id === imovelId);
 
 export function cancelarFaturas(d, tipo, id, usuario) {
+  exigirSemNfse(faturasDe(d, tipo, id), 'cancelar a NF');
   for (const f of faturasDe(d, tipo, id)) {
     atualizar(d, 'faturas', f.id, { situacao: 'Cancelada' }, usuario, `NF nº ${numeroFatura(f.numero)} cancelada`);
   }
 }
 
 export const numeroFatura = (n) => String(n).padStart(4, '0');
+
+/**
+ * NFS-e nacional de verdade (ambiente de produção) mandada ou autorizada para a NF (decisão do dono de 06/12/2026, nfse.js):
+ * a NF não pode ser cancelada, apagada nem renumerada enquanto a NFS-e vale; primeiro cancela-se a NFS-e no governo.
+ * As do teste do governo (produção restrita, `nfse_teste`) não travam nada.
+ */
+export const nfseVale = (f) => !!(f && f.nfse && ['preparada', 'na_fila', 'autorizada', 'cancelando'].includes(f.nfse.situacao));
+function exigirSemNfse(fs, oQue) {
+  const presa = fs.find(nfseVale);
+  if (presa) throw new C.ErroUsuario(`A NF nº ${numeroFatura(presa.numero)} tem NFS-e nacional ${presa.nfse.situacao === 'autorizada' ? `autorizada (nº ${presa.nfse.numero || '?'})` : 'mandada ao governo'}: cancele a NFS-e antes de ${oQue} (na tela de NFs, "Cancelar a NFS-e").`);
+}
 
 /** O inquilino precisa de NF? (há inquilinos para quem só se controla o pagamento) */
 export const geraNf = (c) => !c || c.gerar_nf !== false;
@@ -2681,6 +2693,7 @@ export function registrarNfExterna(d, tipo, id, numero, emissao, usuario, hoje =
 export function cancelarNumero(d, numero, usuario) {
   const fs = d.faturas.filter((f) => f.numero === Number(numero) && f.situacao === 'Emitida');
   if (!fs.length) throw new Error('NF não encontrada ou já cancelada.');
+  exigirSemNfse(fs, 'cancelar a NF');
   for (const f of fs) atualizar(d, 'faturas', f.id, { situacao: 'Cancelada' }, usuario, `NF nº ${numeroFatura(f.numero)} cancelada`);
   return fs.length;
 }
@@ -2731,6 +2744,7 @@ export function desfazerNumeracao(d, aPartirDe, usuario, descricao = null) {
   if (!Number.isInteger(n) || n < 1) throw new Error('Número inválido.');
   const fs = d.faturas.filter((f) => f.numero >= n);
   if (!fs.length) throw new Error(`Não há NF com número ${numeroFatura(n)} ou maior.`);
+  exigirSemNfse(fs, 'desfazer a numeração');
   for (const f of fs) excluir(d, 'faturas', f.id, usuario, `NF nº ${numeroFatura(f.numero)} desfeita para numerar de novo`);
   registrar(d, usuario, 'Alteração', 'faturas', null, descricao || `Numeração desfeita a partir do nº ${numeroFatura(n)}`, { proxima_fatura: { de: d.proxima_fatura, para: n } });
   d.proxima_fatura = n;

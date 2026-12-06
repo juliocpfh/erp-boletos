@@ -46,6 +46,9 @@ async function consultarCep(el, cfg) {
     if (r.erro) return mensagemAuto(el, 'CEP não encontrado.');
     if (cfg.linha) return enderecoNaLinha(el, cfg, r);
     const feitos = preencherVazios(el.form, { [cfg.endereco]: r.logradouro ? `${r.logradouro}, ` : '', [cfg.bairro]: r.bairro, [cfg.cidade]: r.localidade });
+    // código IBGE do município (nota fiscal nacional): sempre segue o CEP, como o Estado
+    const ibge = cfg.ibge && el.form.querySelector(`[name="${cfg.ibge}"]`);
+    if (ibge && /^\d{7}$/.test(r.ibge || '') && ibge.value !== r.ibge) { ibge.value = r.ibge; ibge.dispatchEvent(new Event('change', { bubbles: true })); }
     // o Estado sempre segue o CEP (mesmo se já estava preenchido)
     const uf = cfg.uf && el.form.querySelector(`[name="${cfg.uf}"]`);
     if (uf && r.uf && uf.value !== r.uf) { uf.value = r.uf; feitos.push('Estado'); }
@@ -92,7 +95,7 @@ async function consultarCnpj(el, cfg) {
     const tel = F.soDigitos(r.ddd_telefone_1 || '');
     const feitos = preencherVazios(el.form, { [cfg.razao]: r.razao_social, [cfg.nome]: cfg.razao ? (r.nome_fantasia || r.razao_social) : r.razao_social, [cfg.fantasia]: r.nome_fantasia,
       [cfg.endereco]: endereco, [cfg.sede]: endereco, [cfg.uf]: r.uf, [cfg.telefone]: tel.length >= 10 ? F.mascarar('tel', tel) : '', [cfg.email]: String(r.email || '').toLowerCase(),
-      [cfg.representante]: unico && unico.nome_socio ? titulo(unico.nome_socio) : '' });
+      [cfg.representante]: unico && unico.nome_socio ? titulo(unico.nome_socio) : '', [cfg.ibge]: /^\d{7}$/.test(String(r.codigo_municipio_ibge || '')) ? String(r.codigo_municipio_ibge) : '' });
     mensagemAuto(el, `${esc(r.razao_social || '')}${r.descricao_situacao_cadastral ? ` · situação na Receita: <b>${esc(r.descricao_situacao_cadastral)}</b>` : ''}${feitos.length ? `<br>Preenchido: ${esc(feitos.join(', '))}.` : ''}${endereco && (feitos.length) ? '<br><b>Confira os acentos do endereço</b>: a Receita manda sem acento (ex.: "Sao Paulo" → "São Paulo"), e ele vai assim para a NF e o contrato.' : ''}`);
   } catch (e) {
     mensagemAuto(el, e && e.semResposta ? 'A consulta do CNPJ ficou sem resposta, tente de novo (ou preencha à mão).' : 'Não deu para consultar o CNPJ agora (sem internet?). Preencha à mão.');

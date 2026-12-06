@@ -36,7 +36,10 @@ export function situacaoDoCertificado(pc, agora = Date.now()) {
   const validade = dias < 0 ? `venceu em ${C.dataBr(c.validade)}` : `válido até ${C.dataBr(c.validade)} (${dias === 0 ? 'vence hoje' : `faltam ${dias} ${dias === 1 ? 'dia' : 'dias'}`})`;
   const aviso = dias < 0 ? `O certificado digital da empresa venceu em ${C.dataBr(c.validade)}: os documentos não são mais assinados. Renove com a certificadora e anexe o novo em Sistema → Empresas.`
     : dias <= AVISO_CERTIFICADO_DIAS ? `O certificado digital da empresa vence em ${C.dataBr(c.validade)} (${dias === 0 ? 'hoje' : `faltam ${dias} ${dias === 1 ? 'dia' : 'dias'}`}): renove com a certificadora e anexe o novo em Sistema → Empresas.` : '';
-  return { anexado: true, texto: `Anexado: ${quem}, ${validade}, ${onde}.`, cor: dias < 0 ? 'perigo' : aviso ? 'aviso' : 'ok', aviso, nome: c.nome, validade: c.validade, dias };
+  // os certificados das outras empresas (NFS-e nacional, 06/12/2026): só notas, não assinam os recibos
+  const outros = (pc.outros || []).map((o) => { const n = diasAte(o.validade, agora); return `${o.nome}${o.cnpj ? `, CNPJ ${o.cnpj}` : ''}, ${n < 0 ? `venceu em ${C.dataBr(o.validade)}` : `válido até ${C.dataBr(o.validade)}`}`; });
+  const avisoOutro = (pc.outros || []).filter((o) => diasAte(o.validade, agora) <= AVISO_CERTIFICADO_DIAS).map((o) => `O certificado de ${o.nome} ${diasAte(o.validade, agora) < 0 ? 'venceu' : 'vence'} em ${C.dataBr(o.validade)}: renove e anexe o novo em Sistema → Empresas.`).join(' ');
+  return { anexado: true, texto: `Anexado: ${quem}, ${validade}, ${onde}.${outros.length ? ` Também neste computador, para a nota fiscal nacional (NFS-e): ${outros.join('; ')}.` : ''}`, cor: dias < 0 ? 'perigo' : aviso || avisoOutro ? 'aviso' : 'ok', aviso: [aviso, avisoOutro].filter(Boolean).join(' '), nome: c.nome, validade: c.validade, dias, outros: pc.outros || [] };
 }
 
 /** O PC parou de olhar a fila há mais que isto: o aviso pede para ligar o computador (o programa olha a cada minuto). */
