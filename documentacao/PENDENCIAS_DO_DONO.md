@@ -1,15 +1,30 @@
 # O que ainda falta no sistema (e como fazer)
 
-## ONDE PARAMOS (27/11/2026, noite: para o Claude retomar depois do /clear)
+## ONDE PARAMOS (06/12/2026: para o Claude retomar depois do /clear)
+
+**Próxima conversa: começar a NFS-e nacional** (decisão de 06/12, caminho 2 de `CBS_2027.md`, item 6). O dono confirmou que as pendências dele (certificados, contador em 16/12, prefeitura, lembretes de 08, 15 e 23/12, conferências) estão com ele. A lista `CONFERIR_O_QUE_MUDOU.md` ganhou a Parte 3 (#365 a #449).
+
+**O que já existe e será aproveitado:**
+- Tabela `faturas` (NF do sistema, ligada ao boleto, numeração própria, fila "Pagamentos aguardando NF", cancelar, lotes) e o desenho `fatura.js`.
+- Empresas (`emitentes`, com CNPJ) e imóvel com CEP, cidade, UF, matrícula e inscrição imobiliária.
+- Certificado A1 guardado pelo programa do PC (DPAPI, `certificado.mjs`), que já assina pelo PowerShell/.NET; fila site → nuvem → PC já pronta para a assinatura de PDFs (`nuvem/assinaturas.mjs`): o mesmo caminho serve para a nota.
+
+**O que falta (em ordem):**
+1. *Sem certificado:* campos novos (código IBGE do município, CIB, NBS/cClassTrib, redutor do residencial; inscrição municipal e regime da empresa); montar a DPS (XML do leiaute da NT 009) a partir do boleto pago, com testes; tela "Emitir NFS-e" na fila de NF, com prévia.
+2. *Com certificado (ANK renovado, JCK no sistema):* o programa do PC assina o XML e envia à API nacional (mTLS), primeiro na **produção restrita**; volta o número/chave de acesso e o PDF (DANFSe); cancelar e substituir.
+3. *Depois do contador (16/12):* acertar a base (IPTU, condomínio, seguro), o momento da nota (mês do aluguel ou pagamento) e os códigos; ligar na produção antes de 01/01/2027.
+
+## ONDE PARAMOS em 27/11/2026, noite (histórico; atualizado em 06/12)
 
 **Para o Claude:** retome esta lista com o dono na primeira mensagem, em português simples. O dono só responde à **conversa principal**. Regras de 24–25/11 continuam: nenhuma PR com conflito (`git merge-tree` com a `main` e as abertas); **toda PR roda o kit de teste** (`node tools/kit-teste.mjs`, ~4 min: computador, celular, nuvem com 2 abas, versão PC e links), acrescenta o roteiro da tela dela e traz a seção "Kit de teste"; a conversa principal roda o kit de novo na branch antes do "pode aceitar" e **sempre diz ao dono o resultado do kit** (regra de 25/11, `CLAUDE.md`); sessão ou subagente pronto é encerrado.
 
-**Situação:** tudo na `main` até a **#449**, **nenhuma PR aberta** além desta de documentação. Em 26–27/11: #442 nome do inquilino no cartão "Identificação e contato"; #443 mensagens aos inquilinos (e-mail e WhatsApp para um, alguns ou todos); #444 outro usuário no mesmo computador entra sem o anterior; #445 andamento do "Conectar" do backup seguro; #446 contra-vistoria herdada com baixa na página do novo titular; #447 garantia (sem o aviso "Correção da caução" depois do boleto do complemento, fiadores anteriores e trocas no fim da caixa, observação de por que falta aplicar); #448 "Justificar" pendência do cadastro com o motivo e o responsável; #449 tela Ressarcimentos do condomínio (aba de Inquilinos, aberta pelo Fechamento do mês). Até 25/11: #434–#440 (limpeza, comunicado curto, programa do PC só com o crachá, "Desligar o link" do termo). As decisões estão em `DECISOES.md`.
+**Situação:** tudo na `main` até a **#452** (06/12), **nenhuma PR aberta** além desta de documentação. Em 26–27/11: #442 nome do inquilino no cartão "Identificação e contato"; #443 mensagens aos inquilinos (e-mail e WhatsApp para um, alguns ou todos); #444 outro usuário no mesmo computador entra sem o anterior; #445 andamento do "Conectar" do backup seguro; #446 contra-vistoria herdada com baixa na página do novo titular; #447 garantia (sem o aviso "Correção da caução" depois do boleto do complemento, fiadores anteriores e trocas no fim da caixa, observação de por que falta aplicar); #448 "Justificar" pendência do cadastro com o motivo e o responsável; #449 tela Ressarcimentos do condomínio (aba de Inquilinos, aberta pelo Fechamento do mês). Até 25/11: #434–#440 (limpeza, comunicado curto, programa do PC só com o crachá, "Desligar o link" do termo). As decisões estão em `DECISOES.md`.
 
-**CBS 2027 e nota fiscal nacional (pesquisa de 03/12, detalhes em `CBS_2027.md`):** o Senado decide a alíquota até **22/12** (sem votação, vale 11,3% do TCU em 01/01/2027; o relator acha alto). **A NFS-e nacional da locação é obrigatória desde 01/01/2027** (Ato Conjunto nº 7, de 13/11) e o sistema ainda não emite: o Claude perguntou se começa o estudo (sistema prepara os dados e alguém emite no portal até a ligação direta); falta a resposta do dono. Contratos residenciais antigos nos 3,65%: não vale a pena (dono concordou); comercial antigo e longo: perguntar ao contador.
+**CBS 2027 e nota fiscal nacional (pesquisa de 03/12, detalhes em `CBS_2027.md`):** o Senado decide a alíquota até **22/12** (sem votação, vale 11,3% do TCU em 01/01/2027; o relator acha alto). **A NFS-e nacional da locação é obrigatória desde 01/01/2027** (Ato Conjunto nº 7, de 13/11) e o sistema ainda não emite: **decidido em 06/12: ligar o sistema direto ao governo (API nacional)**. Contratos residenciais antigos nos 3,65%: não vale a pena (dono concordou); comercial antigo e longo: perguntar ao contador.
 
-**Pendências de 04–06/12 (detalhes em `CBS_2027.md`, itens 6 e 7):**
-- [ ] **Responder ao Claude:** começar o caminho 1 da NFS-e nacional (o sistema prepara os dados de cada nota para emitir no site do governo) para ficar pronto antes de 01/01/2027?
+**Pendências de 04–06/12 (detalhes em `CBS_2027.md`, itens 6 e 7; decisão da NFS-e em 06/12):**
+- [x] **Decidido em 06/12: o sistema emite a NFS-e nacional ligado direto ao governo** (caminho 2 de `CBS_2027.md`, item 6: pela API nacional, com o certificado de cada empresa no programa do PC; testar antes na produção restrita). Não vai pelo caminho de digitar no portal. Falta o Claude começar (depende do certificado da ANK renovado e do da JCK no sistema).
+- [x] **Pendências do dono confirmadas em 06/12** (os 4 itens abaixo continuam com o dono; os lembretes, ele deixa o aplicativo aberto).
 - [ ] **Certificados:** renovar o da ANK (vence 02/01/2027) e colocar o da JCK no sistema (Empresas).
 - [ ] **16/12, contador:** levar a folha que o Claude prepara em 15/12 e a guia do IPTU dos 3 sobrados: redutor de R$ 600 por sublote?; a guia está no nome de uma pessoa física: de quem é o imóvel e quem emite a nota?; quando emitir a nota (mês do aluguel ou pagamento); IPTU, condomínio e seguro na base; contratos comerciais antigos nos 3,65%; aluguel "valor + CBS".
 - [ ] **Prefeitura:** perguntar se o CIB dos 3 sobrados sai por sublote; se não, pedir indicação fiscal separada. Averbar a construção no cartório depois, com calma (não é emergência).
