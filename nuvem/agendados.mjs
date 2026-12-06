@@ -277,7 +277,8 @@ export const novoId = () => [...crypto.getRandomValues(new Uint8Array(16))].map(
 export async function agendar(env, pedido, email) {
   if (!pedido || typeof pedido !== 'object') throw new ErroAgendado(400, 'Pedido inválido.');
   const v = validarEnvio(pedido);
-  const quando = quandoValido(pedido.quando);
+  // env.relogio só existe na nuvem local (nuvem/local.mjs, /__relogio, para o kit de teste); no Cloudflare é a hora de agora
+  const quando = quandoValido(pedido.quando, typeof env.relogio === 'function' ? env.relogio() : new Date());
   const registro = registroValido(pedido.registro);
   const id = novoId();
   const montado = JSON.stringify(v);

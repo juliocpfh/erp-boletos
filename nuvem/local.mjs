@@ -2,6 +2,7 @@
 // Uso: node nuvem/local.mjs  →  http://localhost:8787  (sem login do Access: MODO_TESTE só vale em localhost)
 //      PORTA=8787 EMAIL_TESTE=dono@exemplo.com.br NUVEM_DB=nuvem/.local/cofre.sqlite
 //      GET /__agendados/rodar (só aqui) roda na hora a rodada do cron dos e-mails agendados (?agora=<ISO> para outra hora);
+//      GET /__relogio?agora=<ISO> (só aqui) põe o relógio do cofre nessa hora (sem ?agora, volta ao do computador);
 //      sozinha, ela roda a cada minuto (no Cloudflare, a cada 5).
 //      SIMULAR_GMAIL=1 → o envio de e-mail aparece ligado e só escreve aqui no console (nada vai ao Google);
 //      com GMAIL_CLIENT_ID e GMAIL_CLIENT_SECRET (credencial "Aplicativo da Web" com o retorno http://localhost:8787/api/email/google/retorno),
@@ -38,6 +39,7 @@ const env = {
   SIMULAR_GMAIL: process.env.SIMULAR_GMAIL === '1' ? '1' : '',
   ...Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(GMAIL|VAPID)_[A-Z_]+$/.test(k))),
   DADOS: R2, COFRE: { idFromName: (n) => n, get: () => ({ fetch: (req) => cofre.fetch(req) }) },
+  relogio: () => cofre.cofre.relogio(), // o mesmo relógio do cofre (/__relogio)
 };
 let semInternet = false; // GET /__internet?ligar=0 simula queda (testes no navegador)
 
@@ -53,6 +55,14 @@ http.createServer(async (req, res) => {
       const agora = Number.isFinite(Date.parse(url.searchParams.get('agora') || '')) ? new Date(url.searchParams.get('agora')) : new Date();
       const feito = await rodarAgendados(env, { agora, simular: env.SIMULAR_GMAIL === '1' });
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(feito)); return;
+    }
+    // relógio do cofre (só aqui): ?agora=<ISO> faz o cofre andar a partir dessa hora (o kit finge outro dia no navegador e o
+    // agendamento confere a hora contra este relógio); sem ?agora, volta ao relógio do computador
+    if (url.pathname === '/__relogio') {
+      const fixo = Date.parse(url.searchParams.get('agora') || '');
+      const desde = Date.now();
+      cofre.cofre.relogio = Number.isFinite(fixo) ? () => new Date(fixo + (Date.now() - desde)) : () => new Date();
+      res.end(cofre.cofre.relogio().toISOString()); return;
     }
     if (url.pathname === '/__internet') { semInternet = url.searchParams.get('ligar') === '0'; res.end(semInternet ? 'sem internet' : 'com internet'); return; }
     // ficha pela internet: a página (/ficha) e as rotas públicas, como no endereço da ficha
