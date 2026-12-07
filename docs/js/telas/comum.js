@@ -1093,6 +1093,37 @@ export function alertasDaTela(hoje = C.hojeIso()) {
   return lista;
 }
 
+// Fechamento do mês e calendário do banco da tela (melhoria 73, como os alertas acima): o Painel calculava as etapas do mesmo
+// mês 3 vezes (Painel, calendário duas) e de novo a cada desenho; 88 ms cada no banco grande. Guardados enquanto o banco em
+// memória e o dia forem os mesmos. Não mexa nas listas devolvidas.
+let fechamentoGuardado = null; // { d, hoje, pendentes, etapas: Map(mês → etapas), eventos: Map(mês → eventos) }
+function fechamentoDaTela(hoje) {
+  if (!fechamentoGuardado || fechamentoGuardado.d !== E.d || fechamentoGuardado.hoje !== hoje) {
+    fechamentoGuardado = { d: E.d, hoje, pendentes: null, etapas: new Map(), eventos: new Map() };
+  }
+  return fechamentoGuardado;
+}
+/** Pagamentos à espera de NF (R.pendentesDeFatura) do banco da tela, uma vez por banco. */
+export function pendentesDaTela(hoje = C.hojeIso()) {
+  const g = fechamentoDaTela(hoje);
+  if (!g.pendentes) g.pendentes = R.pendentesDeFatura(E.d);
+  return g.pendentes;
+}
+/** Etapas do fechamento do mês (R.etapasFechamento) do banco da tela, uma vez por banco e mês. */
+export function etapasDaTela(mes, hoje = C.hojeIso()) {
+  const g = fechamentoDaTela(hoje);
+  if (!g.etapas.has(mes)) g.etapas.set(mes, R.etapasFechamento(E.d, mes, hoje, { pendentes: pendentesDaTela(hoje) }));
+  return g.etapas.get(mes);
+}
+/** Etapas atrasadas dos meses anteriores (R.etapasAtrasadas) com as etapas guardadas de cada mês. */
+export const etapasAtrasadasDaTela = (mesAtual, hoje = C.hojeIso()) => R.etapasAtrasadas(E.d, mesAtual, hoje, { etapasDe: (m) => etapasDaTela(m, hoje) });
+/** Eventos do calendário do mês (R.eventosDoMes) do banco da tela, com as etapas guardadas. */
+export function eventosDaTela(mes, hoje = C.hojeIso()) {
+  const g = fechamentoDaTela(hoje);
+  if (!g.eventos.has(mes)) g.eventos.set(mes, R.eventosDoMes(E.d, mes, hoje, { etapasDe: (m) => etapasDaTela(m, hoje) }));
+  return g.eventos.get(mes);
+}
+
 /** Alertas do mesmo tipo juntos, um embaixo do outro; os grupos seguem a ordem do primeiro alerta de cada tipo (prioridade e gravidade). */
 export const gruposDeAlertas = (alertas) => {
   const grupos = new Map();

@@ -5,7 +5,7 @@ import * as C from '../calculos.js';
 import { compBr, dataBr, reais } from '../calculos.js';
 import { esc } from '../formularios.js';
 import * as R from '../regras.js';
-import { ACEITA_DOCUMENTOS, botao, buscar, d, etiqueta, idGuiasDoAno, link, opera, ordenar } from './comum.js';
+import { ACEITA_DOCUMENTOS, botao, buscar, d, etiqueta, eventosDaTela, idGuiasDoAno, link, opera, ordenar } from './comum.js';
 import { abasInquilinos, atalhosComunicacoes } from './comunicacoes.js';
 import { caixaFichas } from './fichas.js';
 
@@ -255,7 +255,7 @@ export function telaIptu(ano) {
  * Clicar no dia abre logo abaixo a agenda completa daquele dia.
  */
 export function calendarioDoPainel(mes, hoje) {
-  const eventos = R.eventosDoMes(d(), mes, hoje);
+  const eventos = eventosDaTela(mes, hoje);
   const porDia = new Map();
   for (const e of eventos) { if (!porDia.has(e.data)) porDia.set(e.data, []); porDia.get(e.data).push(e); }
   const destino = (e) => (e.fechamento ? `#/fechamento?mes=${e.fechamento}` : e.cobranca_id ? `#/cobranca/${e.cobranca_id}` : e.tipo === 'Boleto' ? `#/cobrancas?comp=${e.competencia || C.somarMeses(e.data.slice(0, 7), -1)}`

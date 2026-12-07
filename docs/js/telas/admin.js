@@ -365,14 +365,19 @@ const milhar = (n) => Number(n).toLocaleString('pt-BR');
  * Tamanho dos dados (pedido do dono de 17/11): o banco inteiro em MB, as tabelas com mais registros, o histórico e os anexos
  * ligados a lançamentos; o botão mede a pasta dos anexos (na nuvem numa ida, na pasta percorrendo as subpastas).
  */
+let bancoMedido = null; // o banco em que alguém apertou "Medir o tamanho" (outra gravação monta outro: volta o botão)
+/** Ação "Medir o tamanho" (Sistema): mede os bytes do banco da tela (melhoria 76: só quando pedem, 0,6 s no banco grande). */
+export const medirTamanhoDosDados = () => { bancoMedido = d(); };
+
 function caixaTamanho() {
-  const t = R.tamanhoDoBanco(d());
-  const linha = (x) => `<tr><td>${esc(x.nome)}</td><td class="n">${milhar(x.registros)}</td><td class="n">${tamanho(x.bytes)}</td></tr>`;
-  const cabeca = '<tr><th>Tabela</th><th class="n">Registros</th><th class="n">Tamanho</th></tr>';
+  const t = R.tamanhoDoBanco(d(), { bytes: bancoMedido === d() });
+  const medido = t.bytes !== null;
+  const linha = (x) => `<tr><td>${esc(x.nome)}</td><td class="n">${milhar(x.registros)}</td>${medido ? `<td class="n">${tamanho(x.bytes)}</td>` : ''}</tr>`;
+  const cabeca = `<tr><th>Tabela</th><th class="n">Registros</th>${medido ? '<th class="n">Tamanho</th>' : ''}</tr>`;
   const comDados = t.tabelas.filter((x) => x.registros);
   return `<div class="cartao" id="tamanho-dados"><h2>Tamanho dos dados</h2><div class="grade">
-      ${item('Dados (sem os anexos)', tamanho(t.bytes))}${item('Registros', milhar(t.registros))}
-      ${item('Histórico de alterações', `${milhar(t.historico.registros)} linha(s) · ${tamanho(t.historico.bytes)}`)}
+      ${item('Dados (sem os anexos)', medido ? tamanho(t.bytes) : botao('medirDados', 'Medir o tamanho', { status: 'Medindo…' }, 'secundario pequeno'))}${item('Registros', milhar(t.registros))}
+      ${item('Histórico de alterações', `${milhar(t.historico.registros)} linha(s)${medido ? ` · ${tamanho(t.historico.bytes)}` : ''}`)}
       ${item('Anexos ligados a lançamentos', milhar(t.anexos))}</div>
     <div class="rolagem"><table class="compacta">${cabeca}${comDados.slice(0, MAIORES_TABELAS).map(linha).join('') || '<tr><td colspan="3" class="suave">Nenhum registro ainda.</td></tr>'}</table></div>
     ${comDados.length > MAIORES_TABELAS ? `<details><summary class="suave">Ver as outras ${comDados.length - MAIORES_TABELAS} tabela(s)</summary><div class="rolagem"><table class="compacta">${cabeca}${comDados.slice(MAIORES_TABELAS).map(linha).join('')}</table></div></details>` : ''}

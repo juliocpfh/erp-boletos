@@ -6,14 +6,14 @@ import * as K from '../contratos.js';
 import { esc } from '../formularios.js';
 import * as R from '../regras.js';
 import { alertaAdiado, alertaDesligado, botao, buscar, classeAlerta, d, etiqueta, gruposDeAlertas, link, nomeAlerta, opera } from './comum.js';
-import { alertasDaTela } from './comum.js';
+import { alertasDaTela, etapasAtrasadasDaTela, etapasDaTela } from './comum.js';
 
 // --------------------------------------------------------------------------
 // Fechamento do mês e cadastros incompletos
 // --------------------------------------------------------------------------
 export function telaFechamento(mes) {
   const hoje = C.hojeIso();
-  const etapas = R.etapasFechamento(d(), mes, hoje);
+  const etapas = etapasDaTela(mes, hoje);
   const faltam = etapas.filter((e) => !e.feito && !e.prevista).length;
   return `<div class="cabecalho"><h1>Fechamento de ${compBr(mes)}</h1>
       <div class="acoes">${link(`#/fechamento?mes=${C.somarMeses(mes, -1)}`, `← ${compBr(C.somarMeses(mes, -1))}`, 'botao secundario')}
@@ -91,7 +91,7 @@ export function telaPendencias() {
   const ativos = alertas.filter((a) => !a.adiamento && !a.desligado);
   const adiados = alertas.filter((a) => a.adiamento && !a.desligado);
   const desligados = R.alertasDesligados(d(), hoje, null, alertas);
-  const etapas = [...R.etapasAtrasadas(d(), mesAtual, hoje), ...R.etapasFechamento(d(), mesAtual, hoje).filter((e) => !e.feito && !e.prevista).map((e) => ({ ...e, mes: mesAtual }))];
+  const etapas = [...etapasAtrasadasDaTela(mesAtual, hoje), ...etapasDaTela(mesAtual, hoje).filter((e) => !e.feito && !e.prevista).map((e) => ({ ...e, mes: mesAtual }))];
   const lista = cadastrosIncompletos();
   const grupos = ['Inquilino', 'Imóvel', 'Empresa'].map((t) => [t, lista.filter((x) => x.tipo === t)]).filter(([, l]) => l.length);
   const total = ativos.length + adiados.length + etapas.length + lista.length;

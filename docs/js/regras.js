@@ -357,7 +357,37 @@ export function removerDaLista(d, nome, valor, usuario) {
 // --------------------------------------------------------------------------
 // Gravação com histórico
 // --------------------------------------------------------------------------
-export const buscar = (d, tabela, id) => d[tabela].find((r) => r.id === Number(id));
+/**
+ * Registro de uma tabela pelo código. Tabela grande (10.800 boletos, 10.000 NFs): o lugar de cada código fica guardado só até
+ * o fim desta rodada do código (como ``boletosDoContrato``) e é conferido a cada uso (o registro naquele lugar tem de ter o
+ * código pedido); não achou ou o lugar mudou, procura na lista inteira como antes. Pacote de 06/12/2026, melhoria 75: gerar
+ * os boletos do mês e numerar as NFs passavam a maior parte do tempo aqui.
+ */
+const lugaresDosCodigos = new WeakMap();
+const TABELA_GRANDE = 64;
+export const buscar = (d, tabela, id) => {
+  const lista = d[tabela];
+  const n = Number(id);
+  if (lista.length < TABELA_GRANDE) return lista.find((r) => r.id === n);
+  let ix = lugaresDosCodigos.get(lista);
+  if (!ix) {
+    const m = new Map();
+    for (let i = 0; i < lista.length; i += 1) { const r = lista[i]; if (r && !m.has(r.id)) m.set(r.id, i); }
+    ix = m;
+    lugaresDosCodigos.set(lista, m);
+    queueMicrotask(() => { if (lugaresDosCodigos.get(lista) === m) lugaresDosCodigos.delete(lista); });
+  }
+  const i = ix.get(n);
+  if (i !== undefined && lista[i] && lista[i].id === n) return lista[i];
+  const r = lista.find((x) => x.id === n);
+  if (r) lugaresDosCodigos.delete(lista); // o lugar mudou (exclusão, registro posto por fora): refeito na próxima busca
+  return r;
+};
+/** Registro incluído no fim da lista (``inserir``): o lugar dele entra no guardado, se houver. */
+function lugarDoNovo(lista, r) {
+  const ix = lugaresDosCodigos.get(lista);
+  if (ix && !ix.has(r.id) && lista[lista.length - 1] === r) ix.set(r.id, lista.length - 1);
+}
 
 function vinculos(d, tabela, r) {
   if (tabela === 'imoveis') return { imovel_id: r.id };
@@ -421,9 +451,26 @@ export function destinosParaHistorico(de, para) {
  * fora, backup antigo) ou não há `seq`, o seguinte ao maior código da tabela. Laço simples: `Math.max(...lista)` estourava a
  * pilha com tabela muito grande (item 45).
  */
+// Maior código de cada lista grande, guardado só até o fim desta rodada do código e enquanto o tamanho for o mesmo (melhoria 75:
+// cada boleto ou NF incluído percorria a lista inteira). ``inserir`` acompanha; ``excluir`` o esquece.
+const maioresCodigos = new WeakMap();
+function maiorCodigo(lista) {
+  let x = maioresCodigos.get(lista);
+  if (!x || x.n !== lista.length) {
+    let maior = 0;
+    for (const r of lista) if (r && r.id > maior) maior = r.id;
+    x = { n: lista.length, maior };
+    maioresCodigos.set(lista, x);
+    const guardado = x;
+    queueMicrotask(() => { if (maioresCodigos.get(lista) === guardado) maioresCodigos.delete(lista); });
+  }
+  return x.maior;
+}
 function proximoCodigo(d, tabela) {
   const lista = d[tabela] || [];
   const seguinte = Number(d.seq[tabela]) > 0 ? Number(d.seq[tabela]) + 1 : 0;
+  // código acima do maior da lista: livre, sem percorrer a lista
+  if (seguinte && lista.length >= TABELA_GRANDE && seguinte > maiorCodigo(lista)) return seguinte;
   if (seguinte && !lista.some((r) => r.id === seguinte)) return seguinte;
   let maior = Number(d.seq[tabela]) || 0;
   for (const r of lista) if (r.id > maior) maior = r.id;
@@ -478,6 +525,13 @@ export function inserir(d, tabela, dados, usuario, descricao, { historico = true
   d.seq[tabela] = proximoCodigo(d, tabela);
   const r = { id: d.seq[tabela], ...dados };
   d[tabela].push(r);
+  lugarDoNovo(d[tabela], r);
+  const mx = maioresCodigos.get(d[tabela]);
+  if (mx && mx.n === d[tabela].length - 1) { mx.n += 1; if (r.id > mx.maior) mx.maior = r.id; }
+  if (tabela === 'faturas') {
+    const ix = origensDasFaturas.get(d.faturas);
+    if (ix && ix.n === d.faturas.length - 1) { faturaNaOrigem(ix.m, r); ix.n += 1; } else origensDasFaturas.delete(d.faturas);
+  }
   if (tabela === 'cobrancas') indiceBoletosMudou(d, r, 1);
   if (tabela === 'contratos') CR.lembrarContrato(r);
   if (historico) registrar(d, usuario, 'Inclusão', tabela, r.id, descricao, visivel(dados), vinculos(d, tabela, r));
@@ -497,6 +551,7 @@ export function atualizar(d, tabela, id, dados, usuario, descricao) {
   if (Object.keys(mudancas).length) {
     Object.assign(r, dados);
     if (tabela === 'cobrancas' && 'contrato_id' in mudancas) indiceBoletos.delete(d.cobrancas);
+    if (tabela === 'faturas' && ('origem_tipo' in mudancas || 'origem_id' in mudancas)) origensDasFaturas.delete(d.faturas);
     if (tabela === 'contratos' && 'perfil_regras_id' in mudancas) CR.lembrarContrato(r);
     const det = Object.fromEntries(Object.entries(mudancas).filter(([k]) => !OCULTOS.has(k)).map(([k, m]) => [k, (tabela === 'comunicados' || tabela === 'mensagens') && k === 'destinos'
       ? destinosParaHistorico(m.de, m.para) : { de: semPeso(tabela, k, m.de), para: semPeso(tabela, k, m.para) }]));
@@ -611,12 +666,16 @@ export function desfazerAlteracoes(d, itens, usuario) {
   const mudados = [];
   // o que pode ser desfeito é calculado uma vez; só muda para o mesmo campo do mesmo registro (desfeita a última, a anterior
   // passa a poder): refeito apenas quando o item seguinte é de um campo já desfeito nesta leva
-  let pode = alteracoesDesfaziveis(d);
+  // só as linhas a partir da mais antiga pedida (o resultado para elas é o mesmo de olhar o histórico inteiro, ``alteracoesDesfaziveis``)
+  let desde = Infinity;
+  for (const i of porIndice.keys()) if (i < desde) desde = i;
+  if (!Number.isFinite(desde) || desde < 0) desde = 0;
+  let pode = alteracoesDesfaziveis(d, desde);
   const desfeitosAgora = new Set();
   for (const i of [...porIndice.keys()].sort((a, b) => b - a)) {
     const h = d.historico[i];
     const chaveDe = (k) => `${h.tabela}:${h.registro_id}:${k}`;
-    if (h && porIndice.get(i).some((k) => desfeitosAgora.has(chaveDe(k)))) pode = alteracoesDesfaziveis(d);
+    if (h && porIndice.get(i).some((k) => desfeitosAgora.has(chaveDe(k)))) pode = alteracoesDesfaziveis(d, desde);
     const r = h ? buscar(d, h.tabela, h.registro_id) : null;
     for (const k of porIndice.get(i)) {
       const motivo = h && h.detalhes && h.detalhes[k] ? motivoNaoDesfazer(d, h.tabela, r, k, h.detalhes[k].de) : null;
@@ -648,13 +707,30 @@ const CODIGO_DE = { contrato_id: 'contratos', herdado_de: 'contratos', contrato_
 const nomeCurto = (r) => (r ? r.inquilino_nome || r.nome || r.descricao || r.seguradora || null : null);
 
 /**
+ * Cópia do banco para a prévia do Desfazer sem copiar tudo de uma vez (melhoria 77: ``structuredClone`` do banco grande levava
+ * 0,9 s a cada clique). O histórico é copiado raso (as linhas antigas nunca mudam; a prévia só acrescenta) e cada outra parte
+ * só é copiada na primeira vez em que a prévia a usa. O banco ``d`` nunca muda.
+ */
+export function copiaParaPrevia(d) {
+  const copia = {};
+  for (const k of Object.keys(d)) {
+    const v = d[k];
+    if (k === 'historico' && Array.isArray(v)) { copia[k] = v.slice(); continue; }
+    if (!v || typeof v !== 'object') { copia[k] = v; continue; }
+    const fixar = (x) => { Object.defineProperty(copia, k, { value: x, writable: true, enumerable: true, configurable: true }); return x; };
+    Object.defineProperty(copia, k, { enumerable: true, configurable: true, get: () => fixar(structuredClone(v)), set: fixar });
+  }
+  return copia;
+}
+
+/**
  * O que o Desfazer faria, em palavras, sem mudar nada (item 39): { campos, boletos }. `aplicar(copia, itens)` desfaz numa
  * cópia do banco do mesmo jeito que a tela (com o recálculo dos boletos em aberto). Ex.: campos = ["Inquilino de Ana · Aluguel
  * inicial: R$ 2.100,00 → R$ 2.000,00"], boletos = ["Boleto 12/2026 de Ana: R$ 2.100,00 → R$ 2.000,00"]. Lança os mesmos erros
  * do Desfazer (campo preso, pago pelo banco…), antes de qualquer pergunta.
  */
 export function previaDoDesfazer(d, itens, aplicar, { rotuloCampo = (k) => k, valorTexto = (k, v) => String(v) } = {}) {
-  const copia = structuredClone(d);
+  const copia = copiaParaPrevia(d);
   const antes = new Map(d.cobrancas.map((cb) => [cb.id, cb]));
   aplicar(copia, itens);
   const texto = (k, v) => {
@@ -673,6 +749,9 @@ export function previaDoDesfazer(d, itens, aplicar, { rotuloCampo = (k) => k, va
   }
   const doContrato = (cb) => nomeCurto(buscar(copia, 'contratos', cb.contrato_id)) || nomeCurto(buscar(d, 'contratos', cb.contrato_id)) || `contrato nº ${cb.contrato_id}`;
   const boletos = [];
+  // o Desfazer nem olhou os boletos (ex.: seguradora de uma apólice): nenhum mudou, e a lista não precisa ser copiada
+  const naoUsados = Object.getOwnPropertyDescriptor(copia, 'cobrancas');
+  if (naoUsados && naoUsados.get) return { campos, boletos };
   const ficaram = new Set();
   for (const cb of copia.cobrancas) {
     ficaram.add(cb.id);
@@ -689,8 +768,13 @@ export function excluir(d, tabela, id, usuario, descricao) {
   const i = d[tabela].findIndex((r) => r.id === Number(id));
   if (i < 0) return;
   const [r] = d[tabela].splice(i, 1);
+  lugaresDosCodigos.delete(d[tabela]);
+  if (tabela === 'faturas') origensDasFaturas.delete(d.faturas);
   if (tabela === 'cobrancas') indiceBoletosMudou(d, r, -1);
-  registrar(d, usuario, 'Exclusão', tabela, r.id, descricao, visivel(r), vinculos(d, tabela, r));
+  // a imagem do QR Code do Pix não vai para o histórico (melhoria 81, como em ``atualizar``): boleto não volta pelo Histórico
+  const det = visivel(r);
+  if (det.banco) det.banco = semPeso(tabela, 'banco', det.banco);
+  registrar(d, usuario, 'Exclusão', tabela, r.id, descricao, det, vinculos(d, tabela, r));
   if (tabela === 'cobrancas') soltarDoBoletoExcluido(d, r.id, usuario);
 }
 
@@ -1498,7 +1582,7 @@ export function realocarReserva(d, contrato, usuario) {
 
 /** O mesmo que ``realocarReserva``, devolvendo os ids dos boletos que mudaram. */
 function realocar(d, contrato, usuario) {
-  const abertos = d.cobrancas.filter((cb) => cb.contrato_id === contrato.id && !cb.data_pagamento && !emAcordo(cb) && !ehBoletoAvulso(cb))
+  const abertos = boletosDoContrato(d, contrato.id).filter((cb) => cb.contrato_id === contrato.id && !cb.data_pagamento && !emAcordo(cb) && !ehBoletoAvulso(cb))
     .sort((a, b) => a.competencia.localeCompare(b.competencia));
   const livres = new Set(abertos.map((cb) => cb.id));
   const mudaram = [];
@@ -1529,7 +1613,7 @@ function realocar(d, contrato, usuario) {
  * { boletos: [{ cobranca, valor, descricao, sobra, entrou }] (os que podem mudar), sobra, de (mês do boleto de onde veio a sobra) }.
  */
 function planoDosRessarcimentos(d, contrato) {
-  const boletos = d.cobrancas.filter((cb) => cb.contrato_id === contrato.id && !ehBoletoAvulso(cb))
+  const boletos = boletosDoContrato(d, contrato.id).filter((cb) => cb.contrato_id === contrato.id && !ehBoletoAvulso(cb))
     .sort((a, b) => a.competencia.localeCompare(b.competencia) || a.id - b.id);
   const plano = [];
   let sobra = 0;
@@ -2461,11 +2545,11 @@ export const diferencaPendente = (d, cb) => cb.diferenca_devida > 0 && !!cb.data
 
 /** Põe as diferenças antigas de pagamentos a menos ainda sem boleto no próximo boleto do aluguel em aberto do contrato. */
 export function aplicarDiferencasPendentes(d, contratoId, usuario) {
-  const pendentes = d.cobrancas.filter((x) => x.contrato_id === contratoId && diferencaPendente(d, x))
+  const pendentes = boletosDoContrato(d, contratoId).filter((x) => x.contrato_id === contratoId && diferencaPendente(d, x))
     .sort((a, b) => a.competencia.localeCompare(b.competencia));
   let mudou = false;
   for (const cb of pendentes) {
-    const destino = d.cobrancas.filter((x) => x.contrato_id === contratoId && x.competencia > cb.competencia && !ehBoletoAvulso(x) && aCobrar(x) && !emitidoNoBanco(x))
+    const destino = boletosDoContrato(d, contratoId).filter((x) => x.contrato_id === contratoId && x.competencia > cb.competencia && !ehBoletoAvulso(x) && aCobrar(x) && !emitidoNoBanco(x))
       .sort((a, b) => a.competencia.localeCompare(b.competencia))[0];
     if (!destino) continue;
     const descricao = [destino.outros_descricao, textoDiferenca(cb)].filter(Boolean).join('; ');
@@ -2579,9 +2663,33 @@ export function estornarPagamento(d, cobrancaId, usuario) {
 // --------------------------------------------------------------------------
 // Faturas: numeração contínua na ordem em que o dinheiro entrou
 // --------------------------------------------------------------------------
-export const faturasDe = (d, tipo, id, soValidas = true) => d.faturas
+export const faturasDe = (d, tipo, id, soValidas = true) => faturasDaOrigem(d.faturas, tipo, id)
   .filter((f) => f.origem_tipo === tipo && f.origem_id === id && (!soValidas || f.situacao === 'Emitida'))
   .sort((a, b) => a.id - b.id);
+// NFs de cada origem (todas, de qualquer situação: a situação é conferida a cada uso), guardadas só até o fim desta rodada do
+// código e enquanto a lista tiver o mesmo tamanho (melhoria 75: a baixa em lote procurava a NF de cada boleto em 10.000 NFs).
+// ``inserir`` acompanha; ``excluir`` e a troca da origem as esquecem. Lista pequena: a lista inteira, como antes.
+const origensDasFaturas = new WeakMap();
+function faturasDaOrigem(lista, tipo, id) {
+  if (lista.length < TABELA_GRANDE) return lista;
+  let ix = origensDasFaturas.get(lista);
+  if (!ix || ix.n !== lista.length) {
+    const m = new Map();
+    for (const f of lista) faturaNaOrigem(m, f);
+    const novo = { n: lista.length, m };
+    ix = novo;
+    origensDasFaturas.set(lista, novo);
+    queueMicrotask(() => { if (origensDasFaturas.get(lista) === novo) origensDasFaturas.delete(lista); });
+  }
+  return (ix.m.get(tipo) && ix.m.get(tipo).get(id)) || [];
+}
+function faturaNaOrigem(m, f) {
+  if (!f) return;
+  let t = m.get(f.origem_tipo);
+  if (!t) m.set(f.origem_tipo, (t = new Map()));
+  const l = t.get(f.origem_id);
+  if (l) l.push(f); else t.set(f.origem_id, [f]);
+}
 
 /**
  * Índice das NFs emitidas por origem, numa passada só: ``nfs(tipo, id)`` dá o mesmo que ``faturasDe(d, tipo, id)``.
@@ -2653,9 +2761,12 @@ export function imovelSoControle(d, imovelId, hoje = C.hojeIso()) {
 /** Cobranças pagas e NFs avulsas que ainda não têm NF, na ordem do pagamento. ``indice``: ``indiceFaturas(d)``, se já montado. */
 export function pendentesDeFatura(d, indice = indiceFaturas(d)) {
   const lista = [];
+  // os contratos num Map, uma vez (melhoria 80: a fila depois de meses sem numerar procurava o contrato de cada boleto na lista)
+  const contratos = new Map();
+  for (const c of d.contratos) if (!contratos.has(c.id)) contratos.set(c.id, c);
   for (const cb of d.cobrancas) {
     if (!cb.data_pagamento || !(cb.valor_nf > 0) || indice.nfs('cobranca', cb.id).length) continue;
-    if (!geraNf(buscar(d, 'contratos', cb.contrato_id))) continue;
+    if (!geraNf(contratos.get(Number(cb.contrato_id)))) continue;
     lista.push({ tipo: 'cobranca', registro: cb, data: cb.data_pagamento });
   }
   for (const r of d.avulsas) {
@@ -3962,6 +4073,9 @@ export function excluirContrato(d, contratoId, usuario, descricao) {
   if (!c) return;
   const barrado = motivoNaoExcluirHerdeiro(d, c);
   if (barrado) throw new C.ErroUsuario(barrado);
+  // a mesma barreira da tela (motivoNaoExcluirContrato): o novo titular ficaria apontando para um contrato apagado (melhoria 79)
+  const novo = continuadoPor(d, c);
+  if (novo) throw new C.ErroUsuario(`Este contrato continua com ${novo.inquilino_nome} (troca de titular): exclua antes o contrato do novo titular.`);
   // troca de titular que não vai acontecer: o anterior volta a ser cobrado (a saída na véspera da troca sai)
   soltarSaidaDoAnterior(d, c, usuario, `o contrato de ${c.inquilino_nome}, novo titular, foi excluído`);
   // apólice que veio do contrato anterior (troca de titular) volta para ele, com o arquivo: não sai junto (item 17)
@@ -6162,8 +6276,17 @@ const tamanhosVistos = new WeakMap();
  * (cada gravação monta outro objeto). Ex.: { bytes: 2.411.520, historico: { registros: 5.200, bytes: 1.300.000 },
  * tabelas: [{ tabela: 'faturas', nome: 'NF', registros: 1.800, bytes: 540.000 }, …], anexos: 640 }.
  */
-export function tamanhoDoBanco(d) {
+export function tamanhoDoBanco(d, { bytes = true } = {}) {
   if (tamanhosVistos.has(d)) return tamanhosVistos.get(d);
+  // sem os bytes (melhoria 76: medir o banco grande levava 0,6 s a cada abertura de Sistema): só as contagens, e
+  // ``bytes``/``historico.bytes``/``tabelas[].bytes`` ficam null até alguém pedir a medida (botão "Medir o tamanho")
+  if (!bytes) {
+    const tabelas = Object.keys(d).filter((k) => Array.isArray(d[k]) && k !== 'historico')
+      .map((k) => ({ tabela: k, nome: TABELAS[k] || k, registros: d[k].length, bytes: null }))
+      .sort((a, b) => b.registros - a.registros || a.nome.localeCompare(b.nome, 'pt-BR'));
+    return { bytes: null, historico: { registros: (d.historico || []).length, bytes: null }, tabelas,
+      registros: tabelas.reduce((s, t) => s + t.registros, 0), anexos: arquivosReferenciados(d).length };
+  }
   const medir = (x) => new TextEncoder().encode(JSON.stringify(x ?? null)).length;
   const tabelas = Object.keys(d).filter((k) => Array.isArray(d[k]) && k !== 'historico')
     .map((k) => ({ tabela: k, nome: TABELAS[k] || k, registros: d[k].length, bytes: medir(d[k]) }))
@@ -7783,7 +7906,7 @@ export function sincronizarMultas(d, contratoId, usuario) {
   let mudou = 0;
   const notifs = (d.notificacoes || []).filter((n) => n.contrato_id === contratoId);
   // boleto travado (pago, em acordo, descontado da garantia) fica como estava (A6)
-  for (const cb of d.cobrancas.filter((x) => x.contrato_id === contratoId && (x.multas_notificacao || []).length && !boletoTravado(x) && !emitidoNoBanco(x))) {
+  for (const cb of boletosDoContrato(d, contratoId).filter((x) => x.contrato_id === contratoId && (x.multas_notificacao || []).length && !boletoTravado(x) && !emitidoNoBanco(x))) {
     const ficam = [];
     let tira = 0;
     const textos = [];
@@ -8331,7 +8454,7 @@ export function taxasNoBoleto(d, cb) {
     .map((r) => ({ descricao: r.descricao, valor: r.valor })).sort((a, b) => String(a.descricao).localeCompare(String(b.descricao), 'pt-BR')) }));
 }
 
-function ressarcimentosNoBoleto(d, contratoId, comp) {
+export function ressarcimentosNoBoleto(d, contratoId, comp) {
   // só com o pagamento do condomínio confirmado (``ressarcimentoConfirmado``)
   const lista = (d.ressarcimentos || []).filter((r) => r.contrato_id === contratoId && r.competencia_abatimento === comp && ressarcimentoConfirmado(r));
   return { valor: lista.reduce((t, r) => t + r.valor, 0), descricao: lista.map((r) => `${r.descricao} (condomínio ${C.compBr(r.competencia_condominio)})`).join('; ') };
@@ -8680,13 +8803,13 @@ export const MESES_FECHAMENTO_ATRASADO = 12;
  * ``mes``. Ex.: em 07/11/2026, as NFs de 10/2026 e as contas de 09/2026 ainda não lançadas. Olha os meses desde a criação
  * do banco de dados (no máximo MESES_FECHAMENTO_ATRASADO), para não cobrar meses de antes do sistema.
  */
-export function etapasAtrasadas(d, mesAtual, hoje = C.hojeIso(), { pendentes = null } = {}) {
+export function etapasAtrasadas(d, mesAtual, hoje = C.hojeIso(), { pendentes = null, etapasDe = null } = {}) {
   const inicio = [String(d.criado_em || '').slice(0, 7), C.somarMeses(mesAtual, -MESES_FECHAMENTO_ATRASADO)].sort().pop();
   const out = [];
   // os pagamentos à espera de NF são os mesmos em todos os meses: procurados uma vez só
-  const pend = pendentes || pendentesDeFatura(d);
+  const pend = pendentes || (etapasDe ? null : pendentesDeFatura(d));
   for (let mes = inicio; mes < mesAtual; mes = C.somarMeses(mes, 1)) {
-    out.push(...etapasFechamento(d, mes, hoje, { pendentes: pend }).filter((e) => !e.feito && !e.prevista).map((e) => ({ ...e, mes })));
+    out.push(...(etapasDe ? etapasDe(mes) : etapasFechamento(d, mes, hoje, { pendentes: pend })).filter((e) => !e.feito && !e.prevista).map((e) => ({ ...e, mes })));
   }
   return out;
 }
@@ -8728,7 +8851,7 @@ export function situacaoNoCalendario(cb, hoje = C.hojeIso()) {
  * fim do seguro, aniversário do contrato (correção), fim do contrato e fim do vínculo do fiador.
  * Cada evento: { data, tipo, texto, imovel_id, contrato_id, situacao: 'ok' | 'aviso' | 'perigo' | 'neutra' }.
  */
-export function eventosDoMes(d, mes, hoje = C.hojeIso()) {
+export function eventosDoMes(d, mes, hoje = C.hojeIso(), { pendentes = null, etapasDe = null } = {}) {
   const [ini, fim] = C.limitesCompetencia(mes);
   const no = (data) => data && data >= ini && data <= fim;
   const nomeImovel = (id) => (d.imoveis.find((i) => i.id === id) || {}).nome || '';
@@ -8808,13 +8931,15 @@ export function eventosDoMes(d, mes, hoje = C.hojeIso()) {
   // virada); no último dia, quantas etapas faltam (as ainda previstas não contam). Sem contrato nenhum (sistema começando),
   // não há fechamento: o Painel mostra os primeiros passos em vez de "Fechamento concluído"
   if (fim >= `${hoje.slice(0, 7)}-01` && d.contratos.length) {
-    const pendentes = pendentesDeFatura(d);
-    const etapas = etapasFechamento(d, mes, hoje, { pendentes });
+    // ``etapasDe(mes)``: as etapas já calculadas no mesmo desenho (melhoria 73: o Painel calculava o fechamento do mês 3 vezes)
+    const pend = pendentes || (etapasDe ? null : pendentesDeFatura(d));
+    const etapasDoMes = etapasDe || ((m) => etapasFechamento(d, m, hoje, { pendentes: pend }));
+    const etapas = etapasDoMes(mes);
     const passo = (e, fech) => ({ situacao: e.feito ? 'ok' : e.prevista ? 'neutra' : 'aviso', estado: e.feito ? 'feito' : e.prevista ? 'previsto' : 'a fazer', fechamento: fech });
     const bol = etapas.find((e) => e.chave === 'boletos');
     ev.push({ data: bol.aPartirDe, tipo: 'Fechamento', texto: `gerar os boletos de ${C.compBr(mes)} (vencem em ${C.compBr(C.somarMeses(mes, 1))})`, ...passo(bol, mes) });
     const anterior = C.somarMeses(mes, -1);
-    const nf = etapasFechamento(d, anterior, hoje, { pendentes }).find((e) => e.chave === 'nfs');
+    const nf = etapasDoMes(anterior).find((e) => e.chave === 'nfs');
     ev.push({ data: `${mes}-01`, tipo: 'Fechamento', texto: `NFs avulsas/Airbnb e numerar as NFs de ${C.compBr(anterior)}`, ...passo(nf, anterior) });
     const faltam = etapas.filter((e) => !e.feito && !e.prevista).length;
     ev.push({ data: fim, tipo: 'Fechamento', texto: faltam ? `${faltam === 1 ? 'falta' : 'faltam'} ${faltam} de ${C.plural(etapas.length, 'etapa')}` : 'concluído',

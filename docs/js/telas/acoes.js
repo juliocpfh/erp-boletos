@@ -15,7 +15,7 @@ import { avisosDeCorte, cortesDaFatura, encaixarFaturas, faturaExcel, faturaHtml
 import { ACEITA_DOCUMENTOS, atalhosData, chipDaLista, dinheiroTexto, esc } from '../formularios.js';
 import { MODELOS_PADRAO } from '../modelos-contrato.js';
 import * as R from '../regras.js';
-import { desfazerItens, dispensarAvisoSeguro } from './admin.js';
+import { desfazerItens, dispensarAvisoSeguro, medirTamanhoDosDados } from './admin.js';
 import { ACOES_BANCO } from './banco.js';
 import { ACOES_FICHAS } from './fichas.js';
 import { ACOES_PENDENCIAS } from './fechamento.js';
@@ -1376,6 +1376,12 @@ export const ACOES = {
   },
 
   /** Arquivos que sobraram de lançamentos excluídos antes (comprovantes, fotos da vistoria, assinados, aditivos): lista e apaga. */
+  /** Sistema: tamanho dos dados (bytes do banco, de cada tabela e do histórico), só quando pedem (melhoria 76). */
+  async medirDados() {
+    medirTamanhoDosDados();
+    await mostrar();
+  },
+
   /** Sistema: quantos arquivos há na pasta dos anexos e quanto ocupam (na nuvem, numa ida; na pasta, percorrendo as pastas). */
   async medirAnexos(_dados, el) {
     const status = statusDoBotao(el);
