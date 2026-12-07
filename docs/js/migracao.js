@@ -106,6 +106,16 @@ export async function levarParaNuvem(pasta, { anexos, sinc, aoAndar = () => {}, 
   return { ...(await conferir(dados, arquivos, { anexos, sinc })), total, totalBytes, pulados, recusados, trocados };
 }
 
+/**
+ * Número da próxima NF e da DPS da NFS-e: a nuvem fica com o maior entre o de hoje e o da pasta (decisão do dono de 07/12/2026,
+ * nuvem/cofre.mjs `importar`). Maior na nuvem não é diferença.
+ */
+function numeroQueNaoVolta(k, daPasta, daNuvem) {
+  if (k === 'proxima_fatura') return Number(daNuvem) >= (Number(daPasta) || 0);
+  if (k === 'nfse_numeros') return Object.entries(daPasta || {}).every(([c, v]) => Number((daNuvem || {})[c]) >= Number(v));
+  return false;
+}
+
 /** Confere a nuvem contra a pasta: cada tabela e campo do banco, e cada arquivo (nome e tamanho). */
 export async function conferir(dados, arquivos, { anexos, sinc }) {
   await sinc.baixarTudo();
@@ -113,6 +123,7 @@ export async function conferir(dados, arquivos, { anexos, sinc }) {
   const diferencas = [];
   for (const k of new Set([...Object.keys(dados), ...Object.keys(nuvem)])) {
     if (RAIZ_DO_SERVIDOR.includes(k) && k !== 'historico') continue;
+    if (numeroQueNaoVolta(k, dados[k], nuvem[k])) continue;
     if (canon(dados[k]) !== canon(nuvem[k])) diferencas.push(k);
   }
   // só os nomes e tamanhos (uma ida por pasta principal), sem baixar os arquivos

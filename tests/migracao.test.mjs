@@ -86,6 +86,24 @@ test('leva banco e anexos para a nuvem e confere tudo; a pasta não muda', async
   fs.rmSync(raiz, { recursive: true, force: true });
 });
 
+test('"Substituir…" pela pasta: o número da NF e o da NFS-e nunca voltam (decisão do dono de 07/12) e a conferência não acusa', async () => {
+  const raiz = pastaFicticia(); // a pasta tem a próxima NF 157 e nenhum número de DPS
+  const { sinc, anexos } = nuvemDeTeste();
+  await sinc.iniciar();
+  await levarParaNuvem(new PastaDisco(raiz), { anexos, sinc });
+  // na nuvem saíram as NFs 157 a 170 e as DPS 1 a 24
+  await sinc.alterar((d) => { d.proxima_fatura = 171; });
+  await sinc.alterar((d) => { d.nfse_numeros = { '1:producao:1': 24 }; });
+  await sinc.sincronizar();
+  assert.equal(R.avisoNumeroNfNaVolta(sinc.atual()), 'O número da próxima NF continua 0171: números de NF nunca voltam, mesmo trocando os dados da nuvem pelos da pasta.');
+  const r = await levarParaNuvem(new PastaDisco(raiz), { anexos, sinc, substituir: true });
+  assert.equal(r.ok, true, JSON.stringify(r.diferencas));
+  assert.equal(sinc.atual().proxima_fatura, 171);
+  assert.deepEqual(sinc.atual().nfse_numeros, { '1:producao:1': 24 });
+  assert.equal(sinc.atual().contratos[0].inquilino_nome, 'Maria Exemplo', 'o resto vem da pasta');
+  fs.rmSync(raiz, { recursive: true, force: true });
+});
+
 test('internet cai no meio: avisa; clicar de novo pula o que já subiu e termina', async () => {
   const raiz = pastaFicticia();
   const { estado, sinc, anexos } = nuvemDeTeste();

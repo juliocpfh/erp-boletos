@@ -2,6 +2,9 @@
 // (/api/nfse, nuvem/nfse.mjs), o cancelamento e a volta da resposta do governo para a NF (`faturas.nfse` na nota de verdade,
 // `faturas.nfse_teste` no teste do governo). Quem assina e manda é o programa do PC. A montagem fica em ../nfse.js.
 // Tela rara: carregada só quando usada (PARTES_ADIADAS, comum.js). Desligada pela regra `nfse_nacional`: só a prévia.
+// Nota em dobro (pacote 100mil, 06/12): o número da DPS sai dentro da gravação (na nuvem é um contador: dois aparelhos nunca
+// usam o mesmo); o código do pedido é dado aqui antes de mandar (sem resposta da nuvem, repetir não cria outro, e a NF já sabe
+// qual pedido procurar); pedido que o PC já buscou e ficou sem resposta certa continua "na fila" (o PC manda a mesma DPS de novo).
 import { alterar, aviso, baixar, confirmar, E, jsPdf, jsZip, login, mostrar } from '../app.js';
 import * as S from '../armazenamento.js';
 import * as C from '../calculos.js';
@@ -33,7 +36,10 @@ async function pedirJson(caminho, opcoes) {
   if (!r.ok) throw new C.ErroUsuario(dados.erro || `A nuvem recusou (erro ${r.status}).`);
   return dados;
 }
-const mandar = (corpo) => pedirJson('nfse', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Sistema': 'imoveis' }, body: JSON.stringify(corpo) });
+/** Código do pedido na fila, dado por este aparelho (o mesmo formato da nuvem). */
+const novoIdPedido = () => `${Date.now().toString(36)}${[...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(36).padStart(2, '0')).join('')}`.slice(0, 24);
+/** Série e número da DPS lidos do Id (DPS + município 7 + 1 + CNPJ 14 + série 5 + número 15). */
+const doIdDps = (id) => (/^DPS\d{42}$/.test(String(id || '')) ? { serie: String(Number(id.slice(25, 30))), numero_dps: Number(id.slice(30)) } : {});
 async function baixarDaFila(id, arquivo) {
   const r = await pedir(`nfse/${encodeURIComponent(id)}/${arquivo}`, {}, 60000);
   if (!r.ok) throw new C.ErroUsuario(`Não consegui baixar o arquivo da nota (erro ${r.status}).`);
@@ -41,6 +47,7 @@ async function baixarDaFila(id, arquivo) {
 }
 
 const ANDAMENTO = ['preparada', 'na_fila', 'cancelando'];
+const DEZ_MINUTOS = 10 * 60000;
 const emAndamento = (f) => ['nfse', 'nfse_teste'].some((k) => f[k] && ANDAMENTO.includes(f[k].situacao));
 const sigla = (e) => (e.aba_modelo || e.nome.split(/\s+/)[0]).toLocaleUpperCase('pt-BR');
 
@@ -94,7 +101,9 @@ function telaDaNf(f) {
         <p class="suave">Corrija o que o governo apontou (no cadastro do inquilino, do imóvel ou da empresa) e peça a nota de novo: o sistema usa o próximo número.</p></div>` : ''}
       ${n && n.cancelar_erro ? `<div class="alerta perigo">O cancelamento não foi aceito: ${esc(n.cancelar_erro)}${listaErros(n.cancelar_erros)}</div>` : ''}
       ${n && ANDAMENTO.includes(n.situacao) ? `<p>Pedida em ${esc(C.dataBrDe(n.pedido_em) || '')} por ${esc(n.pedido_por || '')}. O programa do PC olha a fila a cada minuto.</p>
-        ${ligada ? `<p>${botao('conferirNfse', 'Conferir a resposta do governo')} ${botao('tirarNfseDaFila', 'Tirar da fila', { id: f.id }, 'secundario pequeno', 'Tirar este pedido da fila? Só dá se o programa do PC ainda não mandou ao governo.')}</p>` : ''}` : ''}
+        ${n.aviso_fila ? `<div class="alerta aviso">${esc(n.aviso_fila)}</div>` : ''}
+        ${n.tentativa_erro ? `<div class="alerta aviso"><b>Ainda sem resposta certa do governo</b> (${esc(n.tentativa_erro)}). O programa do PC confere no governo e manda a mesma ${n.situacao === 'cancelando' ? 'ordem de cancelamento' : 'nota (mesmo número: o governo não faz duas notas da mesma DPS)'} de novo${n.tentar_de_novo_em ? `, a partir de ${esc(C.dataHoraBr(n.tentar_de_novo_em))}` : ''}. Deixe o computador do certificado ligado e não peça outra nota enquanto isso.</div>` : ''}
+        ${ligada ? `<p>${botao('conferirNfse', 'Conferir a resposta do governo')} ${botao('tirarNfseDaFila', 'Tirar da fila', { id: f.id }, 'secundario pequeno', 'Tirar este pedido da fila? Só dá se o programa do PC ainda não o buscou (depois disso, ele pode já ter virado nota no governo).')}</p>` : ''}` : ''}
       ${!n ? '<p class="suave">Nenhuma NFS-e pedida para esta NF neste ambiente.</p>' : ''}
       ${problemas.length ? `<div class="alerta aviso"><b>Falta acertar antes de emitir:</b><ul>${problemas.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
         ${problemas.some((p) => p.includes('código IBGE')) && opera() ? botao('completarIbge', 'Completar os códigos IBGE pelo CEP') : ''}</div>` : ''}
@@ -201,18 +210,27 @@ export async function conferirRespostas({ silencioso = false } = {}) {
       const cancelando = n.situacao === 'cancelando';
       const p = porId.get(cancelando ? n.cancelar_pedido_id : n.pedido_id);
       if (!p) {
-        if (n.situacao === 'preparada' && Date.parse(n.pedido_em) > Date.now() - 10 * 60000) continue; // ainda indo para a fila
-        await gravarNfse(f.id, campo, (x) => (cancelando ? { ...x, situacao: 'autorizada', cancelar_erro: 'O pedido de cancelamento sumiu da fila. Peça de novo.', cancelar_erros: [] }
-          : { ...x, situacao: 'erro', erro: 'O pedido sumiu da fila da nuvem (tirado por outra pessoa?). Peça a nota de novo.', erros: [] }), `NFS-e da NF nº ${R.numeroFatura(f.numero)}: pedido sumiu da fila`);
+        // ainda indo para a fila (o código do pedido é deste aparelho: se a nuvem não o tem 10 minutos depois, não chegou)
+        if (Date.parse(cancelando ? n.cancelar_pedido_em || n.pedido_em : n.pedido_em) > Date.now() - DEZ_MINUTOS) continue;
+        await gravarNfse(f.id, campo, (x) => (cancelando ? { ...x, situacao: 'autorizada', cancelar_erro: 'O pedido de cancelamento não chegou à fila (ou foi tirado antes de ir ao governo). Peça de novo.', cancelar_erros: [], tentativa_erro: null, aviso_fila: null }
+          : { ...x, situacao: 'erro', erro: 'O pedido não chegou à fila da nuvem (ou foi tirado antes de ir ao governo). Peça a nota de novo.', erros: [], tentativa_erro: null, aviso_fila: null }), `NFS-e da NF nº ${R.numeroFatura(f.numero)}: pedido não está na fila`);
         mudou += 1;
         continue;
       }
-      if (p.situacao === 'pendente') continue;
+      if (p.situacao === 'pendente') {
+        // na fila (a resposta do POST pode ter se perdido) ou sem resposta certa do governo: o PC tenta de novo com a mesma DPS
+        const tentativa = p.erro || null;
+        if (n.situacao === 'preparada' || (n.tentativa_erro || null) !== tentativa || n.aviso_fila) {
+          await gravarNfse(f.id, campo, (x) => ({ ...x, situacao: cancelando ? 'cancelando' : 'na_fila', tentativa_erro: tentativa, tentar_de_novo_em: p.tentar_depois_de || null, aviso_fila: null }),
+            `NFS-e da NF nº ${R.numeroFatura(f.numero)}: ${tentativa ? 'sem resposta certa do governo, o programa do PC tenta de novo' : 'na fila do programa do PC'}`);
+        }
+        continue;
+      }
       const producao = campo === 'nfse';
       const nome = `${producao ? '' : 'TESTE '}NFSe ${p.resultado && p.resultado.numero ? p.resultado.numero : ''} NF ${R.numeroFatura(f.numero)} ${sigla(buscar('emitentes', f.emitente_id) || { nome: 'empresa' })}`;
       if (p.situacao === 'erro') {
-        await gravarNfse(f.id, campo, (x) => (cancelando ? { ...x, situacao: 'autorizada', cancelar_erro: p.erro, cancelar_erros: p.erros || [] }
-          : { ...x, situacao: p.recusada ? 'rejeitada' : 'erro', erro: p.erro, erros: p.erros || [], alertas: p.alertas || [] }),
+        await gravarNfse(f.id, campo, (x) => (cancelando ? { ...x, situacao: 'autorizada', cancelar_erro: p.erro, cancelar_erros: p.erros || [], tentativa_erro: null, aviso_fila: null }
+          : { ...x, situacao: p.recusada ? 'rejeitada' : 'erro', erro: p.erro, erros: p.erros || [], alertas: p.alertas || [], tentativa_erro: null, aviso_fila: null }),
         `NFS-e da NF nº ${R.numeroFatura(f.numero)}: ${cancelando ? 'cancelamento não aceito' : p.recusada ? 'recusada pelo governo' : 'não foi mandada'}`);
         mudou += 1;
         continue;
@@ -221,14 +239,14 @@ export async function conferirRespostas({ silencioso = false } = {}) {
       const xml = await baixarDaFila(p.id, 'nfse.xml');
       if (cancelando) {
         const arquivos = producao ? await guardarNaPasta(f, `NFSe ${n.numero} NF ${R.numeroFatura(f.numero)} CANCELAMENTO`, xml, null) : null;
-        await gravarNfse(f.id, campo, (x) => ({ ...x, situacao: 'cancelada', cancelada_em: p.feito_em, cancelar_erro: null, cancelar_erros: [], ...(arquivos ? { arquivo_cancelamento: arquivos.xml } : {}) }),
+        await gravarNfse(f.id, campo, (x) => ({ ...x, situacao: 'cancelada', cancelada_em: p.feito_em, cancelar_erro: null, cancelar_erros: [], tentativa_erro: null, aviso_fila: null, ...(arquivos ? { arquivo_cancelamento: arquivos.xml } : {}) }),
           `NFS-e nº ${n.numero} da NF nº ${R.numeroFatura(f.numero)} cancelada no governo`);
       } else {
         const nota = N.lerNotaAutorizada(xml);
         const pdf = p.resultado.com_pdf ? await baixarDaFila(p.id, 'danfse.pdf') : await pdfDaNota({ ...nota, chave: nota.chave || p.resultado.chave_acesso, numero: nota.numero || p.resultado.numero }, f);
         const arquivos = producao ? await guardarNaPasta(f, nome, xml, pdf) : null;
         await gravarNfse(f.id, campo, (x) => ({ ...x, situacao: 'autorizada', chave: p.resultado.chave_acesso, numero: nota.numero || p.resultado.numero, autorizada_em: nota.processada_em || p.resultado.data || p.feito_em,
-          impostos: { base: nota.base, cbs: nota.cbs, ibs_uf: nota.ibs_uf, ibs_mun: nota.ibs_mun, total: nota.total }, alertas: p.alertas || [], erro: null, erros: [], ...(arquivos ? { arquivos } : {}) }),
+          impostos: { base: nota.base, cbs: nota.cbs, ibs_uf: nota.ibs_uf, ibs_mun: nota.ibs_mun, total: nota.total }, alertas: p.alertas || [], erro: null, erros: [], tentativa_erro: null, aviso_fila: null, ...(arquivos ? { arquivos } : {}) }),
         `NFS-e nº ${nota.numero || p.resultado.numero} autorizada para a NF nº ${R.numeroFatura(f.numero)}`);
       }
       mudou += 1;
@@ -241,6 +259,41 @@ export async function conferirRespostas({ silencioso = false } = {}) {
 // --------------------------------------------------------------------------
 // Ações
 // --------------------------------------------------------------------------
+/**
+ * Manda o pedido à fila (o código `corpo.id` já está gravado na NF). Sem resposta da nuvem (internet, tempo, erro 5xx): a nuvem
+ * pode ter guardado; a NF continua esperando e `conferirRespostas` acha o pedido pelo código (ou, 10 minutos depois sem ele,
+ * diz que não chegou). Recusa da nuvem: volta como estava. Já existe outro pedido para esta NF (nota feita, cancelamento
+ * feito ou pedido que o PC já mandou): a NF passa a apontar para ele.
+ */
+async function mandarPedido(f, campo, corpo) {
+  const cancelando = corpo.tipo === 'cancelar';
+  const nf = `NF nº ${R.numeroFatura(f.numero)}`;
+  let r; let dados = {};
+  try {
+    r = await pedir('nfse', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Sistema': 'imoveis' }, body: JSON.stringify(corpo) });
+    dados = ehJson(r) ? await r.json().catch(() => ({})) : {};
+  } catch (err) { r = null; dados = { erro: err.message }; }
+  if (r && r.ok && dados.pedido) {
+    await gravarNfse(f.id, campo, (x) => (cancelando ? { ...x, situacao: 'cancelando', cancelar_pedido_id: dados.pedido.id, aviso_fila: null } : { ...x, situacao: 'na_fila', pedido_id: dados.pedido.id, aviso_fila: null }),
+      `NFS-e da ${nf}: ${cancelando ? 'cancelamento' : 'pedido'} na fila do programa do PC`);
+    return 'ok';
+  }
+  if (!r || r.status >= 500 || !ehJson(r)) {
+    await gravarNfse(f.id, campo, (x) => ({ ...x, aviso_fila: `A nuvem não confirmou se o pedido chegou à fila (${dados.erro || `erro ${r.status}`}). O sistema confere sozinho ao abrir esta tela ou a de NFs: não peça de novo.` }),
+      `NFS-e da ${nf}: sem resposta da nuvem ao pedir`);
+    return 'incerto';
+  }
+  const outro = r.status === 409 && dados.pedido && dados.pedido.fatura_id === f.id && dados.pedido.tipo === corpo.tipo && dados.pedido.ambiente === corpo.ambiente ? dados.pedido : null;
+  if (outro) {
+    await gravarNfse(f.id, campo, (x) => (cancelando ? { ...x, situacao: 'cancelando', cancelar_pedido_id: outro.id, aviso_fila: null }
+      : { ...x, situacao: 'na_fila', pedido_id: outro.id, id_dps: outro.id_dps || x.id_dps, ...doIdDps(outro.id_dps), aviso_fila: null }), `NFS-e da ${nf}: ligada ao pedido que já estava na fila`);
+    return 'ligado';
+  }
+  await gravarNfse(f.id, campo, (x) => (cancelando ? { ...x, situacao: 'autorizada', cancelar_pedido_id: null, cancelar_erro: dados.erro || `A nuvem recusou (erro ${r.status}).`, cancelar_erros: [] }
+    : { ...x, situacao: 'erro', erro: `Não foi para a fila: ${dados.erro || `a nuvem recusou (erro ${r.status})`}`, erros: [] }), `NFS-e da ${nf}: não foi para a fila`);
+  throw new C.ErroUsuario(dados.erro || `A nuvem recusou (erro ${r.status}).`);
+}
+
 function conferirLigada() {
   if (!regra('nfse_nacional')) throw new C.ErroUsuario('A emissão da NFS-e nacional está desligada (Sistema → Regras do sistema).');
   if (!opera()) throw new C.ErroUsuario('Só operador ou administrador emite a NFS-e.');
@@ -254,25 +307,30 @@ export const ACOES_NFSE = {
     const f = buscar('faturas', id);
     if (!f || !N.podeEmitir(f, ambiente)) throw new C.ErroUsuario('Esta NF já tem NFS-e pedida ou autorizada.');
     const e = buscar('emitentes', f.emitente_id);
-    const serie = N.serieDa(e);
-    const numero = N.proximoNumeroDps(d(), e.id, ambiente, serie);
-    const { dados, problemas } = N.dadosDaNfse(d(), f, { ambiente, numero });
-    if (problemas.length) throw new C.ErroUsuario(problemas.join(' '));
-    if (!await confirmar(`Emitir a NFS-e de ${reais(dados.vServ)} da ${e.nome} para ${dados.toma.nome}? ${ambiente === 'producao' ? 'É a nota de verdade: vai para o governo e o inquilino pode consultá-la.' : 'É o teste do governo: a nota não vale.'}`, { titulo: 'NFS-e nacional', sim: 'Emitir' })) return;
-    // o número é gasto antes de ir à fila: nunca se repete, nem se a internet cair no meio
+    const previa = N.dadosDaNfse(d(), f, { ambiente });
+    if (previa.problemas.length) throw new C.ErroUsuario(previa.problemas.join(' '));
+    if (!await confirmar(`Emitir a NFS-e de ${reais(previa.dados.vServ)} da ${e.nome} para ${previa.dados.toma.nome}? ${ambiente === 'producao' ? 'É a nota de verdade: vai para o governo e o inquilino pode consultá-la.' : 'É o teste do governo: a nota não vale.'}`, { titulo: 'NFS-e nacional', sim: 'Emitir' })) return;
+    // o número é gasto antes de ir à fila (nunca se repete, nem se a internet cair no meio) e sai dentro da gravação, do mais novo:
+    // na nuvem é um contador, e se outro aparelho usou o número a gravação é refeita com o seguinte
     const pedidoEm = new Date().toISOString();
+    const pedidoId = novoIdPedido();
+    let dados = null;
     await alterar((db) => {
-      N.guardarNumeroDps(db, e.id, ambiente, serie, numero);
-      R.atualizar(db, 'faturas', f.id, { [campo]: { situacao: 'preparada', ambiente, serie, numero_dps: numero, id_dps: dados.id, pedido_em: pedidoEm, pedido_por: login() } }, login(), `NFS-e da NF nº ${R.numeroFatura(f.numero)} pedida (${N.nomeDoAmbiente(ambiente)})`);
+      const fa = R.buscar(db, 'faturas', f.id);
+      if (!fa || !N.podeEmitir(fa, ambiente)) throw new C.ErroUsuario('Esta NF já tem NFS-e pedida ou autorizada (talvez em outro aparelho).');
+      const ea = R.buscar(db, 'emitentes', fa.emitente_id);
+      const serie = N.serieDa(ea);
+      const numero = N.proximoNumeroDps(db, ea.id, ambiente, serie);
+      const r = N.dadosDaNfse(db, fa, { ambiente, numero });
+      if (r.problemas.length) throw new C.ErroUsuario(r.problemas.join(' '));
+      dados = r.dados;
+      N.guardarNumeroDps(db, ea.id, ambiente, serie, numero);
+      R.atualizar(db, 'faturas', fa.id, { [campo]: { situacao: 'preparada', ambiente, serie, numero_dps: numero, id_dps: dados.id, pedido_id: pedidoId, pedido_em: pedidoEm, pedido_por: login() } }, login(), `NFS-e da NF nº ${R.numeroFatura(fa.numero)} pedida (${N.nomeDoAmbiente(ambiente)})`);
     });
-    try {
-      const { pedido } = await mandar({ tipo: 'emitir', ambiente, cnpj: dados.cnpj, fatura_id: f.id, titulo: `NF ${dados.nf} · ${sigla(e)} · ${dados.toma.nome}`, xml: N.xmlDaDps(dados), id_dps: dados.id });
-      await gravarNfse(f.id, campo, (x) => ({ ...x, situacao: 'na_fila', pedido_id: pedido.id }), `NFS-e da NF nº ${R.numeroFatura(f.numero)} na fila do programa do PC`);
-      aviso('NFS-e na fila: o programa do PC manda ao governo em até 1 minuto (o computador com o certificado precisa estar ligado).', 'ok');
-    } catch (err) {
-      await gravarNfse(f.id, campo, (x) => ({ ...x, situacao: 'erro', erro: `Não foi para a fila: ${err.message}`, erros: [] }), `NFS-e da NF nº ${R.numeroFatura(f.numero)}: não foi para a fila`);
-      throw err;
-    }
+    const r = await mandarPedido(f, campo, { id: pedidoId, tipo: 'emitir', ambiente, cnpj: dados.cnpj, fatura_id: f.id, titulo: `NF ${dados.nf} · ${sigla(e)} · ${dados.toma.nome}`, xml: N.xmlDaDps(dados), id_dps: dados.id });
+    if (r === 'ok') aviso('NFS-e na fila: o programa do PC manda ao governo em até 1 minuto (o computador com o certificado precisa estar ligado).', 'ok');
+    else if (r === 'ligado') { aviso('Esta NF já tinha um pedido na fila da nuvem: a NF passou a acompanhar esse pedido (nenhuma nota nova).', 'aviso'); await conferirRespostas({ silencioso: true }); }
+    else aviso('A nuvem não confirmou o pedido: o sistema confere sozinho se ele chegou. Não peça de novo.', 'aviso');
     await mostrar();
   },
   async conferirNfse() {
@@ -290,7 +348,7 @@ export const ACOES_NFSE = {
       const r = await pedir(`nfse/${encodeURIComponent(pedidoId)}`, { method: 'DELETE', headers: { 'X-Sistema': 'imoveis' } });
       if (!r.ok && r.status !== 404) { const x = ehJson(r) ? await r.json().catch(() => ({})) : {}; throw new C.ErroUsuario(x.erro || `Não consegui tirar da fila (erro ${r.status}).`); }
     }
-    await gravarNfse(f.id, campo, (x) => (x.situacao === 'cancelando' ? { ...x, situacao: 'autorizada', cancelar_pedido_id: null } : { ...x, situacao: 'erro', erro: 'Tirada da fila antes de ir ao governo.', erros: [] }),
+    await gravarNfse(f.id, campo, (x) => (x.situacao === 'cancelando' ? { ...x, situacao: 'autorizada', cancelar_pedido_id: null, tentativa_erro: null, aviso_fila: null } : { ...x, situacao: 'erro', erro: 'Tirada da fila antes de ir ao governo.', erros: [], tentativa_erro: null, aviso_fila: null }),
       `NFS-e da NF nº ${R.numeroFatura(f.numero)} tirada da fila`);
     aviso('Pedido tirado da fila.', 'ok');
     await mostrar();
@@ -336,10 +394,14 @@ export const FORMULARIOS_NFSE = {
     const e = buscar('emitentes', f.emitente_id);
     const xml = N.xmlDoCancelamento({ ambiente, cnpj: e.cnpj, chave: n.chave, motivo, texto });
     if (!await confirmar(`Pedir ao governo o cancelamento da NFS-e nº ${n.numero} (${reais(f.valor)}, ${f.tomador_nome})?`, { titulo: 'Cancelar a NFS-e', sim: 'Pedir o cancelamento', forte: ambiente === 'producao' })) return;
-    const { pedido } = await mandar({ tipo: 'cancelar', ambiente, cnpj: String(e.cnpj).replace(/\D/g, ''), fatura_id: f.id, titulo: `Cancelar NFS-e ${n.numero} · NF ${R.numeroFatura(f.numero)}`, xml, chave_acesso: n.chave });
     const motivoTexto = `${(N.MOTIVOS_CANCELAMENTO.find(([v]) => v === motivo) || [])[1] || ''}: ${String(texto).trim()}`;
-    await gravarNfse(f.id, campo, (x) => ({ ...x, situacao: 'cancelando', cancelar_pedido_id: pedido.id, motivo: motivoTexto, cancelar_erro: null, cancelar_erros: [] }), `NFS-e nº ${n.numero} da NF nº ${R.numeroFatura(f.numero)}: cancelamento pedido`);
-    aviso('Cancelamento na fila: o programa do PC manda ao governo em até 1 minuto.', 'ok');
+    // o código do pedido fica na NF antes de mandar: sem resposta da nuvem, a NF continua "cancelando" até saber
+    const pedidoId = novoIdPedido();
+    await gravarNfse(f.id, campo, (x) => ({ ...x, situacao: 'cancelando', cancelar_pedido_id: pedidoId, cancelar_pedido_em: new Date().toISOString(), motivo: motivoTexto, cancelar_erro: null, cancelar_erros: [], tentativa_erro: null, aviso_fila: null }), `NFS-e nº ${n.numero} da NF nº ${R.numeroFatura(f.numero)}: cancelamento pedido`);
+    const r = await mandarPedido(f, campo, { id: pedidoId, tipo: 'cancelar', ambiente, cnpj: String(e.cnpj).replace(/\D/g, ''), fatura_id: f.id, titulo: `Cancelar NFS-e ${n.numero} · NF ${R.numeroFatura(f.numero)}`, xml, chave_acesso: n.chave });
+    if (r === 'ok') aviso('Cancelamento na fila: o programa do PC manda ao governo em até 1 minuto.', 'ok');
+    else if (r === 'ligado') { aviso('Esta NFS-e já tinha um cancelamento na fila: a NF passou a acompanhá-lo.', 'aviso'); await conferirRespostas({ silencioso: true }); }
+    else aviso('A nuvem não confirmou o pedido de cancelamento: o sistema confere sozinho se ele chegou. Não peça de novo.', 'aviso');
     await mostrar();
   },
 };

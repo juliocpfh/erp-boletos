@@ -306,7 +306,8 @@ export const ACOES_NUVEM = {
   async levarParaNuvem(ds) {
     if (!S.suportado()) throw Object.assign(new Error('Faça isto no computador (Chrome ou Edge), onde está a pasta do OneDrive.'), { esperado: true });
     const substituir = ds.substituir === '1';
-    if (substituir && !(await janela({ titulo: 'Substituir os dados da nuvem?', html: '<p>Tudo o que está na nuvem é trocado pelo que está na pasta escolhida (fica uma cópia de antes nos backups da nuvem). Mudanças feitas por outros aparelhos depois da última vez que a pasta foi usada <b>se perdem</b>.</p>', sim: 'Substituir', forte: true }))) return;
+    if (substituir && !(await janela({ titulo: 'Substituir os dados da nuvem?', html: '<p>Tudo o que está na nuvem é trocado pelo que está na pasta escolhida (fica uma cópia de antes nos backups da nuvem). Mudanças feitas por outros aparelhos depois da última vez que a pasta foi usada <b>se perdem</b>.</p>'
+      + (R.avisoNumeroNfNaVolta(E.d) ? `<div class="alerta info">${esc(R.avisoNumeroNfNaVolta(E.d))}</div>` : ''), sim: 'Substituir', forte: true }))) return;
     let pasta;
     // só leitura: a pasta de sempre não é alterada (e não fica lembrada como pasta dos dados)
     try { pasta = await window.showDirectoryPicker({ id: 'imoveis', mode: 'read' }); } catch (e) { if (e.name === 'AbortError') return; throw e; }
@@ -376,7 +377,7 @@ export const ACOES_NUVEM = {
     if (E.nuvem.pendentesQtd()) throw Object.assign(new Error('Ainda há mudanças deste aparelho esperando para ir à nuvem. Espere enviar (ou conecte à internet) antes de voltar para um backup.'), { esperado: true });
     const momento = momentoDoBackup(dia, motivo);
     const ok = await janela({ titulo: `Voltar os dados para ${dataBr(dia)}?`, forte: true, sim: 'Voltar para este dia',
-      html: `<p>Os dados da nuvem voltam a ser como estavam <b>${esc(momento)}</b>, em todos os aparelhos. <b>Tudo o que foi lançado depois ${motivo ? 'dessa substituição' : `das 3h de ${dataBr(dia)}`} se perde</b> (os anexos ficam).</p><p>Antes, o servidor guarda uma cópia de como está agora (aparece na lista como "cópia feita logo antes de substituir").</p>` });
+      html: `<p>Os dados da nuvem voltam a ser como estavam <b>${esc(momento)}</b>, em todos os aparelhos. <b>Tudo o que foi lançado depois ${motivo ? 'dessa substituição' : `das 3h de ${dataBr(dia)}`} se perde</b> (os anexos ficam).</p>${R.avisoNumeroNfNaVolta(E.d, dia) ? `<div class="alerta info">${esc(R.avisoNumeroNfNaVolta(E.d, dia))}</div>` : ''}<p>Antes, o servidor guarda uma cópia de como está agora (aparece na lista como "cópia feita logo antes de substituir").</p>` });
     if (!ok) return;
     const arquivo = await S.abrirArquivo(await pastaBackups(), nome);
     let dados;

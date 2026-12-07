@@ -17,8 +17,13 @@ export const VERSAO_DPS = '1.01';
 export const VERSAO_APLICATIVO = 'imoveis-2026.12';
 export const COD_LOCACAO = '990301';
 export const NBS = { residencial: '110021000', nao_residencial: '110022000' };
-/** CST e classificação tributária (tabela oficial de cClassTrib): redução de 70% da locação; com o redutor social do residencial. */
+/**
+ * CST e classificação tributária (tabela oficial de cClassTrib): redução de 70% da locação; com o redutor social do residencial.
+ * A do residencial com redutor sai da regra `nfse_classificacao_residencial` (o Anexo VIII da NFS-e só traz 200027 para o
+ * 99.03.01; o contador e as notas de teste decidem): trocar é só mudar a regra.
+ */
 export const CLASSIFICACAO = { reducao: { cst: '200', classe: '200027' }, redutor_social: { cst: '210', classe: '210003' } };
+export const classificacaoDoRedutor = () => (regra('nfse_classificacao_residencial') === '200027' ? CLASSIFICACAO.reducao : CLASSIFICACAO.redutor_social);
 export const MOTIVOS_CANCELAMENTO = [['1', 'Erro na emissão'], ['2', 'Serviço não prestado'], ['9', 'Outros']];
 export const CONSULTA_PUBLICA = 'https://www.nfse.gov.br/ConsultaPublica/?tpc=1&chave=';
 
@@ -28,6 +33,23 @@ export const ambienteEmUso = () => (regra('nfse_ambiente') === 'producao' ? 'pro
 export const nomeDoAmbiente = (a) => (a === 'producao' ? 'nota de verdade' : 'teste do governo');
 
 const so = (t) => String(t ?? '').replace(/\D/g, '');
+/**
+ * CNPJ alfanumérico da Receita (desde julho de 2026: letras nas 12 primeiras posições, dígitos verificadores numéricos; cada
+ * caractere vale o código ASCII menos 48). Ex.: "12.ABC.345/01DE-35". Só a NFS-e aceita por enquanto: o cadastro do inquilino
+ * (formularios.js, `cnpjValido` e a máscara) ainda só guarda números (anotado em NFSE_NACIONAL.md).
+ */
+export function cnpjAlfanumericoValido(v) {
+  const n = String(v ?? '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+  if (!/^[0-9A-Z]{12}\d{2}$/.test(n) || /^(\d)\1{13}$/.test(n)) return false;
+  const valor = (ch) => ch.charCodeAt(0) - 48;
+  const dv = (k) => { const pesos = k === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]; const s = pesos.reduce((t, p, i) => t + p * valor(n[i]), 0) % 11; return s < 2 ? 0 : 11 - s; };
+  return dv(12) === Number(n[12]) && dv(13) === Number(n[13]);
+}
+/** Documento do inquilino para a nota: CPF (só números) ou CNPJ, numérico ou alfanumérico (maiúsculas, sem máscara). */
+export function documentoDoTomador(t) {
+  const alfa = String(t ?? '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+  return /[A-Z]/.test(alfa) ? alfa : so(t);
+}
 /** Texto para o XML: sem espaços nas pontas nem repetidos, sem caracteres de controle, com &, < e > escapados, cortado em ``max``. */
 export function textoXml(t, max) {
   const limpo = String(t ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max).trim();
@@ -55,8 +77,15 @@ export function ruaENumero(endereco) {
   return { rua: partes.slice(0, i).join(', '), numero: partes[i].replace(/^n[º°o.]?\s*/i, '').replace(/\./g, ''), resto: partes.slice(i + 1).join(', ') };
 }
 
-/** Série da empresa (1 a 5 números, sem começar com 9 se tiver 5). */
-export const serieDa = (e) => (/^([0-9]{1,4}|[0-8][0-9]{4})$/.test(String(e && e.nfse_serie || '').trim()) ? String(Number(e.nfse_serie)) : '1');
+/**
+ * Série da empresa: de 1 a 49999 (a faixa do "aplicativo próprio" no leiaute; 50000 em diante é dos emissores do governo e a
+ * nota seria recusada, regra E0010). Em branco = 1. Fora da faixa: '' (a prévia aponta o problema e a nota não sai).
+ */
+export function serieDa(e) {
+  const t = String(e && e.nfse_serie != null ? e.nfse_serie : '').trim();
+  if (!t) return '1';
+  return /^\d{1,5}$/.test(t) && Number(t) >= 1 && Number(t) <= 49999 ? String(Number(t)) : '';
+}
 
 /** Chave do contador do número da DPS (raiz `nfse_numeros`): empresa, ambiente e série. */
 const chaveContador = (emitenteId, ambiente, serie) => `${emitenteId}:${ambiente}:${serie}`;
@@ -117,12 +146,13 @@ export function dadosDaNfse(d, f, { ambiente = ambienteEmUso(), agora = new Date
   if (opSimpNac !== '1') problemas.push(`Empresa ${e.nome} marcada como optante do Simples: a nota do Simples Nacional entra no governo em 24/12/2026 e ainda não sai pelo sistema. Fale com o contador.`);
   const im = String(e.inscricao_municipal || '').trim();
   const serie = serieDa(e);
+  if (!serie) problemas.push(`Empresa ${e.nome}: a série da NFS-e tem de ser um número de 1 a 49999 (Empresas → Nota fiscal nacional; use uma série que nenhum outro sistema da empresa use, em geral 1).`);
 
   // inquilino (tomador): só o documento e o nome (o endereço tem de ser o da Receita, e o governo o completa)
-  const doc = so(f.tomador_documento || c.inquilino_cpf);
+  const doc = documentoDoTomador(f.tomador_documento || c.inquilino_cpf);
   const nomeToma = String(f.tomador_nome || c.inquilino_nome || '').trim();
   const ehCpf = doc.length === 11;
-  if (!(ehCpf ? cpfValido(doc) : cnpjValido(doc))) problemas.push(`Inquilino ${nomeToma}: CPF ou CNPJ ausente ou inválido no cadastro.`);
+  if (!(ehCpf ? cpfValido(doc) : (cnpjValido(doc) || cnpjAlfanumericoValido(doc)))) problemas.push(`Inquilino ${nomeToma}: CPF ou CNPJ ausente ou inválido no cadastro.`);
   if (!nomeToma) problemas.push('Inquilino sem nome no cadastro.');
 
   // imóvel
@@ -146,7 +176,7 @@ export function dadosDaNfse(d, f, { ambiente = ambienteEmUso(), agora = new Date
   if (!(vServ > 0)) problemas.push('Valor da NF zerado.');
   if (Math.abs(Math.round(vTotOper * pCopropriedade / 100) - vServ) > 1) problemas.push(`A parte de ${e.nome} (${f.percentual}%) não fecha com o valor da NF (${C.reais(vServ)} de ${C.reais(vTotOper)}): o governo aceita o percentual com até 2 casas. Acerte o percentual das empresas no imóvel.`);
   const redutor = residencial && opSimpNac === '1' ? Math.min(regra('nfse_redutor_social') || 0, vTotOper) : 0;
-  const classificacao = redutor > 0 ? CLASSIFICACAO.redutor_social : CLASSIFICACAO.reducao;
+  const classificacao = redutor > 0 ? classificacaoDoRedutor() : CLASSIFICACAO.reducao;
 
   const n = numero || proximoNumeroDps(d, e.id, ambiente, serie);
   const base = R.baseDaFatura(d, 'cobranca', cb);
@@ -170,7 +200,7 @@ export function dadosDaNfse(d, f, { ambiente = ambienteEmUso(), agora = new Date
 /** O XML da DPS (sem assinatura, sem espaços entre as tags), na ordem do XSD da NT 009 v1.01. */
 export function xmlDaDps(x) {
   const t = (tag, valor) => (valor === '' || valor == null ? '' : `<${tag}>${valor}</${tag}>`);
-  const toma = `<toma>${x.toma.cpf ? t('CPF', x.toma.cpf) : t('CNPJ', x.toma.cnpj)}${t('xNome', textoXml(x.toma.nome, 300))}</toma>`;
+  const toma = `<toma>${x.toma.cpf ? t('CPF', x.toma.cpf) : t('CNPJ', x.toma.cnpj)}${t('xNome', textoXml(x.toma.nome, 150))}</toma>`;
   const im = x.imovel;
   const unidade = `<gUnidImob>${t('inscImobFisc', textoXml(im.inscricao, 30))}${im.cib ? t('cCIB', im.cib)
     : `<end>${t('CEP', im.cep)}${t('xLgr', textoXml(im.rua, 255))}${t('nro', textoXml(im.numero, 60))}${t('xCpl', textoXml(im.complemento, 156))}${t('xBairro', textoXml(im.bairro, 60))}</end>`}${x.redutor > 0
@@ -225,6 +255,9 @@ export function lerNotaAutorizada(xml) {
 export function situacaoDaNfse(f, ambiente = ambienteEmUso()) {
   const n = f[campoNfse(ambiente)];
   if (!n) return { codigo: 'sem', texto: 'sem NFS-e', cor: 'neutra' };
+  // sem resposta certa do governo: o programa do PC confere e manda a mesma DPS de novo (nunca outra nota)
+  if (n.tentativa_erro && n.situacao === 'na_fila') return { codigo: 'na_fila', texto: 'NFS-e a confirmar no governo', cor: 'aviso' };
+  if (n.tentativa_erro && n.situacao === 'cancelando') return { codigo: 'cancelando', texto: 'cancelamento da NFS-e a confirmar no governo', cor: 'aviso' };
   return ({
     preparada: { codigo: 'preparada', texto: 'NFS-e indo para a fila', cor: 'aviso' },
     na_fila: { codigo: 'na_fila', texto: 'NFS-e na fila do programa do PC', cor: 'aviso' },

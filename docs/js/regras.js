@@ -2431,6 +2431,17 @@ export function cancelarFaturas(d, tipo, id, usuario) {
 export const numeroFatura = (n) => String(n).padStart(4, '0');
 
 /**
+ * Aviso das janelas "Voltar para este dia" e "Substituir…" (decisão do dono de 07/12/2026): o número da próxima NF nunca volta
+ * (o cofre fica com o maior entre hoje e o backup ou a pasta, nuvem/cofre.mjs `importar`). Ex.: "O número da próxima NF continua
+ * 0121: …". Sem ``dia``: o "Substituir…" pela pasta. Sem número, ''.
+ */
+export function avisoNumeroNfNaVolta(d, dia) {
+  const n = Number(d && d.proxima_fatura);
+  if (!Number.isSafeInteger(n) || n < 1) return '';
+  return `O número da próxima NF continua ${numeroFatura(n)}: números de NF nunca voltam, ${dia ? `mesmo voltando o sistema para ${C.dataBr(dia)}` : 'mesmo trocando os dados da nuvem pelos da pasta'}.`;
+}
+
+/**
  * NFS-e nacional de verdade (ambiente de produção) mandada ou autorizada para a NF (decisão do dono de 06/12/2026, nfse.js):
  * a NF não pode ser cancelada, apagada nem renumerada enquanto a NFS-e vale; primeiro cancela-se a NFS-e no governo.
  * As do teste do governo (produção restrita, `nfse_teste`) não travam nada.
