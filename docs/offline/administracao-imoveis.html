@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-0DtrLdUT4mm4SlQ+I4NbYx2RUxvxsPD/705r/M/Gj+0=' 'sha256-8ZkGu7OwM/3nMEvRZ5LubRt348Szi795l20pDcXBHGQ='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-0DtrLdUT4mm4SlQ+I4NbYx2RUxvxsPD/705r/M/Gj+0=' 'sha256-MYEZI5U8smEkMPH8PEMyMIP4kdX5o79uULKhxxCSilU='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="referrer" content="no-referrer">
-<meta name="fontes" content="8e5e0d2d4e4f539f">
+<meta name="fontes" content="8d341d5dc958c941">
 <title>Administração de Imóveis</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>">
 <style>:root {
@@ -1443,7 +1443,13 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
     return (d2 && Array.isArray(d2.perfis_regras) ? d2.perfis_regras : []).map((x) => ({ id: x.id, nome: x.nome, v: perfis.get(x.id) })).filter((x) => x.v && chave in x.v && !mesmoValor(x.v[chave], regra(chave))).map((x) => ({ id: x.id, nome: x.nome, valor: x.v[chave] }));
   }
   function feriadosLocais(ano) {
-    return (regra("feriados_locais") || []).map((x) => x.length === 5 ? `${ano}-${x}` : x).filter((x) => x.startsWith(`${ano}-`));
+    return datasDoAno(regra("feriados_locais"), ano);
+  }
+  function diasSemBanco(ano) {
+    return datasDoAno(regra("feriados_bancarios"), ano);
+  }
+  function datasDoAno(lista3, ano) {
+    return (lista3 || []).map((x) => x.length === 5 ? `${ano}-${x}` : x).filter((x) => x.startsWith(`${ano}-`));
   }
   function lerArquivoDasRegras(texto3) {
     let j;
@@ -1594,6 +1600,18 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
           explica: 'Vencimento em sábado, domingo ou feriado pode ser pago no próximo dia útil sem multa e juros, com a bonificação. O sistema já conhece os feriados nacionais; aqui entram os da cidade ou do estado. Um por linha: "20/01" (todo ano) ou "15/06/2028" (só naquele ano). Ex.: vence em 20/01 (feriado da cidade) → em dia até 21/01.',
           consequencia: "Muda o último dia para pagar em dia, quando um boleto fica vencido e a inadimplência. Use os feriados da cidade da agência ou do pagador, como faz o banco.",
           lei: "Código Civil, art. 132, §1º (prazo que vence em feriado passa ao dia útil seguinte). A prorrogação em si não é opção: o banco sempre aceita sem multa no dia útil seguinte."
+        },
+        // melhoria 14 do Pacote 100mil (07/12/2026): dias sem atendimento bancário ao público que não são feriado (ex.: 31/12);
+        // começa vazio, como sempre foi. Só muda o último dia para pagar em dia (limitePagamento), nunca os outros prazos em dias úteis.
+        {
+          chave: "feriados_bancarios",
+          grupo: "aluguel",
+          rotulo: "Dias sem atendimento nos bancos (só para o vencimento do boleto)",
+          tipo: "feriados",
+          padrao: [],
+          explica: 'Dias que não são feriado, mas em que os bancos não atendem o público. O boleto que vence num desses dias pode ser pago no próximo dia útil sem multa e juros, com a bonificação. Um por linha: "31/12" (todo ano) ou "10/02/2027" (só naquele ano). Ex.: com "31/12", o boleto que vence em quinta 31/12/2026 fica em dia até segunda 04/01/2027; sem ele, quem paga em 04/01 tem multa e juros de 4 dias. A Quarta-feira de Cinzas normalmente não entra: os bancos abrem à tarde e o boleto pode ser pago no mesmo dia.',
+          consequencia: "Muda só o último dia para pagar em dia e quando um boleto fica vencido. Os outros prazos em dias úteis (vistoria, notificação, contestação) continuam contando esses dias. Confirme com o banco antes de pôr uma data: se o banco cobrar multa e o sistema não, a conferência do extrato pode recusar o pagamento.",
+          lei: "Comunicado anual da FEBRABAN: em 31/12 não há expediente ao público nem compensação, e a conta que vence em dia sem compensação pode ser paga no dia útil seguinte sem acréscimo (salvo o que o próprio boleto disser; tributos não). Código Civil, art. 132, §1º."
         },
         {
           chave: "base_multa",
@@ -2823,7 +2841,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
   }
   function limitePagamento(vencimento) {
     let x = proximoDiaUtil(vencimento);
-    while (feriadosLocais(Number(x.slice(0, 4))).includes(x)) x = proximoDiaUtil(somarDias(x, 1));
+    while (feriadosLocais(Number(x.slice(0, 4))).includes(x) || diasSemBanco(Number(x.slice(0, 4))).includes(x)) x = proximoDiaUtil(somarDias(x, 1));
     return x;
   }
   function vencido(vencimento, hoje3) {
@@ -3173,6 +3191,9 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
         // Regras do sistema: a regra especial aberta; Novo contrato: preencher com uma regra especial
         exemplo: /^1$/,
         // Modelos de documentos: o PDF de exemplo do modelo (pessoa fictícia)
+        aviso: DATA_RE,
+        sem: /^1$/,
+        // Simular a saída: dia do aviso por escrito e "sai sem avisar" (pacote 100mil, melhoria 10)
         gmail: /^[a-z-]{1,20}$/
         // Sistema → Comunicação E-mail: aviso da volta do Google ao conectar o Gmail (AVISOS_VOLTA_GMAIL de nuvem/worker.mjs)
       };
@@ -7076,6 +7097,7 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     nfseVale: () => nfseVale,
     nomeBate: () => nomeBate,
     nomeDasRegras: () => nomeDasRegras,
+    nomeDebitoSaida: () => nomeDebitoSaida,
     normalizar: () => normalizar,
     normalizarRespostaC6: () => normalizarRespostaC6,
     notasAplicacao: () => notasAplicacao,
@@ -21080,6 +21102,188 @@ Não mova nem renomeie os arquivos desta pasta. chave-do-backup.json é a chave:
     }
   });
 
+  // docs/js/acerto-saida.js
+  function dinheiroDoInquilino(d2, c, hoje3 = hojeIso()) {
+    const itens = [];
+    if (!c) return { itens, total: 0 };
+    const e = encerramentoDo(d2, c.id);
+    const seguinte = continuadoPor(d2, c);
+    const saiu = !!c.data_saida && c.data_saida <= hoje3;
+    const reserva = saldoReserva(d2, c);
+    if (reserva > 0) {
+      const ac = seguinte ? acertoDaReservaNaTroca(d2, c) : null;
+      const onde = seguinte ? ac && ac.onde === "devolucao" ? "entra como crédito na devolução da garantia da troca de titular" : 'a devolver (botão "Devolvi" na reserva)' : e ? "ficou fora do cálculo final: devolver à parte" : c.data_saida && reservaParadaNaSaida(d2, c) > 0 ? "entra como crédito no cálculo final" : c.data_saida ? "abate o boleto do último mês; o que sobrar entra no cálculo final" : "abate os próximos boletos";
+      itens.push({ tipo: "reserva", valor: reserva, texto: `Reserva ainda não usada: ${reais(reserva)} (${onde})` });
+    }
+    for (const r of ressarcimentosEmCredito(d2, c)) {
+      const s = situacaoDoCredito(d2, c, r);
+      if (s === "incluido") continue;
+      const onde = s === "a_incluir" ? seguinte ? "entra na devolução da garantia da troca" : "entra no cálculo final" : "devolver à parte";
+      itens.push({ tipo: "credito", valor: r.valor, texto: `Ressarcimento do condomínio: ${r.descricao || "taxa"} (condomínio ${compBr(r.competencia_condominio)}): ${reais(r.valor)} (${onde})` });
+    }
+    const sobra = sobraDeRessarcimento(d2, c);
+    if (sobra.valor > 0) {
+      itens.push({ tipo: "sobra", valor: sobra.valor, texto: `Ressarcimento do condomínio que passou do boleto${sobra.de ? ` de ${compBr(sobra.de)}` : ""}: ${reais(sobra.valor)} (${sobra.credito ? "crédito no cálculo final ou na devolução da garantia" : "abate o próximo boleto"})` });
+    }
+    for (const cb of boletosDoContrato(d2, c.id).filter((x) => x.contrato_id === c.id)) {
+      const a = pagoAMaisDo(cb);
+      if (a > 0) itens.push({ tipo: "a_mais", valor: a, cobranca_id: cb.id, texto: `Pago a mais no boleto de ${compBr(cb.competencia)}: ${reais(a)} (a devolver)` });
+    }
+    if (e) {
+      if (e.saldo > 0 && !e.garantia_devolvida_em) itens.push({ tipo: "garantia", valor: e.saldo, texto: `Saldo do cálculo final da saída a devolver: ${reais(e.saldo)}` });
+    } else if (seguinte) {
+      const g = garantiaNova(seguinte) && !devolucoesDaTrocaDeTitular(d2, c.id).length ? garantiaRecebida(d2, c) : 0;
+      if (g > 0) itens.push({ tipo: "garantia", valor: g, texto: `Garantia da troca de titular ainda não devolvida: ${reais(g)} (sem a correção; os débitos dele saem dela)` });
+    } else if (saiu) {
+      const g = garantiaRecebida(d2, c);
+      if (g > 0) itens.push({ tipo: "garantia", valor: g, texto: `${temCaucao(c) ? "Caução" : "Garantia"} depositada, ainda sem o cálculo final: ${reais(g)} (sem a correção; os débitos saem dela)` });
+      const fci = saldoFci(d2, c).corrigido;
+      if (fci > 0) itens.push({ tipo: "garantia", valor: fci, texto: `FCI (fundo de conservação), ainda sem o cálculo final: ${reais(fci)} (paga os reparos; o resto volta)` });
+    }
+    return { itens, total: itens.reduce((t, x) => t + x.valor, 0) };
+  }
+  function dinheiroDosInquilinos(d2, hoje3 = hojeIso()) {
+    return d2.contratos.map((c) => ({ contrato: c, ...dinheiroDoInquilino(d2, c, hoje3) })).filter((x) => x.total > 0).sort((a, b) => b.total - a.total || String(a.contrato.inquilino_nome).localeCompare(String(b.contrato.inquilino_nome), "pt-BR"));
+  }
+  function valorNoDia(cb, data2) {
+    if (vencido(cb.vencimento, data2)) {
+      const l = liquidar(cb, data2);
+      return { valor: l.valor_devido, multa: l.multa, juros: l.juros, vencido: true };
+    }
+    return { valor: totaisCobranca(cb, cb.reserva_utilizada || 0).a_pagar_pontual, multa: 0, juros: 0, vencido: false };
+  }
+  function simularSaida(d2, c, data2, { aviso: aviso2 = null, semAviso = false, hoje: hoje3 = hojeIso() } = {}) {
+    if (!c) throw new ErroUsuario("Inquilino não encontrado.");
+    if (!dataValida(data2 || "")) throw new ErroUsuario("Informe a data de saída para simular.");
+    if (encerramentoDo(d2, c.id)) throw new ErroUsuario("Este inquilino já tem o cálculo final da saída.");
+    if (fimDeVinculo(d2, c)) throw new ErroUsuario("O contrato continua com o novo titular: não há saída a simular.");
+    if (c.data_entrada && data2 < c.data_entrada) throw new ErroUsuario("A saída não pode ser antes da entrada.");
+    const avisoData = semAviso ? null : aviso2 || (hoje3 <= data2 ? hoje3 : data2);
+    if (avisoData && !dataValida(avisoData)) throw new ErroUsuario("Data do aviso inválida.");
+    if (avisoData && avisoData > data2) throw new ErroUsuario("O aviso de saída não pode ser depois da data de saída.");
+    const cs = { ...c, data_saida: data2, aviso_saida_data: avisoData, aviso_saida_sem: !!semAviso };
+    const mes = competenciaDe(data2);
+    const diaConta = data2 > hoje3 ? data2 : hoje3;
+    const debitos = [];
+    const aPagar = [];
+    const avisos = [];
+    const separar = (nome, cb) => {
+      if (!vencido(cb.vencimento, hoje3) && limitePagamento(cb.vencimento) <= data2) {
+        const v2 = valorNoDia(cb, hoje3).valor;
+        if (v2 > 0) aPagar.push({ texto: `${nome}: ${reais(v2)} (vence ${dataBr(cb.vencimento)}, antes da saída: ele paga normalmente)`, valor: v2 });
+        return;
+      }
+      const v = valorNoDia(cb, diaConta);
+      if (!(v.valor > 0)) return;
+      const conta = v.vencido ? v.multa || v.juros ? ` (vencido: com multa de ${reais(v.multa)} e juros de ${reais(v.juros)} até ${dataBr(diaConta)})` : " (vencido)" : ` (vence ${dataBr(cb.vencimento)}, depois da saída: sai da garantia pelo valor em dia)`;
+      debitos.push({ texto: `${nome}: ${reais(v.valor)}${conta}`, valor: v.valor });
+    };
+    let reservaDeVolta = 0;
+    for (const cb of cobrancasEmAberto(d2, c.id).sort((a, b) => (a.vencimento || "").localeCompare(b.vencimento || ""))) {
+      if (!ehBoletoAvulso(cb) && cb.competencia >= mes) {
+        reservaDeVolta += cb.reserva_utilizada || 0;
+        if (cb.competencia > mes) avisos.push(`O boleto de ${compBr(cb.competencia)} (depois da saída) deixa de ser cobrado${cb.banco || cb.boleto_pdf ? ": cancele no banco" : ""}.`);
+        continue;
+      }
+      separar(nomeDebitoSaida(cb), cb);
+    }
+    const mensais = d2.cobrancas.filter((cb) => cb.contrato_id === c.id && !ehBoletoAvulso(cb));
+    const ultimo = mensais.reduce((m2, cb) => cb.competencia > m2 ? cb.competencia : m2, "");
+    let m = ultimo && ultimo < mes ? somarMeses(ultimo, 1) : ultimo ? mes : competenciaDe(c.data_entrada || data2);
+    for (; m <= mes; m = somarMeses(m, 1)) {
+      const existente = boletoDoMes(d2, c.id, m);
+      if (existente && (m < mes || !aCobrar(existente))) {
+        if (m === mes && existente.data_pagamento) avisos.push(`O boleto de ${compBr(m)} já foi pago pelo mês inteiro: a diferença dos dias depois da saída é acertada no cálculo final.`);
+        continue;
+      }
+      const sim2 = montarCobranca(d2, cs, m);
+      if (!sim2) continue;
+      const dias = sim2.dias_cobrados < sim2.dias_mes ? ` (${sim2.dias_cobrados}/${sim2.dias_mes} dias)` : "";
+      separar(`Aluguel ${compBr(m)}${dias}`, sim2);
+    }
+    for (const x of debitosDaSaida(d2, c, diaConta).itens.filter((y) => !y.cobranca)) debitos.push({ texto: x.texto, valor: x.valor });
+    const multas = multasDaSaida(d2, cs);
+    const multa = multas.vale ? multas[multas.vale] : null;
+    if (multa) debitos.push({ texto: linhaDaMultaSaida(d2, cs, multas.vale), valor: multa.valor, multa: true });
+    const outra = multas.vale === "antecipada" ? multas.aviso : multas.vale === "aviso" ? multas.antecipada : null;
+    if (outra) avisos.push(`A multa ${multas.vale === "antecipada" ? "pela falta do aviso" : "pela saída antecipada"} (${reais(outra.valor)}) não entra: vale só a maior.`);
+    const creditos = [];
+    const reserva = saldoReserva(d2, c) + reservaDeVolta;
+    if (reserva > 0) creditos.push({ texto: `Reserva ainda não usada: ${reais(reserva)}`, valor: reserva });
+    for (const x of creditosDaSaida(d2, c).itens.filter((y) => !y.reserva && !y.sobra)) creditos.push({ texto: x.texto, valor: x.valor });
+    const sobra = sobraDeRessarcimento(d2, c);
+    if (sobra.valor > 0) creditos.push({ texto: textoCreditoSobra(sobra.valor, sobra.de), valor: sobra.valor });
+    const garantia = garantiaRecebida(d2, c);
+    if (!garantia && valorGarantia(d2, c) > 0) avisos.push(`A ${temCaucao(c) ? "caução" : "garantia"} de ${reais(valorGarantia(d2, c))} foi combinada, mas nada foi registrado como depositado: a simulação conta sem ela.`);
+    const fci = temFci(c) || depositosFci(d2, c).length ? saldoFci(d2, c).corrigido : 0;
+    const totalDebitos = debitos.reduce((t, x) => t + x.valor, 0);
+    const totalCreditos = creditos.reduce((t, x) => t + x.valor, 0);
+    return {
+      data: data2,
+      aviso: avisoData,
+      semAviso: !!semAviso,
+      mes,
+      debitos,
+      aPagar,
+      creditos,
+      multas,
+      multa,
+      garantia,
+      fci,
+      totalDebitos,
+      totalCreditos,
+      saldo: garantia + fci + totalCreditos - totalDebitos,
+      avisos
+    };
+  }
+  function partesDoDescontado(cb, linha2) {
+    const mv = RE_VALOR.exec(String(linha2 || ""));
+    if (!cb || !mv) return null;
+    const total = centavos(mv[1]);
+    const mj = RE_MULTA.exec(linha2);
+    const emDia = /ainda não venceu/.test(linha2);
+    const multa = mj ? centavos(mj[1]) : 0;
+    const juros = mj ? centavos(mj[2]) : 0;
+    const partes = [];
+    const por = (rotulo3, valor) => {
+      if (valor) partes.push([rotulo3, valor]);
+    };
+    const dias = cb.dias_cobrados && cb.dias_mes && cb.dias_cobrados < cb.dias_mes ? ` (${cb.dias_cobrados}/${cb.dias_mes} dias)` : "";
+    por(`Aluguel${dias}`, cb.aluguel || 0);
+    if (emDia) por("(-) Bonificação (pago em dia)", -(cb.desconto || 0));
+    por("IPTU", cb.iptu || 0);
+    por("Seguro", cb.seguro || 0);
+    por("FCI (fundo de conservação)", cb.fci || 0);
+    for (const p2 of partesDosOutros(cb)) por(p2.texto || "Ajuste", p2.valor);
+    por("Tarifa do boleto", cb.taxa_boleto || 0);
+    por("(-) Ressarcimento do condomínio", -(cb.ressarcimento || 0));
+    por("(-) Reserva abatida", -(cb.reserva_utilizada || 0));
+    por("Multa", multa);
+    por("Juros", juros);
+    const soma = partes.reduce((t, [, v]) => t + v, 0);
+    return soma === total && partes.length > 1 ? partes : null;
+  }
+  function detalheDosDescontados(d2, enc) {
+    const out = {};
+    if (!d2 || !enc) return out;
+    const boletos = d2.cobrancas.filter((cb) => cb.quitado_saida === enc.id);
+    for (const l of String(enc.debitos_descricao || "").split(/\n+/).map((x) => x.trim()).filter(Boolean)) {
+      const cb = boletos.find((b) => l.startsWith(`${nomeDebitoSaida(b)} em aberto`));
+      const partes = cb ? partesDoDescontado(cb, l) : null;
+      if (partes) out[l] = partes;
+    }
+    return out;
+  }
+  var RE_VALOR, RE_MULTA;
+  var init_acerto_saida = __esm({
+    "docs/js/acerto-saida.js"() {
+      init_calculos();
+      init_regras();
+      RE_VALOR = /em aberto: R\$ (-?[\d.]+,\d{2})/;
+      RE_MULTA = /com multa de R\$ ([\d.]+,\d{2}) e juros de R\$ ([\d.]+,\d{2})/;
+    }
+  });
+
   // docs/js/recibos.js
   function imovelDe(d2, alvo) {
     if (alvo.contrato) return buscar(d2, "imoveis", alvo.contrato.imovel_id) || null;
@@ -21374,7 +21578,7 @@ ${t.deposito}`] : []
     const enc = encerramentoDo(d2, c.id);
     const vist = resultadoVistoriaSaida(d2, c);
     const solidario = c.solidario_nome ? pessoa(c.solidario_nome, c.solidario_cpf ? `${rotuloDocumento(c.solidario_cpf)} ${c.solidario_cpf}` : "") : "";
-    const tabela = linhasDoAcerto(enc, { quitacao: true });
+    const tabela = linhasDoAcerto(enc, { quitacao: true, detalhe: detalheDosDescontados(d2, enc) });
     const pagamento = enc.saldo > 0 ? `Em ${dataBr(enc.garantia_devolvida_em)}, a LOCADORA devolveu ao LOCATÁRIO o saldo de ${valorComExtenso(enc.saldo)}, conforme o comprovante bancário anexo.` : enc.saldo < 0 ? `Em ${dataBr(enc.garantia_devolvida_em)}, o LOCATÁRIO pagou à LOCADORA o saldo de ${valorComExtenso(-enc.saldo)}.` : "Não há saldo a devolver nem a pagar.";
     return {
       ...base,
@@ -21394,7 +21598,7 @@ ${t.deposito}`] : []
       arquivo: nomeArq("Termo quitacao", enc.garantia_devolvida_em || enc.data_saida)
     };
   }
-  function linhasDoAcerto(enc, { quitacao = false } = {}) {
+  function linhasDoAcerto(enc, { quitacao = false, detalhe = {} } = {}) {
     if (!enc) return [];
     const tabela = [];
     if (enc.garantia_valor > 0) {
@@ -21406,7 +21610,10 @@ ${t.deposito}`] : []
     const danosAlem = Math.max((enc.fci_danos || 0) - (enc.fci_usado || 0), 0);
     if (danosAlem > 0) tabela.push(["(-) Reparos além do FCI", reais(danosAlem)]);
     tabela.push([quitacao ? "(-) Débitos descontados" : "(-) Débitos", reais(enc.debitos || 0)]);
-    for (const l of String(enc.debitos_descricao || "").split(/\n+/).map((x) => x.trim()).filter(Boolean)) tabela.push([`   ${l}`, ""]);
+    for (const l of String(enc.debitos_descricao || "").split(/\n+/).map((x) => x.trim()).filter(Boolean)) {
+      tabela.push([`   ${l}`, ""]);
+      for (const [rotulo3, valor] of detalhe[l] || []) tabela.push([`      ${rotulo3}`, valor < 0 ? `-${reais(-valor)}` : reais(valor)]);
+    }
     linhasDosCreditos(enc, tabela);
     const saldo = quitacao ? enc.saldo >= 0 ? "= Saldo devolvido ao locatário" : "= Saldo pago pelo locatário" : `= Saldo ${enc.saldo >= 0 ? "a devolver" : "a pagar"}`;
     tabela.push([saldo, reais(Math.abs(enc.saldo || 0))]);
@@ -21755,6 +21962,7 @@ ${t.deposito}`] : []
   var PJ3, TIPOS_RECIBO, documentoDe, pessoa, pctTexto2, TEXTO_CONFERENCIA, devolucaoDe, notificacaoDe, acordoDe, fraseDeAcordoAnterior, EM_BRANCO, ou, dataOu, reaisOu, mesOu, casadoOuUniao2, qualificacaoDe, listaDocumentos, declaracao, COMO_ASSINAR;
   var init_recibos = __esm({
     "docs/js/recibos.js"() {
+      init_acerto_saida();
       init_calculos();
       init_contratos();
       init_config_regras();
@@ -31548,7 +31756,7 @@ ${m.texto}`);
       SO_CONSULTA2 = "Seu usuário só consulta: não pode enviar comunicados.";
       SO_NUVEM = "O comunicado com link só funciona no sistema pela internet (nuvem).";
       DIAS_PRAZO = 10;
-      abasInquilinos = (atual) => `<nav class="abas">${link("#/inquilinos", "Lista", atual === "lista" ? "ativo" : "")}${link("#/comunicacoes", "Comunicações", atual === "comunicacoes" ? "ativo" : "")}${link("#/ressarcimentos", "Ressarcimentos", atual === "ressarcimentos" ? "ativo" : "")}</nav>`;
+      abasInquilinos = (atual) => `<nav class="abas">${link("#/inquilinos", "Lista", atual === "lista" ? "ativo" : "")}${link("#/comunicacoes", "Comunicações", atual === "comunicacoes" ? "ativo" : "")}${link("#/ressarcimentos", "Ressarcimentos", atual === "ressarcimentos" ? "ativo" : "")}${link("#/dinheiro-inquilinos", "Dinheiro a devolver", atual === "dinheiro" ? "ativo" : "")}</nav>`;
       cfg6 = { base: "api/contatos/", buscar: (...a) => fetch(...a) };
       guardadas = /* @__PURE__ */ new Map();
       VALIDADE = 9e4;
@@ -35700,6 +35908,70 @@ ${texto3}` : texto3;
     }
   });
 
+  // docs/js/telas/dinheiro-saida.js
+  function caixaDinheiroParado(c) {
+    const x = dinheiroDoInquilino(d(), c);
+    if (!x.total) return "";
+    return `<div class="cartao" id="dinheiro-parado"><h2>Dinheiro do inquilino com a empresa: ${reais(x.total)}</h2>
+    <ul>${x.itens.map((i) => `<li>${esc(i.texto)}${i.cobranca_id ? ` ${link(`#/cobranca/${i.cobranca_id}`, "ver o boleto", "")}` : ""}</li>`).join("")}</ul>
+    <p class="suave">Tudo o que é do inquilino e ainda não voltou para ele. ${link("#/dinheiro-inquilinos", "Ver de todos os inquilinos", "")}</p></div>`;
+  }
+  function telaDinheiroInquilinos() {
+    const lista3 = dinheiroDosInquilinos(d());
+    const total = lista3.reduce((t, x) => t + x.total, 0);
+    const nomes = { reserva: "Reserva", credito: "Ressarcimento", sobra: "Ressarcimento", a_mais: "Pago a mais", garantia: "Garantia" };
+    return `<div class="cabecalho"><h1>Inquilinos</h1></div>${abasInquilinos("dinheiro")}
+    <p class="suave">Dinheiro dos inquilinos que está com a empresa: reserva ainda não usada, ressarcimentos do condomínio sem boleto onde abater, boletos pagos a mais e garantia a devolver depois da saída. A garantia de quem continua no imóvel não entra.</p>
+    <div class="alerta ${lista3.length ? "info" : "ok"}">${lista3.length ? `<b>${reais(total)}</b> de ${plural(lista3.length, "inquilino", "inquilinos")}.` : "Nenhum dinheiro de inquilino parado na empresa."}</div>
+    ${lista3.length ? `<div class="cartao rolagem"><table><tr><th>Inquilino</th><th>O que é</th><th class="n">Total</th></tr>
+      ${lista3.map((x) => `<tr><td><a href="#/contrato/${x.contrato.id}?ir=dinheiro-parado">${esc(x.contrato.inquilino_nome)}</a>${x.contrato.ativo === false ? ' <span class="suave">(saiu)</span>' : ""}</td>
+        <td>${x.itens.map((i) => `<div><b>${esc(nomes[i.tipo] || "")}:</b> ${esc(i.texto)}</div>`).join("")}</td><td class="n"><b>${reais(x.total)}</b></td></tr>`).join("")}</table></div>` : ""}`;
+  }
+  function telaSimularSaida(q) {
+    const c = buscar2("contratos", Number(q.contrato));
+    if (!c) return naoEncontrado("Inquilino não encontrado", "#/inquilinos", "Voltar aos inquilinos");
+    const hoje3 = hojeIso();
+    const sem = q.sem === "1";
+    const form = `<form data-form="ir" data-ir="simular-saida" class="cartao formulario"><input type="hidden" name="contrato" value="${c.id}">
+      <div><label>Se sair em</label><input type="date" name="data" value="${esc(q.data || "")}" required></div>
+      <div><label>Avisa por escrito em</label><input type="date" name="aviso" value="${esc(q.aviso || (sem ? "" : hoje3))}"><div class="ajuda">Em branco: hoje.</div></div>
+      <div><label class="check"><input type="checkbox" name="sem" value="1"${sem ? " checked" : ""}> Sai sem avisar por escrito</label></div>
+      <div><button>Simular</button></div></form>`;
+    const topo3 = `<p class="suave"><a href="#/contrato/${c.id}">← ${esc(c.inquilino_nome)}</a></p><h1>Simular a saída</h1>
+    <p class="suave">Conta de quanto fica o acerto se o inquilino sair na data escolhida, para responder na hora. Nada é gravado: para valer, use "Informar data de saída" na página do inquilino.</p>${form}`;
+    if (!q.data) return topo3;
+    let s;
+    try {
+      s = simularSaida(d(), c, q.data, { aviso: q.aviso || null, semAviso: sem, hoje: hoje3 });
+    } catch (e) {
+      if (!(e instanceof ErroUsuario)) throw e;
+      return `${topo3}<div class="alerta erro">${esc(e.message)}</div>`;
+    }
+    const linhas2 = (l) => l.map((x) => `<tr><td>${esc(x.texto)}</td><td class="n">${reais(x.valor)}</td></tr>`).join("");
+    const resultado2 = s.saldo >= 0 ? `Devolve <b>${reais(s.saldo)}</b> ao inquilino` : `O inquilino ainda paga <b>${reais(-s.saldo)}</b>`;
+    return `${topo3}
+    <div class="alerta ${s.saldo >= 0 ? "ok" : "aviso"}">Se sair em <b>${dataBr(s.data)}</b>${s.semAviso ? " sem avisar por escrito" : ` (aviso em ${dataBr(s.aviso)})`}: ${resultado2}${s.garantia ? ", mais o rendimento da poupança da caução até a saída" : ""}. Reparos da vistoria de saída ainda não entram.</div>
+    <div class="cartao rolagem"><table>
+      ${s.garantia ? `<tr><td>${temCaucao(c) ? "Caução" : "Garantia"} depositada (sem o rendimento)</td><td class="n">${reais(s.garantia)}</td></tr>` : '<tr><td>Sem garantia em dinheiro</td><td class="n">-</td></tr>'}
+      ${s.fci ? `<tr><td>FCI (fundo de conservação): paga os reparos, o resto volta</td><td class="n">${reais(s.fci)}</td></tr>` : ""}
+      ${s.creditos.length ? `<tr><th colspan="2">(+) Créditos do inquilino</th></tr>${linhas2(s.creditos)}` : ""}
+      <tr><th colspan="2">(-) Sai da garantia</th></tr>${linhas2(s.debitos) || '<tr><td class="suave">Nada</td><td class="n">-</td></tr>'}
+      <tr><td><b>${s.saldo >= 0 ? "= Devolve" : "= O inquilino paga"}</b></td><td class="n"><b>${reais(Math.abs(s.saldo))}</b></td></tr></table></div>
+    ${s.aPagar.length ? `<div class="cartao"><h2>Boletos que ele paga normalmente até a saída</h2><ul>${s.aPagar.map((x) => `<li>${esc(x.texto)}</li>`).join("")}</ul></div>` : ""}
+    ${s.avisos.length ? `<div class="alerta info">${s.avisos.map(esc).join("<br>")}</div>` : ""}`;
+  }
+  var init_dinheiro_saida = __esm({
+    "docs/js/telas/dinheiro-saida.js"() {
+      init_acerto_saida();
+      init_calculos();
+      init_calculos();
+      init_formularios();
+      init_regras();
+      init_comum();
+      init_comunicacoes();
+    }
+  });
+
   // docs/js/telas/contrato.js
   function selosContrato(c) {
     const base = dataBaseCorrecao(c);
@@ -35998,7 +36270,7 @@ ${texto3}` : texto3;
       if (!opera()) return c.data_saida ? `<div class="cartao" id="saida"><h2>Saída em ${dataBr(c.data_saida)}</h2><p class="suave">Falta o cálculo final.</p></div>` : "";
       if (!c.data_saida) {
         const legado = c.ativo === false ? `<div class="alerta aviso">Inquilino marcado como inativo sem data de saída (antes desta mudança): informe a data de saída ou reative. ${botao("desfazerSaida", "Reativar", { id: c.id }, "secundario pequeno", "Reativar o inquilino (volta a gerar boleto)?")}</div>` : "";
-        return `<div class="cartao" id="saida"><div class="cabecalho"><h2>Saída do inquilino</h2>${botao("informarSaida", "Informar data de saída", { id: c.id }, "botao")}</div>${legado}
+        return `<div class="cartao" id="saida"><div class="cabecalho"><h2>Saída do inquilino</h2><div class="acoes">${link(`#/simular-saida?contrato=${c.id}`, "Simular a saída")} ${botao("informarSaida", "Informar data de saída", { id: c.id }, "botao")}</div></div>${legado}
         <p class="suave">1º quando o inquilino avisar: a data de saída (o boleto do último mês sai proporcional aos dias). 2º depois que ele sair: o cálculo final (garantia corrigida, débitos e leitura dos relógios, a mesma da vistoria de saída).</p></div>`;
       }
       const temVistoria = vistoriasDo(d(), c.id).some((v) => v.tipo === "Saída");
@@ -36526,6 +36798,7 @@ ${texto3}` : texto3;
     ${caixaDocumentos(c)}
     ${caixaArquivos("contrato", c.id, `Arquivos do inquilino · 📁 ${c.pasta || nomePastaContrato(c)}`, "arquivos", "Fichas cadastrais, Documentos de Identificação, Consulta Serasa, Contra Vistorias")}
     ${novo ? "" : contas2}
+    ${caixaDinheiroParado(c)}
     ${caixaSaida(c)}
     ${caixaHistorico(`Histórico deste inquilino${historicoIds.size > 1 ? " e dos contratos ligados" : ""}`, tabelaHistorico(ultimos((h) => historicoIds.has(h.contrato_id), 80)))}`;
   }
@@ -36550,6 +36823,7 @@ ${texto3}` : texto3;
       init_fichas();
       init_notificacoes2();
       init_cobranca_provas();
+      init_dinheiro_saida();
       init_app();
       init_calculos();
       init_contratos();
@@ -47879,6 +48153,7 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
       init_imovel();
       init_reajustes();
       init_ressarcimentos();
+      init_dinheiro_saida();
       init_comum();
       init_regua_email();
       init_icone();
@@ -48283,6 +48558,8 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
         inquilinos: (rota) => telaInquilinos(rota.q),
         comunicacoes: (rota) => telaComunicacoes(rota.q),
         ressarcimentos: (rota) => telaRessarcimentos(rota.q),
+        "dinheiro-inquilinos": () => telaDinheiroInquilinos(),
+        "simular-saida": (rota) => telaSimularSaida(rota.q),
         "envios-agendados": () => telaEnviosAgendados(),
         "aceite-contatos": (rota) => telaAceiteContatos(rota.q),
         ficha: (rota) => telaFicha(Number(rota.partes[1])),
@@ -49579,7 +49856,7 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
       TABELA_DO_PARAMETRO = { contrato: "contratos", imovel: "imoveis", ficha: "fichas", troca: "trocas_garantia", anterior: "notificacoes", perfil: "perfis_regras", regras: "perfis_regras" };
       MENU = [
         ["#/", "Painel", "^$|^fechamento|^pendencias|^alertas"],
-        ["#/inquilinos", "Inquilinos", "^inquilino|^contrato|^vistoria|^solicitacoes|^notificac|^ficha|^comunicacoes|^ressarcimentos|^envios-agendados|^aceite|^aditivo"],
+        ["#/inquilinos", "Inquilinos", "^inquilino|^contrato|^vistoria|^solicitacoes|^notificac|^ficha|^comunicacoes|^ressarcimentos|^dinheiro-inquilinos|^simular-saida|^envios-agendados|^aceite|^aditivo"],
         ["#/reajustes", "Reajustes", "reajustes"],
         ["#/cobrancas", "Boletos", "cobranca|^regua"],
         ["#/faturas", "NF", "fatura"],
