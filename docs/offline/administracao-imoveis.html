@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-0DtrLdUT4mm4SlQ+I4NbYx2RUxvxsPD/705r/M/Gj+0=' 'sha256-vT71RDNbgSiLlQe3Vy2LvS+wK96+3n6r5+w9/PQ6D7A='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-0DtrLdUT4mm4SlQ+I4NbYx2RUxvxsPD/705r/M/Gj+0=' 'sha256-u45PTlFy/LB/YUOGd4ld/cj0FyO0bevzanPqSu8Ijag='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="referrer" content="no-referrer">
-<meta name="fontes" content="7b104636649feed7">
+<meta name="fontes" content="b50f29f4d83f031c">
 <title>Administração de Imóveis</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>">
 <style>:root {
@@ -3802,7 +3802,7 @@ Condições:
 [assinaturas]`,
       declaracao_pagamentos: `# DECLARAÇÃO DE PAGAMENTOS EM DIA
 
-{l:A LOCADORA|As LOCADORAS}, {locadoras}, {l:declara|declaram}, para os devidos fins, que {inquilino_nome} é LOCATÁRIO do imóvel situado em {endereco_imovel}, pelo Contrato de Locação {finalidade} firmado em {data_contrato}, com início em {data_inicio}.
+{l:A LOCADORA|As LOCADORAS}, {locadoras}, {l:declara|declaram}, para os devidos fins, que {inquilino_nome} é LOCATÁRIO do imóvel situado em {endereco_imovel}, pelo Contrato de Locação {finalidade} firmado em {data_contrato}, com início em {data_inicio}, com o aluguel mensal em vigor de {aluguel_atual}[se bonificacao] ({aluguel_atual_bonificado} com a bonificação por pagamento em dia)[fim] desde {aluguel_atual_desde}.
 
 Os aluguéis e os encargos vencidos de {periodo_inicio} a {periodo_fim} foram pagos, e não há débito vencido em aberto nesta data.
 
@@ -3827,7 +3827,7 @@ Sem o pagamento, o débito poderá ser cobrado do LOCATÁRIO e {f:do FIADOR|dos 
     };
     return Object.entries(textos).map(([tipo, texto3]) => ({ nome: TIPOS_DOCUMENTO[tipo].nome, tipo, texto: texto3 }));
   }
-  var TIPOS_DOCUMENTO, AVISO_MULTA_ANTIGO, AVISO_MULTA, NOTIFICACAO_PEDIDO_ANTIGO, NOTIFICACAO_PEDIDO, NOTIFICACAO_CONTATO_ANTIGO, NOTIFICACAO_CONTATO, GARANTIA_CHAVES_ANTIGO, GARANTIA_CHAVES, ATUALIZACOES_DOCUMENTOS, documentoAtivo, FECHO, DEMAIS;
+  var TIPOS_DOCUMENTO, AVISO_MULTA_ANTIGO, AVISO_MULTA, NOTIFICACAO_PEDIDO_ANTIGO, NOTIFICACAO_PEDIDO, NOTIFICACAO_CONTATO_ANTIGO, NOTIFICACAO_CONTATO, GARANTIA_CHAVES_ANTIGO, GARANTIA_CHAVES, DECLARACAO_ALUGUEL_ANTIGO, DECLARACAO_ALUGUEL, ATUALIZACOES_DOCUMENTOS, documentoAtivo, FECHO, DEMAIS;
   var init_modelos_documentos = __esm({
     "docs/js/modelos-documentos.js"() {
       TIPOS_DOCUMENTO = {
@@ -3915,10 +3915,14 @@ Sem o pagamento, o débito poderá ser cobrado do LOCATÁRIO e {f:do FIADOR|dos 
       NOTIFICACAO_CONTATO = "Para combinar a data da vistoria e a entrega das chaves, basta entrar em contato com {l:a LOCADORA|as LOCADORAS}.";
       GARANTIA_CHAVES_ANTIGO = "renunciando ao benefício de ordem (Código Civil, arts. 827 e 828), até a entrega real e definitiva das chaves.";
       GARANTIA_CHAVES = "renunciando ao benefício de ordem (Código Civil, arts. 827 e 828), até a devolução real e definitiva das chaves.";
+      DECLARACAO_ALUGUEL_ANTIGO = "firmado em {data_contrato}, com início em {data_inicio}.\n\nOs aluguéis e os encargos vencidos";
+      DECLARACAO_ALUGUEL = "firmado em {data_contrato}, com início em {data_inicio}, com o aluguel mensal em vigor de {aluguel_atual}[se bonificacao] ({aluguel_atual_bonificado} com a bonificação por pagamento em dia)[fim] desde {aluguel_atual_desde}.\n\nOs aluguéis e os encargos vencidos";
       ATUALIZACOES_DOCUMENTOS = {
         aditivo_garantia: [[GARANTIA_CHAVES_ANTIGO, GARANTIA_CHAVES]],
         aviso_desocupacao: [[AVISO_MULTA_ANTIGO, AVISO_MULTA]],
-        notificacao_desocupacao: [[NOTIFICACAO_PEDIDO_ANTIGO, NOTIFICACAO_PEDIDO], [NOTIFICACAO_CONTATO_ANTIGO, NOTIFICACAO_CONTATO]]
+        notificacao_desocupacao: [[NOTIFICACAO_PEDIDO_ANTIGO, NOTIFICACAO_PEDIDO], [NOTIFICACAO_CONTATO_ANTIGO, NOTIFICACAO_CONTATO]],
+        // pacote 100mil (melhoria 27): a declaração diz o aluguel em vigor e desde quando (antes não dizia o valor)
+        declaracao_pagamentos: [[DECLARACAO_ALUGUEL_ANTIGO, DECLARACAO_ALUGUEL]]
       };
       documentoAtivo = (tipo) => Object.prototype.hasOwnProperty.call(TIPOS_DOCUMENTO, tipo) && !TIPOS_DOCUMENTO[tipo].retirado;
       FECHO = `E por estarem de acordo, as partes assinam este documento por assinatura eletrônica, que reconhecem como válida (Lei nº 14.063/2020), ou, no papel, em duas vias de igual teor e forma[se testemunhas], na presença das testemunhas abaixo[fim].
@@ -5121,6 +5125,14 @@ ${RESUMO_CONTRATO}`, "RESUMO DO CONTRATO EM PERGUNTAS E RESPOSTAS"],
     dados.condicoes.mes_seguinte = mesSeguinte;
     return dados;
   }
+  function aluguelNaData(d2, c, data2) {
+    const feitas = (d2.correcoes || []).filter((x) => x.contrato_id === c.id && x.data_vigencia && x.data_vigencia <= data2).sort((a, b) => a.data_vigencia.localeCompare(b.data_vigencia));
+    const ultima = feitas[feitas.length - 1];
+    const valor = ultima ? ultima.valor_novo || 0 : c.aluguel_inicial || 0;
+    const pct3 = c.bonificacao === false ? 0 : c.desconto_pontualidade_percentual || 0;
+    const desde = ultima ? ultima.data_vigencia : c.data_entrada || c.vigencia_inicio;
+    return { aluguel_atual: valorComExtenso(valor), aluguel_atual_bonificado: valorComExtenso(valor - descontoPorPercentual(valor, pct3)), aluguel_atual_desde: desde ? dataPorExtenso(desde) : "" };
+  }
   function dadosDoDocumento(d2, c, tipo, valores = {}, { data: data2, testemunhas = [], fim } = {}) {
     const def = TIPOS_DOCUMENTO[tipo];
     const troca = tipo === "aditivo_garantia" ? trocaDeGarantiaDoTermo(d2, c, valores.data_troca) : null;
@@ -5132,7 +5144,8 @@ ${RESUMO_CONTRATO}`, "RESUMO DO CONTRATO EM PERGUNTAS E RESPOSTAS"],
       data_contrato: dataDoContratoOriginal(d2, c),
       // sem data de término (prazo indeterminado) fica vazio: o texto usa [se data_fim] (busca de 24/11, DOC-04)
       data_fim: termino ? dataPorExtenso(termino) : "",
-      fiadores_nomes: fiadores.map((f) => String(f.nome || "").toLocaleUpperCase("pt-BR")).join(", ")
+      fiadores_nomes: fiadores.map((f) => String(f.nome || "").toLocaleUpperCase("pt-BR")).join(", "),
+      ...aluguelNaData(d2, c, data2 || hojeIso())
     });
     for (const [chave, , formato, , quando4] of def ? def.campos : []) {
       const v = quando4 && !quando4(dados.condicoes) ? "" : String(valores[chave] ?? "").trim();
@@ -5168,6 +5181,23 @@ ${RESUMO_CONTRATO}`, "RESUMO DO CONTRATO EM PERGUNTAS E RESPOSTAS"],
       dados.assinaturas = dados.assinaturas.filter((a) => ordem(a) >= 0 || /^TESTEMUNHA/.test(a.papel)).sort((a, b) => (ordem(a) < 0) - (ordem(b) < 0) || ordem(a) - ordem(b));
     }
     return dados;
+  }
+  function camposEmBranco(texto3, dados, tipo = "") {
+    const def = TIPOS_DOCUMENTO[tipo];
+    const rotulos = Object.fromEntries((def && def.campos || []).map(([k, r]) => [k, r]));
+    const marcados = {};
+    for (const [k, v] of Object.entries(dados.campos)) if (/_{5,}/.test(String(v ?? ""))) marcados[k] = `⟦${k}⟧`;
+    if (!Object.keys(marcados).length) return [];
+    const blocos = montarContrato(texto3, { ...dados, campos: { ...dados.campos, ...marcados } });
+    const achados = [];
+    for (const b of blocos) {
+      for (const m of (b.runs || []).map((r) => r.t).join("").matchAll(/⟦([a-z_]+)⟧/gi)) {
+        const k = m[1].toLowerCase();
+        const rotulo3 = rotulos[k] || ROTULOS_EM_BRANCO[k] || k.replace(/_/g, " ");
+        if (!achados.includes(rotulo3)) achados.push(rotulo3);
+      }
+    }
+    return achados;
   }
   function exemploDeDocumento(emitentes = []) {
     const locadora = emitentes.length ? emitentes : [{
@@ -5471,7 +5501,7 @@ ${RESUMO_CONTRATO}`, "RESUMO DO CONTRATO EM PERGUNTAS E RESPOSTAS"],
     blocos.push({ tipo: "assinaturas", pessoas: pessoas2 });
     return { blocos, rodape: dados.rodape };
   }
-  var UNIDADES, DEZENAS, CENTENAS, tarifaDoTexto, valorComExtenso, numeroComExtenso, MESES_EXTENSO, mesPorExtenso, dataPorExtenso, ORD_UNID, ORD_DEZ, ordinalPorExtenso, fem, neutro, gen, flexao, estadoCivil, nacionalidade, conjugeDoFiador, conjugeFaltando, pessoaDe, rotuloDocumento, ENCARGOS, lista, LOCADORA_ANTIGA, DADOS_ANTIGOS_EMPRESA, DADOS_ANTIGOS_LOCADORA, comCamposNovos, comArtigo, companhiaDoImovel, fiadoresNaData, CAMPOS_EXTRAS, camposConhecidos, escDoc, runsHtml, assinaHtml, textoCss, FONTE_RODAPE, estiloRodape, NS, EMU_CM, LOGO, runX, parX, tipoDoModelo, dataDoContratoOriginal, LINHA_EM_BRANCO, valoresDeExemplo, TIPO_ADITIVO_TROCA, TIPO_ADITIVO_VALOR, VISTORIA_INTRO, VISTORIA_ABERTURA, VISTORIA_ABERTURA_SEM_LINK, vistoriaFinal, VISTORIA_FINAL_ANTIGA, semEspacosVistoria, textoFinalVistoria, VISTORIA_CONDICOES, p, it, linhasDe, SITUACOES_VISTORIA, NAO_SE_APLICA, GRAU, piorou, ehPintura, textoReparo, PRESENCA_VISTORIA_SAIDA, FOTOS_VISTORIA;
+  var UNIDADES, DEZENAS, CENTENAS, tarifaDoTexto, valorComExtenso, numeroComExtenso, MESES_EXTENSO, mesPorExtenso, dataPorExtenso, ORD_UNID, ORD_DEZ, ordinalPorExtenso, fem, neutro, gen, flexao, estadoCivil, nacionalidade, conjugeDoFiador, conjugeFaltando, pessoaDe, rotuloDocumento, ENCARGOS, lista, LOCADORA_ANTIGA, DADOS_ANTIGOS_EMPRESA, DADOS_ANTIGOS_LOCADORA, comCamposNovos, comArtigo, companhiaDoImovel, fiadoresNaData, CAMPOS_EXTRAS, camposConhecidos, escDoc, runsHtml, assinaHtml, textoCss, FONTE_RODAPE, estiloRodape, NS, EMU_CM, LOGO, runX, parX, tipoDoModelo, dataDoContratoOriginal, LINHA_EM_BRANCO, ROTULOS_EM_BRANCO, valoresDeExemplo, TIPO_ADITIVO_TROCA, TIPO_ADITIVO_VALOR, VISTORIA_INTRO, VISTORIA_ABERTURA, VISTORIA_ABERTURA_SEM_LINK, vistoriaFinal, VISTORIA_FINAL_ANTIGA, semEspacosVistoria, textoFinalVistoria, VISTORIA_CONDICOES, p, it, linhasDe, SITUACOES_VISTORIA, NAO_SE_APLICA, GRAU, piorou, ehPintura, textoReparo, PRESENCA_VISTORIA_SAIDA, FOTOS_VISTORIA;
   var init_contratos = __esm({
     "docs/js/contratos.js"() {
       init_calculos();
@@ -5640,6 +5670,13 @@ Pix (CNPJ): 58.492.818/0001-59`
         return dataPorExtenso(o.vigencia_inicio || o.data_entrada);
       };
       LINHA_EM_BRANCO = "____________________";
+      ROTULOS_EM_BRANCO = {
+        caucao_valor: "valor da caução",
+        caucao_meses: "quantos aluguéis vale a caução",
+        caucao_meses_aluguel: "quantos aluguéis vale a caução",
+        deposito_valor: "valor do depósito de garantia",
+        recebimento_ate: "data limite para desocupar (dela sai a data do recebimento)"
+      };
       valoresDeExemplo = (tipo) => Object.fromEntries(((TIPOS_DOCUMENTO[tipo] || {}).campos || []).map(([k, , , ex]) => [k, ex]));
       TIPO_ADITIVO_TROCA = "Troca de titular";
       TIPO_ADITIVO_VALOR = "Novo valor";
@@ -6232,8 +6269,10 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
         QUEBRA,
         // decisão do dono de 24/11/2026: a tarifa é sempre cobrada; em branco vale a de Regras do sistema (tarifa_padrao)
         campo("taxa_boleto", "Tarifa de emissão do boleto (R$)", "dinheiro", { ajuda: "Em branco: a tarifa padrão de Sistema → Regras do sistema. Um valor aqui vale só para este contrato. Entra no boleto e na descrição do boleto" }),
-        campo("multa_percentual", "Multa por atraso (%)", "pct", { padrao: 2 }),
-        campo("juros_mensal_percentual", "Juros por atraso (% ao mês)", "pct", { padrao: 1 }),
+        // pacote 100mil (melhoria 23): obrigatórios no cadastro, já preenchidos com as regras multa_padrao/juros_padrao (2% e 1%);
+        // 0 digitado vale (contrato combinado sem multa). Os contratos antigos em branco continuam valendo o padrão (C.multaDoContrato)
+        campo("multa_percentual", "Multa por atraso (%)", "pct", { obrig: true, padrao: 2, ajuda: "O que o contrato diz é o que o boleto cobra. Ex.: 2 → multa de R$ 36,00 num aluguel de R$ 1.800,00. Digite 0 só se foi combinado sem multa" }),
+        campo("juros_mensal_percentual", "Juros por atraso (% ao mês)", "pct", { obrig: true, padrao: 1, ajuda: "Ex.: 1 → R$ 0,60 por dia de atraso num aluguel de R$ 1.800,00. Digite 0 só se foi combinado sem juros" }),
         campo("nao_cobrar_tarifa", "Não cobrar tarifa do boleto", "simnao", { ajuda: "Marcado: este contrato não paga tarifa, nem a padrão de Regras do sistema" }),
         secao("Garantia"),
         campo("garantia_tipo", "Tipo de garantia", "opcao", { obrig: true, opcoes: GARANTIAS, ajuda: '"Fiador + depósito" são duas garantias: a Lei 8.245/91 permite só uma por contrato (art. 37, parágrafo único)' }),
@@ -6967,6 +7006,7 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     devolucoesGarantiaDo: () => devolucoesGarantiaDo,
     devolverReservaAte: () => devolverReservaAte,
     diaUtilAteh: () => diaUtilAteh2,
+    diasAguardandoAssinatura: () => diasAguardandoAssinatura,
     diasBaixaDaConta: () => diasBaixaDaConta,
     diasUteisAte: () => diasUteisAte,
     diferencaPendente: () => diferencaPendente,
@@ -6977,6 +7017,7 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     documentoFalta: () => documentoFalta,
     documentoParcial: () => documentoParcial,
     documentoPerdido: () => documentoPerdido,
+    documentosAguardando: () => documentosAguardando,
     documentosDaFicha: () => documentosDaFicha,
     documentosDoFiador: () => documentosDoFiador,
     documentosPendentes: () => documentosPendentes,
@@ -7311,6 +7352,7 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     seguroVigente: () => seguroVigente,
     segurosDoContrato: () => segurosDoContrato,
     segurosPassadosAoHerdeiro: () => segurosPassadosAoHerdeiro,
+    seloAguardando: () => seloAguardando,
     semBoletoNoMes: () => semBoletoNoMes,
     semDiaAPagar: () => semDiaAPagar,
     semMultaJuros: () => semMultaJuros,
@@ -11198,7 +11240,7 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
       alertaPerdaAConfirmar(d2, contrato, hoje3),
       alertaAditivoPerdidoAConfirmar(d2, contrato),
       alertaAditivoHerdeiro(d2, contrato),
-      alertaAditivoAguardando(d2, contrato),
+      alertaAditivoAguardando(d2, contrato, hoje3),
       alertaCondominio(contrato, hoje3),
       alertaSeguroSemQuemPaga(contrato),
       alertaRessarcimentoEmAcordo(d2, contrato),
@@ -11261,16 +11303,16 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
       texto: `${l.map((a) => `termo aditivo de ${dataBr(a.data)} (${a.assunto}) registrado como perdido por ${a.perdido_pendente} em ${dataBr(a.perdido_em)}`).join("; ")}. O administrador confirma ou recusa.`
     };
   }
-  function alertaAditivoAguardando(d2, c) {
+  function alertaAditivoAguardando(d2, c, hoje3 = hojeBrasilia()) {
     const naTroca = !!alertaAditivoHerdeiro(d2, c);
     const l = aditivosAguardando(d2, c.id).filter((a) => !(naTroca && a.tipo === "Troca de titular"));
-    if (!l.length) return null;
-    return {
-      nivel: "aviso",
-      tipo: "Aditivo aguardando assinatura",
-      ancora: "aditivos",
-      texto: `${l.length > 1 ? `${l.length} termos aditivos aguardando` : "Termo aditivo aguardando"} assinatura: ${l.map((a) => `${dataBr(a.data)} (${a.assunto})`).join("; ")}. Colha as assinaturas e anexe o arquivo assinado.`
-    };
+    const docs = documentosAguardando(d2, c.id);
+    if (!l.length && !docs.length) return null;
+    const ha = (x) => diasAguardandoAssinatura(x, hoje3) ? `, há ${plural(diasAguardandoAssinatura(x, hoje3), "dia", "dias")}` : "";
+    const partes = [];
+    if (l.length) partes.push(`${l.length > 1 ? `${l.length} termos aditivos aguardando` : "Termo aditivo aguardando"} assinatura: ${l.map((a) => `${dataBr(a.data)} (${a.assunto}${ha(a)})`).join("; ")}. Colha as assinaturas e anexe o arquivo assinado.`);
+    if (docs.length) partes.push(`${docs.length > 1 ? `${docs.length} documentos aguardando` : "Documento aguardando"} a via assinada ou o AR: ${docs.map((x) => `${String(x.nome || "documento").replace(/\s*\(.*\)$/, "")} de ${dataBr(x.data)}${ha(x)}`).join("; ")}. Anexe em "Outros documentos da locação".`);
+    return { nivel: "aviso", tipo: "Aditivo aguardando assinatura", ancora: "aditivos", texto: partes.join(" ") };
   }
   function perdaHerdada(d2, c, campo2) {
     if (!d2 || c[campoPerdidoDoc(campo2)] || documentoEntrada(d2, c, campo2)) return null;
@@ -12288,6 +12330,11 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     for (const t of TABELAS_COMPROVANTE) {
       for (const x of (d2[t] || []).filter((y) => y.contrato_id === contratoId && y.comprovante === antigo)) atualizar(d2, t, x.id, { comprovante: novo }, usuario, texto3);
     }
+  }
+  function seloAguardando(x, hoje3 = hojeBrasilia(), { ar = false } = {}) {
+    const n = diasAguardandoAssinatura(x, hoje3);
+    if (!n) return "";
+    return `${ar ? "aguardando o AR" : "aguardando a assinatura"} há ${plural(n, "dia", "dias")}`;
   }
   function proximoNumeroAditivo(d2, c) {
     const { antes, depois } = cadeiaDeContratos(d2, c);
@@ -15641,7 +15688,7 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     out.total = out.honorarios + out.judicial + out.despesas.reduce((s, x) => s + x.valor, 0);
     return out;
   }
-  var TABELAS, SITUACOES, CONCESSIONARIAS_POR_UF, LISTAS, CONFIG_BANCO_PADRAO, MODOS_CONTA_BOLETO, CONTA_BANCO_PADRAO, CANAIS_NOTIFICACAO, MOMENTOS_NOTIFICACAO, NOTIFICACAO_CONTRATO, lista2, lugaresDosCodigos, TABELA_GRANDE, buscar, OCULTOS, visivel, IMAGEM_FORA_DO_HISTORICO, semPeso, RESPOSTA_PESADA, maioresCodigos, FORMULARIOS_DA_TABELA, camposDinheiro, SEM_DESFAZER, CAMPOS_SEM_DESFAZER, CAMPOS_PAGAMENTO_BANCO, textoComparar, camposDaGravacao, CODIGO_DE, nomeCurto, correcoesDo, percentualBonificacao, dataBaseCorrecao, temCaucao, temDeposito, temFiador, fiadoresDo, fiadoresDoContrato, fiadoresAnterioresDo, trocasGarantiaDo, correcoesCaucaoAtual, correcoesGarantiaDo, aplicacoesDo, aplicacaoBaixada, aplicacoesEmVigor, TABELAS_COMPROVANTE, garantiaDepositada, trocaAtual, somaDepositos, aluguelDaCaucao, ehComplementoCaucao, indiceBoletos, boletoDoMes, ehParcelaAcordo, ehSaldoSaida, ehBoletoAvulso, semMultaJuros, emAcordo, MOTIVO_EM_ACORDO, quitadoNaSaida, boletoTravado, aCobrar, cobertoPelaReserva, QUITADO_RESERVA, quitacoesPelaReservaAte, situacaoSemPagamento, boletosCaucaoDa, parcelasIrmasDoComplemento, recebedoresUsados, notasAplicacao, justificativasPendencias, pendenciaJustificada, AVISO_MULTA_JUROS_ZERO, ignorados, textoCreditoReserva, reservaUsadaPaga, reservaParaMarcarAbatida, textoCreditoSobra, segurosDoContrato, temFci, fciDoMes, COBRANCA_IPTU_QUITADO, valoresIptu, IPTU_DIVISAO_NOVA_DESDE, dividirIptu, vencimentoParcela, mesBoletoDaParcela, usaTarifaPadrao, CAMPOS_RECALCULO, CAMPOS_MANUAIS, JUNTOS_DO_MANUAL, totais, previstoNoPagamento, pagoAMaisDo, MOTIVO_PAGO_A_MENOS, textoDiferenca, diferencaPendente, faturasDe, origensDasFaturas, participacoesDo, numeroFatura, nfseVale, geraNf, MODELO_AIRBNB, CAMPOS_MODELO_AIRBNB, modeloAirbnb, chavePendente, mesFechado, entradasAirbnbSemDestino, aditivoDaRenovacao, CAMPOS_GARANTIA, fixosDoBoleto, somaValores, cobrancasEmAberto, boletosSemOcupacaoDo, DIAS_TEMPORADA, DIAS_AVISO_SAIDA, nomeDebitoSaida, valorDebitoSaida, RELOGIOS, textoLeitura, porData, leiturasDoImovel, leiturasDo, CAMPOS_PESSOA, CAMPOS_CONDICOES, dadosDaPessoa, MODOS_FICHA, CAMPOS_ARQUIVO_FICHA, COMPROVANTES_DINHEIRO_FICHA, CAMPOS_PROPOSTA_FICHA, DOCUMENTOS_RENDA, DICA_DOCUMENTOS, PJ2, casadoOuUniao, fichaComConjuge, PARTES_DOCUMENTOS_PF, separacaoTotal, documentosDoFiador, VAGAS_FIADOR_FICHA, fiadoresDaFicha, fichaAberta, fichaAbertaDoImovel, fichaSemContrato, devolucaoPendente, condicoesDaReservaAgora, condicoesDaReserva, prazoDosDocumentosTexto, valorDaReserva, retencaoDaReserva, reaberturaDaFicha, devolverReservaAte, fichaSemDocumentos, inicioPrazoApagarFicha, apagarFichaEsperaDevolucao, dataApagarDocumentosFicha, FICHA_FICA, fichaFica, fichasComDadosVencidos, fichasComDocumentosVencidos, FICAM_SEM_O_CONTRATO, relogiosDoContrato, leituraObrigatoria, relogiosObrigatorios, leituraDo, encerramentoDo, boletoDoSaldo, garantiaADevolverNaSaida, COMPROVANTE_SAIDA_DESDE, pastaDoBoletoPdf, pastaDoComprovantePagamento, GARANTIAS_DEPOSITADAS, podeRemoverComprovanteGarantia, titularidadeDevolvida, boletosParaReemitir, DOCUMENTOS_ENTRADA, campoArquivoDoc, campoPerdidoDoc, campoPerdidoPendente, campoParcialDoc, documentoPerdido, documentoParcial, contratoHerdado, renovacaoDoPrazo, fimRenovado, continuadoPor, fimDeVinculo, aditivoDaTroca, trocaAguardaAditivo, TABELAS_GARANTIA, CAMPOS_PAGAMENTO_GARANTIA, pagamentoDoAnterior, segurosPassadosAoHerdeiro, segurosAHerdar, garantiaAHerdar, LANCAMENTOS_GARANTIA_HERDADA, lancamentosNoAnterior, garantiaNova, devolucoesGarantiaDo, devolucoesDaTrocaDeTitular, devolucaoDaTrocaDeGarantia, garantiaDevolvidaNaTroca, devolucoesDeTrocaPendentes, garantiaHerdada, documentoFalta, textoParte, anterioresEncerrados, CONTAS_ENTRADA, ETAPAS_ENTRADA, rotinaRecente, companhiaCurtaDaConta, tamanhosVistos, COMPROVANTES_NO_CONTRATO, porDataAditivo, aditivosDo, aditivoPerdido, aditivosValidos, aditivosAguardando, aditivosDeVencimento, porDataVistoria, vistoriasDo, ultimaVistoriaDoImovel, TIPOS_ALERTA, CORES_ALERTA, ENFASES_ALERTA, PADRAO_ALERTA, ESTILOS_ALERTA_PADRAO, ANTECEDENCIA_ALERTA, estiloAlerta, ordemGuardada, LIMITE_DESCRICAO_BOLETO, SITUACOES_BANCO, carteiraDaConta, centavosParaReais, reaisParaCentavos, configBanco, contasSoArquivo, contaSoArquivo, contasDoExtrato, contaBanco, limparId, contaPreMarcada, EMISSAO_EM_ANDAMENTO_MS, corta, encargosParaComparar, descontoLiberado, diasBaixaDaConta, valorNoBanco, pedidoNegativacaoC6, aguardandoCredito, emitidoNoBanco, boletosParaEmitir, vencidosSemEmissao, boletosDoMesSemEmissao, solicitacoesDo, MEIOS_NOTIFICACAO, NOTIFICACAO_ABERTA, notificacaoEmAberto, limiteNotificacao, notificacoesDo, MODELOS_ATRASO, ehNotificacaoAtraso, boletosEmAtraso, boletosDaNotificacao, numeroDaNotificacao, textoMultaNotificacao, multaSugerida, reformasDo, ganhosAirbnbDo, nfAirbnbDe, aliquotaImpostos, TIPOS_DESPESA, despesasDo, ocupadoEm, NOMES_CONTAS, inquilinoPagaCondominio, ressarcimentosDo, TAXAS_CONDOMINIO, taxasCondominioUsadas, competenciaDoMesVencimento, mesVencimentoDaCompetencia, ressarcimentoConfirmado, ressarcimentosSemComprovante, textoCreditoRessarcimento, MESES_FECHAMENTO_ATRASADO, competenciaDoReajuste, correcaoDoReajuste, cartaDoReajuste, CARTA_COM_BOLETO_CORRIGIDO_DESDE, DESTINOS_MOVIMENTACAO, contratoEncerrado, FAIXAS_ATRASO, reguaCobranca, passoDaRegua, parcelasDoAcordo, origensDoAcordo, nomeNoAcordo, IMPOSTOS, PRESUNCAO, LIMITE_ADICIONAL_IRPJ, LIMITE_LC224_TRIMESTRE, INICIO_LC224, trimestreDe, mesesDoTrimestre, mesDoPeriodoGuia, guiaDo, diaUtilAteh2, MINIMO_GUIA, guiasDoPeriodo, CONFIG_BANCO_FASE2, idPastaAno, idContador, decodificarIdContador, contaBancaria, apelidoDaConta, competenciaDoComprovante, pagosAquiAbertosNoBanco, textoDeBusca, assinaturaLembrete, DIAS_ADIAR_ALERTA, DIAS_CUIDANDO_ALERTA, chaveAlerta, alvoDoAlerta, mesmoAlvo, desligamentosOrfaos, TIPOS_ALERTA_DO_IMOVEL, PRAZO_CONTESTAR_SAIDA, prazoContestarSaida, mudarRegraSistema, voltarRegrasAoPadrao, contratosDoPerfil, TIPOS_REGISTRO_COBRANCA, registrosCobrancaDo, acordoDoBoleto, gastoDaCobranca, AVISOS_COBRANCA, textoDespesa;
+  var TABELAS, SITUACOES, CONCESSIONARIAS_POR_UF, LISTAS, CONFIG_BANCO_PADRAO, MODOS_CONTA_BOLETO, CONTA_BANCO_PADRAO, CANAIS_NOTIFICACAO, MOMENTOS_NOTIFICACAO, NOTIFICACAO_CONTRATO, lista2, lugaresDosCodigos, TABELA_GRANDE, buscar, OCULTOS, visivel, IMAGEM_FORA_DO_HISTORICO, semPeso, RESPOSTA_PESADA, maioresCodigos, FORMULARIOS_DA_TABELA, camposDinheiro, SEM_DESFAZER, CAMPOS_SEM_DESFAZER, CAMPOS_PAGAMENTO_BANCO, textoComparar, camposDaGravacao, CODIGO_DE, nomeCurto, correcoesDo, percentualBonificacao, dataBaseCorrecao, temCaucao, temDeposito, temFiador, fiadoresDo, fiadoresDoContrato, fiadoresAnterioresDo, trocasGarantiaDo, correcoesCaucaoAtual, correcoesGarantiaDo, aplicacoesDo, aplicacaoBaixada, aplicacoesEmVigor, TABELAS_COMPROVANTE, garantiaDepositada, trocaAtual, somaDepositos, aluguelDaCaucao, ehComplementoCaucao, indiceBoletos, boletoDoMes, ehParcelaAcordo, ehSaldoSaida, ehBoletoAvulso, semMultaJuros, emAcordo, MOTIVO_EM_ACORDO, quitadoNaSaida, boletoTravado, aCobrar, cobertoPelaReserva, QUITADO_RESERVA, quitacoesPelaReservaAte, situacaoSemPagamento, boletosCaucaoDa, parcelasIrmasDoComplemento, recebedoresUsados, notasAplicacao, justificativasPendencias, pendenciaJustificada, AVISO_MULTA_JUROS_ZERO, ignorados, textoCreditoReserva, reservaUsadaPaga, reservaParaMarcarAbatida, textoCreditoSobra, segurosDoContrato, temFci, fciDoMes, COBRANCA_IPTU_QUITADO, valoresIptu, IPTU_DIVISAO_NOVA_DESDE, dividirIptu, vencimentoParcela, mesBoletoDaParcela, usaTarifaPadrao, CAMPOS_RECALCULO, CAMPOS_MANUAIS, JUNTOS_DO_MANUAL, totais, previstoNoPagamento, pagoAMaisDo, MOTIVO_PAGO_A_MENOS, textoDiferenca, diferencaPendente, faturasDe, origensDasFaturas, participacoesDo, numeroFatura, nfseVale, geraNf, MODELO_AIRBNB, CAMPOS_MODELO_AIRBNB, modeloAirbnb, chavePendente, mesFechado, entradasAirbnbSemDestino, aditivoDaRenovacao, CAMPOS_GARANTIA, fixosDoBoleto, somaValores, cobrancasEmAberto, boletosSemOcupacaoDo, DIAS_TEMPORADA, DIAS_AVISO_SAIDA, nomeDebitoSaida, valorDebitoSaida, RELOGIOS, textoLeitura, porData, leiturasDoImovel, leiturasDo, CAMPOS_PESSOA, CAMPOS_CONDICOES, dadosDaPessoa, MODOS_FICHA, CAMPOS_ARQUIVO_FICHA, COMPROVANTES_DINHEIRO_FICHA, CAMPOS_PROPOSTA_FICHA, DOCUMENTOS_RENDA, DICA_DOCUMENTOS, PJ2, casadoOuUniao, fichaComConjuge, PARTES_DOCUMENTOS_PF, separacaoTotal, documentosDoFiador, VAGAS_FIADOR_FICHA, fiadoresDaFicha, fichaAberta, fichaAbertaDoImovel, fichaSemContrato, devolucaoPendente, condicoesDaReservaAgora, condicoesDaReserva, prazoDosDocumentosTexto, valorDaReserva, retencaoDaReserva, reaberturaDaFicha, devolverReservaAte, fichaSemDocumentos, inicioPrazoApagarFicha, apagarFichaEsperaDevolucao, dataApagarDocumentosFicha, FICHA_FICA, fichaFica, fichasComDadosVencidos, fichasComDocumentosVencidos, FICAM_SEM_O_CONTRATO, relogiosDoContrato, leituraObrigatoria, relogiosObrigatorios, leituraDo, encerramentoDo, boletoDoSaldo, garantiaADevolverNaSaida, COMPROVANTE_SAIDA_DESDE, pastaDoBoletoPdf, pastaDoComprovantePagamento, GARANTIAS_DEPOSITADAS, podeRemoverComprovanteGarantia, titularidadeDevolvida, boletosParaReemitir, DOCUMENTOS_ENTRADA, campoArquivoDoc, campoPerdidoDoc, campoPerdidoPendente, campoParcialDoc, documentoPerdido, documentoParcial, contratoHerdado, renovacaoDoPrazo, fimRenovado, continuadoPor, fimDeVinculo, aditivoDaTroca, trocaAguardaAditivo, TABELAS_GARANTIA, CAMPOS_PAGAMENTO_GARANTIA, pagamentoDoAnterior, segurosPassadosAoHerdeiro, segurosAHerdar, garantiaAHerdar, LANCAMENTOS_GARANTIA_HERDADA, lancamentosNoAnterior, garantiaNova, devolucoesGarantiaDo, devolucoesDaTrocaDeTitular, devolucaoDaTrocaDeGarantia, garantiaDevolvidaNaTroca, devolucoesDeTrocaPendentes, garantiaHerdada, documentoFalta, textoParte, anterioresEncerrados, CONTAS_ENTRADA, ETAPAS_ENTRADA, rotinaRecente, companhiaCurtaDaConta, tamanhosVistos, COMPROVANTES_NO_CONTRATO, porDataAditivo, aditivosDo, aditivoPerdido, aditivosValidos, aditivosAguardando, diasAguardandoAssinatura, documentosAguardando, aditivosDeVencimento, porDataVistoria, vistoriasDo, ultimaVistoriaDoImovel, TIPOS_ALERTA, CORES_ALERTA, ENFASES_ALERTA, PADRAO_ALERTA, ESTILOS_ALERTA_PADRAO, ANTECEDENCIA_ALERTA, estiloAlerta, ordemGuardada, LIMITE_DESCRICAO_BOLETO, SITUACOES_BANCO, carteiraDaConta, centavosParaReais, reaisParaCentavos, configBanco, contasSoArquivo, contaSoArquivo, contasDoExtrato, contaBanco, limparId, contaPreMarcada, EMISSAO_EM_ANDAMENTO_MS, corta, encargosParaComparar, descontoLiberado, diasBaixaDaConta, valorNoBanco, pedidoNegativacaoC6, aguardandoCredito, emitidoNoBanco, boletosParaEmitir, vencidosSemEmissao, boletosDoMesSemEmissao, solicitacoesDo, MEIOS_NOTIFICACAO, NOTIFICACAO_ABERTA, notificacaoEmAberto, limiteNotificacao, notificacoesDo, MODELOS_ATRASO, ehNotificacaoAtraso, boletosEmAtraso, boletosDaNotificacao, numeroDaNotificacao, textoMultaNotificacao, multaSugerida, reformasDo, ganhosAirbnbDo, nfAirbnbDe, aliquotaImpostos, TIPOS_DESPESA, despesasDo, ocupadoEm, NOMES_CONTAS, inquilinoPagaCondominio, ressarcimentosDo, TAXAS_CONDOMINIO, taxasCondominioUsadas, competenciaDoMesVencimento, mesVencimentoDaCompetencia, ressarcimentoConfirmado, ressarcimentosSemComprovante, textoCreditoRessarcimento, MESES_FECHAMENTO_ATRASADO, competenciaDoReajuste, correcaoDoReajuste, cartaDoReajuste, CARTA_COM_BOLETO_CORRIGIDO_DESDE, DESTINOS_MOVIMENTACAO, contratoEncerrado, FAIXAS_ATRASO, reguaCobranca, passoDaRegua, parcelasDoAcordo, origensDoAcordo, nomeNoAcordo, IMPOSTOS, PRESUNCAO, LIMITE_ADICIONAL_IRPJ, LIMITE_LC224_TRIMESTRE, INICIO_LC224, trimestreDe, mesesDoTrimestre, mesDoPeriodoGuia, guiaDo, diaUtilAteh2, MINIMO_GUIA, guiasDoPeriodo, CONFIG_BANCO_FASE2, idPastaAno, idContador, decodificarIdContador, contaBancaria, apelidoDaConta, competenciaDoComprovante, pagosAquiAbertosNoBanco, textoDeBusca, assinaturaLembrete, DIAS_ADIAR_ALERTA, DIAS_CUIDANDO_ALERTA, chaveAlerta, alvoDoAlerta, mesmoAlvo, desligamentosOrfaos, TIPOS_ALERTA_DO_IMOVEL, PRAZO_CONTESTAR_SAIDA, prazoContestarSaida, mudarRegraSistema, voltarRegrasAoPadrao, contratosDoPerfil, TIPOS_REGISTRO_COBRANCA, registrosCobrancaDo, acordoDoBoleto, gastoDaCobranca, AVISOS_COBRANCA, textoDespesa;
   var init_regras = __esm({
     "docs/js/regras.js"() {
       init_alertas();
@@ -15653,6 +15700,7 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
       init_formularios();
       init_mapa_c6();
       init_modelos_contrato();
+      init_modelos_documentos();
       init_config_regras();
       TABELAS = {
         imoveis: "Imóvel",
@@ -16203,6 +16251,12 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
       aditivoPerdido = (a) => !a.arquivo && !!a.perdido_em;
       aditivosValidos = (d2, contratoId) => d2.aditivos.filter((a) => a.contrato_id === contratoId && (a.arquivo || a.perdido_em)).sort(porDataAditivo);
       aditivosAguardando = (d2, contratoId) => d2.aditivos.filter((a) => a.contrato_id === contratoId && !a.arquivo && !a.perdido_em).sort(porDataAditivo);
+      diasAguardandoAssinatura = (x, hoje3 = hojeBrasilia()) => dataValida(x && (x.gerado_em || x.data)) ? Math.max(0, diasEntre(x.gerado_em || x.data, hoje3)) : 0;
+      documentosAguardando = (d2, contratoId) => (d2.documentos_locacao || []).filter((x) => {
+        if (x.contrato_id !== contratoId || x.arquivo) return false;
+        const def = TIPOS_DOCUMENTO[x.documento];
+        return x.documento === "notificacao_desocupacao" || !def || !def.assinam || def.assinam.some((p2) => p2 !== "LOCADORA");
+      }).sort((a, b) => String(a.data).localeCompare(String(b.data)) || a.id - b.id);
       aditivosDeVencimento = (d2, contratoId) => d2.aditivos.filter((a) => a.contrato_id === contratoId && (a.arquivo || a.perdido_em) && a.dia_novo && a.primeiro_vencimento).sort((a, b) => a.primeiro_vencimento.localeCompare(b.primeiro_vencimento));
       porDataVistoria = (a, b) => String(b.data).localeCompare(String(a.data)) || b.id - a.id;
       vistoriasDo = (d2, contratoId) => d2.vistorias.filter((v) => v.contrato_id === contratoId).sort(porDataVistoria);
@@ -23925,6 +23979,12 @@ Depois do aceite, mandamos a conta para o depósito.${avisoDaDesistencia(condico
     for (const [k, antigo, novo, feito] of ATUALIZACOES_EMAIL) if (k === chave && t.includes(antigo) && !(feito && t.includes(feito))) t = t.split(antigo).join(novo);
     return t;
   }
+  function anexoDoTipo(modelo, nomes = []) {
+    const t = modelo && modelo.anexoTipo;
+    if (!t) return true;
+    const limpo = (n) => String(n || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+    return nomes.some((n) => /\.pdf$/.test(limpo(n)) && limpo(n).includes(t.nome));
+  }
   function modeloEmail(d2, chave) {
     const padrao = MODELOS_EMAIL.find((m) => m.chave === chave);
     if (!padrao) return null;
@@ -24077,7 +24137,7 @@ Sua ficha para o imóvel da {imovel} foi aprovada. Confira os dados do contrato:
 - Prazo: {prazo}
 Se algo estiver errado, responda antes de prepararmos o contrato.
 
-Próximos passos: contrato para assinar em até 2 dias úteis[se fiador] (o fiador e o cônjuge dele também assinam)[fim][se dinheiro], {deposito_garantia}[se valor_deposito] de {valor_deposito}[fim][fim][se seguro_fianca], apólice do seguro fiança[fim], nossa assinatura e entrega das chaves com a vistoria.
+Próximos passos: contrato para assinar em até 2 dias úteis[se fiador] (o fiador[se fiador_casado] e o cônjuge dele também assinam[senão] também assina[fim])[fim][se dinheiro], {deposito_garantia}[se valor_deposito] de {valor_deposito}[fim][fim][se seguro_fianca], apólice do seguro fiança[fim], nossa assinatura e entrega das chaves com a vistoria.
 
 [se reserva]A reserva de {reserva} será descontada do primeiro boleto. [fim]O imóvel só pode ser ocupado depois do contrato assinado por todos e da entrega das chaves.`
         },
@@ -24125,6 +24185,8 @@ Os documentos da análise serão apagados, conforme a LGPD (Lei 13.709/2018).`
           // assinado digitalmente pela empresa, quando houver (2026-11-24)
           // sem o contrato o e-mail não faz sentido: o "Enviar agora" recusa e não fica registrado como enviado (simulação de 24/11)
           anexoObrigatorio: true,
+          // pacote 100mil (melhoria 25): o anexo obrigatório é conferido pelo tipo (o PDF do contrato, não a ficha anexada por engano)
+          anexoTipo: { rotulo: "o PDF do contrato", nome: "contrato" },
           perguntas: [["prazo_assinatura", "Devolver assinado até", "data"]],
           texto: `Olá, {nome},
 
@@ -24137,7 +24199,7 @@ Segue o contrato de locação do imóvel da {imovel}. Pontos principais:
 [fim]- Este e-mail é o meio oficial de comunicação (boletos e avisos)
 
 COMO SEGUIR
-1. Assine e devolva por este e-mail até {prazo_assinatura}[se fiador] (o fiador e o cônjuge dele também assinam)[fim]
+1. Assine e devolva por este e-mail até {prazo_assinatura}[se fiador] (o fiador[se fiador_casado] e o cônjuge dele também assinam[senão] também assina[fim])[fim]
 [se dinheiro]2. [se caucao]Deposite a caução[senão]Faça o depósito de garantia[fim] de {valor_deposito} e mande o comprovante:
 {conta_deposito}
 [se caucao]A caução fica na poupança e volta corrigida no fim, descontados os débitos (Lei 8.245/91, art. 38).
@@ -24196,7 +24258,7 @@ LEMBRETES
 
 Como combinado, o aluguel do imóvel da {imovel} passa de {valor_anterior} para {valor_novo} a partir de {novo_inicio}[se novo_bonificacao] ({novo_bonificado} até o vencimento)[fim]. O resto do contrato não muda.
 
-Segue o termo aditivo: assine e devolva até {prazo_assinatura}[se fiador], com a assinatura do fiador e do cônjuge dele (sem ela, a fiança não cobre o novo valor)[fim]. Sua assinatura é o aceite do novo valor. Depois mandamos a via assinada por todos.[se caucao]
+Segue o termo aditivo: assine e devolva até {prazo_assinatura}[se fiador], com a assinatura do fiador[se fiador_casado] e do cônjuge dele[fim] (sem ela, a fiança não cobre o novo valor)[fim]. Sua assinatura é o aceite do novo valor. Depois mandamos a via assinada por todos.[se caucao]
 
 A caução acompanha o novo valor: o boleto da diferença chega separado.[fim]`
         },
@@ -24522,6 +24584,10 @@ O prazo da notificação de {notificacao_data}, sobre {notificacao_assunto_minus
           "no acerto final. Se for transferência pelo seu empregador, avise: a lei dispensa a multa (Lei 8.245/91, art. 4º).",
           "no acerto final.[se não pj] Se for transferência pelo seu empregador, avise: a lei dispensa a multa (Lei 8.245/91, art. 4º).[fim]"
         ],
+        // pacote 100mil (melhoria 24): o cônjuge do fiador só quando o fiador é casado ou vive em união estável
+        ["ficha_aprovada", "contrato para assinar em até 2 dias úteis[se fiador] (o fiador e o cônjuge dele também assinam)[fim]", "contrato para assinar em até 2 dias úteis[se fiador] (o fiador[se fiador_casado] e o cônjuge dele também assinam[senão] também assina[fim])[fim]"],
+        ["contrato_assinar", "1. Assine e devolva por este e-mail até {prazo_assinatura}[se fiador] (o fiador e o cônjuge dele também assinam)[fim]", "1. Assine e devolva por este e-mail até {prazo_assinatura}[se fiador] (o fiador[se fiador_casado] e o cônjuge dele também assinam[senão] também assina[fim])[fim]"],
+        ["novo_valor", "[se fiador], com a assinatura do fiador e do cônjuge dele (sem ela, a fiança não cobre o novo valor)[fim]", "[se fiador], com a assinatura do fiador[se fiador_casado] e do cônjuge dele[fim] (sem ela, a fiança não cobre o novo valor)[fim]"],
         ["saida_vistoria", "descontado da {tipo_deposito}", "descontado {da_garantia}"],
         ["saida_chaves", "descontado da {tipo_deposito}", "descontado {da_garantia}"]
       ];
@@ -24552,13 +24618,42 @@ O prazo da notificação de {notificacao_data}, sobre {notificacao_assunto_minus
   function clausulaCitada(d2, c, chave, blocos = blocosDoContrato(d2, c)) {
     const cl = CLAUSULAS[chave];
     if (!cl) return "";
-    for (const b of blocos) {
-      const t = (b.runs || []).map((r) => r.t).join("");
-      if (!cl.busca.test(t)) continue;
-      const n = cl.item ? /^\s*(\d+)\./.exec(t) : /^CLÁUSULA (\d+)ª/.exec(t);
-      if (n) return `${cl.item ? "item" : "cláusula"} ${n[1]}${cl.item ? "" : "ª"} do contrato`;
+    const g = clausulasGuardadas(d2, c);
+    if (g && g.numeros && Number(g.numeros[chave]) > 0) return `${cl.item ? "item" : "cláusula"} ${g.numeros[chave]}${cl.item ? "" : "ª"} do contrato${dataValida(g.data) ? ` de ${dataBr(g.data)}` : ""}`;
+    const n = numerosDasClausulas(blocos)[chave];
+    return n ? `${cl.item ? "item" : "cláusula"} ${n}${cl.item ? "" : "ª"} do contrato` : cl.sem;
+  }
+  function numerosDasClausulas(blocos) {
+    const out = {};
+    for (const [chave, cl] of Object.entries(CLAUSULAS)) {
+      for (const b of blocos || []) {
+        const t = (b.runs || []).map((r) => r.t).join("");
+        if (!cl.busca.test(t)) continue;
+        const n = cl.item ? /^\s*(\d+)\./.exec(t) : /^CLÁUSULA (\d+)ª/.exec(t);
+        if (n) {
+          out[chave] = Number(n[1]);
+          break;
+        }
+      }
     }
-    return cl.sem;
+    return out;
+  }
+  function clausulasGuardadas(d2, c) {
+    const vistos = /* @__PURE__ */ new Set();
+    for (let x = c; x && !vistos.has(x.id); x = contratoHerdado(d2, x)) {
+      vistos.add(x.id);
+      if (x.clausulas_contrato && x.clausulas_contrato.numeros) return x.clausulas_contrato;
+    }
+    return null;
+  }
+  function guardarClausulas(d2, contratoId, { blocos, modelo, data: data2 }, usuario) {
+    const c = buscar(d2, "contratos", contratoId);
+    if (!c || documentoEntrada(d2, c, "doc_contrato_em")) return false;
+    const numeros = numerosDasClausulas(blocos);
+    const novo = { data: dataValida(data2) ? data2 : null, modelo: modelo ?? null, numeros };
+    if (JSON.stringify(c.clausulas_contrato || null) === JSON.stringify(novo)) return false;
+    atualizar(d2, "contratos", c.id, { clausulas_contrato: novo }, usuario, `${c.inquilino_nome}: números das cláusulas do contrato gerado guardados (citados nas notificações)`);
+    return true;
   }
   function camposDaNotificacao(d2, c, n, modelo) {
     const blocos = blocosDoContrato(d2, c);
@@ -24738,6 +24833,10 @@ ${ATRASO_FIM}`
     if (tipo === "Fiador + depósito") return `fiador e depósito de garantia${valor ? ` de ${reais(valor)}` : ""}`;
     if (tipo === "Seguro fiança") return "seguro fiança locatícia, contratado em seu nome";
     return "sem garantia";
+  }
+  function fiadorCasado(d2, c, f) {
+    const lista3 = c ? fiadoresDaTroca(d2, c) : f ? fiadoresDaFicha(f) : [];
+    return !lista3.length || lista3.some((x) => ["Casado(a)", "União estável"].includes(x.estado_civil) || !!x.nome_conjuge);
   }
   function textoAcerto(e) {
     return linhasDoAcerto(e).map(([r, v]) => v ? `${r}: ${v}` : r).join("\n");
@@ -24975,6 +25074,7 @@ ${DICA_DOCUMENTOS}`].join("\n");
       link_fiador: fiadoresLink.length > 0,
       garantia_depositada: !!c && reciboDisponivel(d2, "garantia", { contrato: c }).ok,
       varios_fiadores: !!f && fiadoresDaFicha(f).length > 1,
+      fiador_casado: fiadorCasado(d2, c, f),
       devolucao: !!(f && f.devolucao_data),
       ...condicoesDoTermo(f)
     };
@@ -25336,10 +25436,17 @@ ${DICA_DOCUMENTOS}`].join("\n");
   });
 
   // docs/js/telas/horario.js
-  function avisoForaDoHorario(agora = /* @__PURE__ */ new Date()) {
+  function textoForaDoHorario(agora = /* @__PURE__ */ new Date()) {
     const h = horarioComercialAgora(agora);
     if (h.dentro) return "";
-    return `<p class="alerta aviso" data-fora-do-horario>Agora é fora do horário comercial (${esc(textoHorarioComercial())}). O comum é falar com o inquilino só no horário: o próximo é ${esc(h.rotulo)}.</p>`;
+    return `Agora é fora do horário comercial (${textoHorarioComercial()}). O comum é falar com o inquilino só no horário: o próximo é ${h.rotulo}.`;
+  }
+  function avisoForaDoHorario(agora = /* @__PURE__ */ new Date()) {
+    const t = textoForaDoHorario(agora);
+    return t ? `<p class="alerta aviso" data-fora-do-horario>${esc(t)}</p>` : "";
+  }
+  function linkWhatsapp(tel, { rotulo: rotulo3 = "Copiar e abrir o WhatsApp", classe = "botao pequeno", dado = "", texto: texto3 = "" } = {}) {
+    return `<a class="${esc(classe)}" target="_blank" rel="noopener noreferrer" href="${esc(enderecoWhatsapp(tel, texto3))}" data-whatsapp${dado ? ` ${dado}` : ""}>${esc(rotulo3)}</a>`;
   }
   async function perguntarQuando({ resumo: resumo5 = "", alertas = [], agora = /* @__PURE__ */ new Date() } = {}) {
     const h = horarioComercialAgora(agora);
@@ -25361,12 +25468,22 @@ ${DICA_DOCUMENTOS}`].join("\n");
     if ((r.modo || [])[0] === "agendar" && pode2) return { modo: "agendar", perguntou: true, quando: h.quando.toISOString(), rotulo: h.rotulo };
     return { modo: "agora", perguntou: true };
   }
+  var enderecoWhatsapp;
   var init_horario = __esm({
     "docs/js/telas/horario.js"() {
       init_app();
       init_calculos();
       init_formularios();
       init_gmail();
+      enderecoWhatsapp = (tel, texto3 = "") => `https://wa.me/${tel}${texto3 ? `?text=${encodeURIComponent(texto3)}` : ""}`;
+      if (typeof document !== "undefined") {
+        document.addEventListener("click", (ev) => {
+          const a = ev.target && ev.target.closest ? ev.target.closest('a[data-whatsapp], a[href^="https://wa.me/"]') : null;
+          if (!a || a.closest("dialog")?.querySelector("[data-fora-do-horario]")) return;
+          const t = textoForaDoHorario();
+          if (t) aviso(t, "aviso");
+        }, true);
+      }
     }
   });
 
@@ -30045,6 +30162,10 @@ Abrir o Gmail mesmo assim? O texto vai com o buraco, e você completa por lá.`,
         avisar(`Falta anexar: ${modelo.anexos}. Escolha o arquivo em "${prontos.length ? "Outros anexos" : "Anexos"}" e clique de novo. Nada foi enviado.`, "aviso");
         return;
       }
+      if (modelo.anexoObrigatorio && !anexoDoTipo(modelo, arquivos.map((a) => a.nome))) {
+        avisar(`Nenhum anexo é ${modelo.anexoTipo.rotulo}: ${arquivos.map((a) => a.nome).join(", ")}. Baixe o PDF na página do contrato ("Baixar PDF", o nome começa com "Contrato") ou use o assinado da fila e anexe de novo. Nada foi enviado.`, "aviso");
+        return;
+      }
       const alertas = [];
       if (!arquivos.length && modelo.anexos) alertas.push(`ATENÇÃO: o texto fala em anexo (${modelo.anexos}), mas nenhum arquivo vai junto. Anexe em "${prontos.length ? "Outros anexos" : "Anexos"}" antes de enviar.`);
       const marcados = [...dlg.querySelectorAll("[name=pronto]:checked")].map((el) => prontos[Number(el.value)]);
@@ -30298,7 +30419,7 @@ ${m.texto}
   Nos e-mails da régua de cobrança, também os do boleto: {boleto_referente}, {vencimento_boleto}, {limite_pagamento}, {valor_em_dia}, {valor_cheio}, {multa_pct}, {juros_pct}, {valor_hoje}, {multa_hoje}, {juros_hoje}, {dias_atraso}, {data_hoje}, {pix}, {linha_digitavel}, {competencia_boleto} (mês de competência) e {descricao_boleto} (o descritivo do boleto) (condições nao_util, bonificacao_boleto, pix, linha_digitavel, multa_juros).
   Com a 1ª letra maiúscula ({Nome}) sai com maiúscula; todo em maiúsculas ({NOME}), em maiúsculas.</p>
   <p><b>[se condição]</b> texto <b>[senão]</b> outro <b>[fim]</b>: pj, caucao, deposito, dinheiro (caução ou depósito), fiador, seguro_fianca, sem_garantia, tem_garantia, contas, iptu, seguro_incendio,
-  bonificacao, reserva, saida_antecipada, devolver, cobrar, garantia_depositada (caução ou depósito já registrado), inclusos, iptu_valor, seguro_valor, link, link_fiador, varios_fiadores,
+  bonificacao, reserva, saida_antecipada, devolver, cobrar, garantia_depositada (caução ou depósito já registrado), inclusos, iptu_valor, seguro_valor, link, link_fiador, varios_fiadores, fiador_casado (algum fiador casado ou em união estável),
   novo_bonificacao (termo do novo valor), reiteracao e vence_hoje (notificação). Também "[se não pj]". Qualquer campo serve de condição: "[se valor_deposito]" sai só quando o campo tem valor.</p>
   <p class="suave">O fecho ("Agradecemos e ficamos à disposição em caso de dúvidas." e a assinatura) entra sozinho no fim de todo e-mail.</p></div>`;
     }
@@ -30359,7 +30480,7 @@ ${m.texto}
     if (!def || !modelo) throw new ErroUsuario("Modelo de documento não encontrado.");
     const campos = Object.fromEntries(def.campos.map(([k]) => [k, String(valores[k] ?? "").trim()]));
     const dataDoc = dataValida(data2, hojeIso());
-    const base = { contrato_id: c.id, imovel_id: c.imovel_id || null, documento: tipo, data: dataDoc, campos, modelo_doc: modelo.id, texto: String(modelo.texto || ""), fim: fim || null };
+    const base = { contrato_id: c.id, imovel_id: c.imovel_id || null, documento: tipo, data: dataDoc, campos, modelo_doc: modelo.id, texto: String(modelo.texto || ""), fim: fim || null, gerado_em: hojeBrasilia() };
     if (ehTermoAditivo(tipo)) {
       const pendente = termoAguardando(d2, c.id, tipo);
       const numero2 = Number(campos.numero_aditivo) > 0 ? Math.trunc(Number(campos.numero_aditivo)) : pendente && pendente.numero || proximoNumeroAditivo(d2, c);
@@ -31837,7 +31958,7 @@ ${whatsapp}`) };
         sim: i + 1 < fila2.length ? "Próximo" : "Terminar",
         nao: "Parar",
         html: `${avisoForaDoHorario()}<p><textarea rows="6" readonly data-texto style="width:100%">${esc(t.whatsapp)}</textarea></p>
-        <p class="acoes">${tel ? `<a class="botao pequeno" target="_blank" rel="noopener noreferrer" href="https://wa.me/${tel}" data-zap>Copiar e abrir o WhatsApp (${esc(telefoneBr(p2.telefone))})</a>` : '<span class="suave">Sem celular no cadastro: copie e mande de outro jeito.</span>'}
+        <p class="acoes">${tel ? linkWhatsapp(tel, { dado: "data-zap", rotulo: `Copiar e abrir o WhatsApp (${telefoneBr(p2.telefone)})` }) : '<span class="suave">Sem celular no cadastro: copie e mande de outro jeito.</span>'}
         <button type="button" class="secundario pequeno" data-copiar>Copiar a mensagem</button></p>
         <p class="suave">No WhatsApp, cole a mensagem (segure e escolha Colar) e envie. Depois volte aqui e toque em "${i + 1 < fila2.length ? "Próximo" : "Terminar"}".</p>`,
         ligar: (dlg) => {
@@ -32411,7 +32532,7 @@ ${m.texto}`);
         sim: i + 1 < fila2.length ? "Próximo" : "Terminar",
         nao: "Parar",
         html: `${avisoForaDoHorario()}<p><textarea rows="6" readonly data-texto style="width:100%">${esc(texto3)}</textarea></p>
-        <p class="acoes">${tel ? `<a class="botao pequeno" target="_blank" rel="noopener noreferrer" href="https://wa.me/${tel}" data-zap>Copiar e abrir o WhatsApp (${esc(telefoneBr(p2.telefone))})</a>` : '<span class="suave">Sem celular no cadastro: copie e mande de outro jeito.</span>'}
+        <p class="acoes">${tel ? linkWhatsapp(tel, { dado: "data-zap", rotulo: `Copiar e abrir o WhatsApp (${telefoneBr(p2.telefone)})` }) : '<span class="suave">Sem celular no cadastro: copie e mande de outro jeito.</span>'}
         <button type="button" class="secundario pequeno" data-copiar>Copiar a mensagem</button></p>
         <p class="suave">No WhatsApp, cole a mensagem (segure e escolha Colar) e envie. Depois volte aqui e toque em "${i + 1 < fila2.length ? "Próximo" : "Terminar"}".</p>`,
         ligar: (dlg) => {
@@ -32774,7 +32895,7 @@ ${m.texto}`);
       <p class="texto-aviso"><b>Copie agora:</b> por segurança, este link não fica guardado no sistema. Se você mandar agora o e-mail "Condições e termo da reserva" (botão na ficha), ele já leva o link.</p>
       <p><textarea rows="5" readonly data-texto-link style="width:100%">${esc(textoWhatsappAceite(f, l))}</textarea></p>
       <p class="acoes"><button type="button" class="secundario pequeno" data-copiar-link>Copiar a mensagem</button>
-      ${tel ? `<a class="botao pequeno" target="_blank" rel="noopener noreferrer" href="https://wa.me/${tel}" data-abrir-zap>Copiar e abrir o WhatsApp</a>` : '<span class="suave">Sem telefone cadastrado para o WhatsApp.</span>'}</p>`,
+      ${tel ? linkWhatsapp(tel, { dado: "data-abrir-zap" }) : '<span class="suave">Sem telefone cadastrado para o WhatsApp.</span>'}</p>`,
       ligar: (dlg) => {
         const copiar4 = async () => {
           try {
@@ -33397,7 +33518,7 @@ ${m.texto}`);
       <p class="texto-aviso"><b>Copie agora:</b> por segurança, este link não fica guardado no sistema. Para mandar de novo depois, o sistema gera outro endereço com a mesma validade (e este continua valendo).</p>
       <p><textarea rows="5" readonly data-texto-link style="width:100%">${esc(texto3)}</textarea></p>
       <p class="acoes"><button type="button" class="secundario pequeno" data-copiar-link>Copiar a mensagem</button>
-      ${tel ? `<a class="botao pequeno" target="_blank" rel="noopener noreferrer" href="https://wa.me/${tel}" data-abrir-zap>Copiar e abrir o WhatsApp</a>` : '<span class="suave">Sem telefone cadastrado para o WhatsApp.</span>'}</p>
+      ${tel ? linkWhatsapp(tel, { dado: "data-abrir-zap" }) : '<span class="suave">Sem telefone cadastrado para o WhatsApp.</span>'}</p>
       ${tel ? '<p class="suave">O WhatsApp abre a conversa com a pessoa: é só colar a mensagem lá (o link não vai no endereço da página, que fica no histórico do navegador).</p>' : ""}
       ${pessoa2 === "interessado" && !lembrete ? '<p class="suave">O e-mail "Envio de ficha cadastral", mandado agora, já leva este link (e o do fiador, se houver).</p>' : ""}`,
       ligar: (dlg) => {
@@ -35427,6 +35548,9 @@ ${texto3}` : texto3;
             aluguel_bonificado: r.bonificacao === false ? null : inicialBonificado(r),
             vencimento_reserva: mesVencimentoDaCompetencia(r, r.reserva_competencia),
             vencimento_carencia: mesVencimentoDaCompetencia(r, r.carencia_inicio),
+            // multa e juros obrigatórios (pacote 100mil, melhoria 23): em branco no contrato antigo, a tela mostra o que já vale (o padrão)
+            multa_percentual: multaDoContrato(r),
+            juros_mensal_percentual: jurosDoContrato(r),
             ...Object.fromEntries(fiadoresDoContrato(d(), r.id).flatMap((f, k) => CAMPOS_FIADOR.map((x) => [`fiador${k + 1}_${x.nome}`, f[x.nome] ?? null])))
           }),
           conferir: conferirContrato,
@@ -35447,6 +35571,7 @@ ${texto3}` : texto3;
             if (herdado) {
               const fonte = r || { ...anteriorHerdado, ...condicoesDoContrato(d(), anteriorHerdado, dados.data_entrada) };
               for (const k of CAMPOS_VALORES_HERDADOS) {
+                delete erros[k];
                 if (["aluguel_bonificado", "comprovante_reserva"].includes(k)) continue;
                 dados[k] = ["bonificacao", "cobranca_mes_seguinte"].includes(k) ? fonte[k] !== false : fonte[k] ?? null;
               }
@@ -37338,7 +37463,7 @@ ${texto3}` : texto3;
     };
     const assinatura = (x) => {
       const ar = ehNotificacaoComAr(x);
-      return x.arquivo ? `${etiqueta(`${ar ? "recebida (AR) em" : "assinado em"} ${dataBr(x.assinado_em)}`, "ok")}<br>${abrir2(x)}${xAnexo("tirarArquivoDocumento", { id: x.id })}${prazos(x)}` : `${etiqueta(ar ? "aguardando o AR (carta com aviso de recebimento)" : "aguardando a via assinada", "aviso")}${opera() ? `<form data-form="anexarDocumentoLocacao" class="acoes" style="margin-top:4px"><input type="hidden" name="id" value="${x.id}">
+      return x.arquivo ? `${etiqueta(`${ar ? "recebida (AR) em" : "assinado em"} ${dataBr(x.assinado_em)}`, "ok")}<br>${abrir2(x)}${xAnexo("tirarArquivoDocumento", { id: x.id })}${prazos(x)}` : `${etiqueta(ar ? "aguardando o AR (carta com aviso de recebimento)" : "aguardando a via assinada", "aviso")}${seloAguardando(x, hojeBrasilia(), { ar }) ? ` ${etiqueta(seloAguardando(x, hojeBrasilia(), { ar }), diasAguardandoAssinatura(x) > 7 ? "perigo" : "aviso")}` : ""}${opera() ? `<form data-form="anexarDocumentoLocacao" class="acoes" style="margin-top:4px"><input type="hidden" name="id" value="${x.id}">
       <input type="date" name="data" value="${hojeIso()}" style="width:auto" title="${ar ? "Data do recebimento (a do AR)" : "Data da assinatura"}">${atalhosData()}
       <label class="botao secundario pequeno enviar" title="${ar ? "AR devolvido pelos Correios (PDF ou foto)" : "Via assinada (PDF ou foto)"}"><span data-nome-escolhido>Anexar</span><input type="file" name="arquivo" accept="${ACEITA_DOCUMENTOS}" data-arquivo-doc></label>
       <button class="pequeno">${ar ? "Anexar o AR" : "Anexar assinado"}</button></form>` : ""}${prazos(x)}`;
@@ -37363,7 +37488,7 @@ ${texto3}` : texto3;
     return `<div class="cabecalho"><h3 id="aditivos">Termos aditivos</h3>${opera() ? `${link(`#/aditivo/novo?contrato=${c.id}`, "Gerar termo aditivo")} ${link(`#/documento-gerar?contrato=${c.id}`, "Outros documentos", "botao secundario")}` : ""}</div>
     ${faltaTroca ? `<div class="alerta perigo">Obrigatório: termo aditivo da troca de titular (${esc(ant.inquilino_nome)} → ${esc(c.inquilino_nome)}). ${aguardando.some((a) => a.tipo === TIPO_ADITIVO_TROCA) ? "Colha as assinaturas e anexe o arquivo assinado." : `Gere o termo em ${opera() ? link(`#/aditivo/novo?contrato=${c.id}&tipo=troca`, '"Gerar termo aditivo"', "") : '"Gerar termo aditivo"'} ou registre o arquivo já assinado.`}</div>` : ""}
     ${aguardando.length ? `<div class="alerta aviso"><b>Aguardando assinatura:</b> imprima ou baixe o PDF, colha as assinaturas e anexe o arquivo assinado.
-      <div class="rolagem"><table>${aguardando.map((a) => `<tr><td class="nw">${dataBr(a.data)}</td><td>${esc(a.assunto)}</td>
+      <div class="rolagem"><table>${aguardando.map((a) => `<tr><td class="nw">${dataBr(a.data)}</td><td>${esc(a.assunto)}${seloAguardando(a) ? ` ${etiqueta(seloAguardando(a), diasAguardandoAssinatura(a) > 7 ? "perigo" : "aviso")}` : ""}</td>
       <td class="n nw">${a.tipo === TIPO_ADITIVO_VALOR ? `${botaoEmail("novo_valor", { contrato: c.id, aditivo: a.id }, "✉ E-mail: termo para assinar")} ` : ""}${ver(a)} ${opera() ? `${a.texto && a.tipo !== TIPO_ADITIVO_VALOR ? link(a.documento ? `#/documento-gerar?modelo=${a.modelo_doc}&contrato=${c.id}` : `#/aditivo/${a.id}`, "Editar") : ""} ${botao("excluir", "×", { tabela: "aditivos", id: a.id }, "x-excluir", `Excluir o termo aditivo de ${dataBr(a.data)} (ainda não assinado)?`)}
         ${a.tipo === "Troca de titular" || ehProrrogacao(a) ? "" : botao("aditivoPerdido", "Perdido", { id: a.id }, "perigo pequeno", `Registrar o termo aditivo de ${dataBr(a.data)} como perdido (foi assinado, mas o papel se perdeu)? Passa a valer como assinado, sem o arquivo${a.dia_novo ? `: o vencimento muda para o dia ${a.dia_novo} a partir de ${dataBr(a.primeiro_vencimento)}` : ""}.${adm ? "" : ` O administrador vai analisar${a.dia_novo ? " (a troca do dia só vale depois da confirmação)" : ""}.`}`)}` : ""}
       ${opera() ? `<form data-form="assinarAditivo" class="acoes" style="justify-content:flex-end;margin-top:4px"><input type="hidden" name="id" value="${a.id}">
@@ -38116,6 +38241,7 @@ ${texto3}` : texto3;
         <a class="botao secundario" href="${volta}">Voltar</a></div>
       ${m.exemplo ? `<div class="alerta info nao-imprimir"><b>Exemplo com dados fictícios</b> (Maria de Teste Souza, CPF de teste 529.982.247-25), para ler e ajustar o texto do modelo "${esc(m.modelo.nome)}". ${opera() ? link(`#/modelo-contrato/${m.modelo.id}`, "Editar o texto do modelo", "") : ""}</div>` : ""}
       ${m.semCampos ? `<div class="alerta aviso nao-imprimir">Os campos deste documento saíram em branco (linha para preencher à mão). ${link(volta, "Preencher os campos", "")}</div>` : ""}
+      ${!m.semCampos && m.emBranco && m.emBranco.length ? `<div class="alerta aviso nao-imprimir" data-em-branco><b>Sai em branco (linha para preencher à mão):</b> ${m.emBranco.map(esc).join("; ")}.${m.registro && !m.registro.arquivo && opera() ? ` ${link(`#/documento-gerar?modelo=${m.registro.modelo_doc}&contrato=${m.c.id}`, "Preencher e gerar de novo", "")}` : ""}</div>` : ""}
       ${falta.length ? `<div class="alerta aviso nao-imprimir"><b>Faltam dados no cadastro:</b> ${falta.map(esc).join("; ")}.</div>` : ""}
       ${tipo === "vistoria" && m.semSituacao ? `<div class="alerta aviso nao-imprimir">${m.semSituacao} item(ns) do modelo ficaram sem situação e não saem no documento.</div>` : ""}
       ${tipo === "contrato" || tipo === "aditivo" ? await caixaAssinaturaDoc(tipo, rota.q) : ""}
@@ -38532,6 +38658,7 @@ ${texto3}` : texto3;
       rodape: dados.rodape,
       nome: modelo.nome,
       semCampos: !p2.valores,
+      emBranco: p2.valores ? camposEmBranco(modelo.texto, dados, tipo) : [],
       arquivo: nomeArquivoDoc(TIPOS_DOCUMENTO[tipo].nome.replace(/\s*\(.*\)$/, ""), c, String(p2.data || hojeIso()).slice(0, 10))
     };
   }
@@ -38547,6 +38674,7 @@ ${texto3}` : texto3;
       modelo: { id: x.modelo_doc, nome: TIPOS_DOCUMENTO[tipo].nome },
       blocos: montarContrato(x.texto, dados),
       rodape: dados.rodape,
+      emBranco: camposEmBranco(x.texto, dados, tipo),
       nome: TIPOS_DOCUMENTO[tipo].nome,
       volta: `#/contrato/${c.id}?ir=${tabela === "aditivos" ? "aditivos" : "outros-documentos"}`,
       arquivo: nomeArquivoDoc(tabela === "aditivos" ? `${nome} ${x.numero || ""}`.trim() : nome, c, String(x.data || "").slice(0, 10))
@@ -38630,8 +38758,10 @@ ${texto3}` : texto3;
     const campo2 = ([k, rotulo3, formato]) => formato === "marcar" ? `<div class="largo"><label><input type="checkbox" name="${k}" value="sim"${v[k] ? " checked" : ""}> ${esc(rotulo3)}</label></div>` : `<div${k === "motivo_retomada" ? ' class="largo"' : ""}><label>${esc(rotulo3)}</label>${formato === "texto" ? `<textarea name="${k}" rows="2">${esc(v[k] || "")}</textarea>` : `<input name="${k}" ${formato === "data" ? 'type="date"' : formato === "dinheiro" ? 'inputmode="decimal" data-dinheiro' : 'inputmode="numeric"'} value="${esc(v[k] || "")}">`}</div>`;
     const camposDaTela = def.campos.filter(([, , , , quando4]) => !quando4 || quando4(condicoes));
     const avisos = avisosDoDocumento(tipo, c);
+    const falta = pendenciasDoContrato(d(), c);
     return `${topo3}
     ${avisos.map((a) => `<div class="alerta aviso">${esc(a)}</div>`).join("")}
+    ${falta.length ? `<div class="alerta aviso" data-falta-cadastro><b>Falta no cadastro:</b> ${falta.map(esc).join("; ")}. ${opera() ? link(`#/editar/contratos/${c.id}`, "Completar o cadastro", "") : ""}</div>` : ""}
     ${tipo === "notificacao_desocupacao" ? orientacaoNotificacao(condicoes) : ""}
     <form class="cartao" data-form="gerarDocumento"><h2>${esc(modelo.nome)}</h2><p class="suave">${esc(def.explica)} Campo em branco sai como uma linha para preencher à mão.</p>
       <p class="suave">${ehTermoAditivo(tipo) ? `O termo fica registrado em "Termos aditivos" da página do inquilino, aguardando a assinatura${pendente ? ` (o ${pendente.numero || ""}º termo, gerado em ${dataBr(pendente.data)}, ainda sem assinatura, é atualizado)` : ""}${tipo === "aditivo_prazo" ? '. Quando a via assinada for anexada, a data de término do contrato passa a ser a do "Fim do novo prazo"' : ""}.` : 'O documento fica registrado na página do inquilino ("Outros documentos da locação"), onde se anexa a via assinada.'}</p>
@@ -45664,6 +45794,11 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
     return [caminho.split("/")[1], sanearParametros(Object.fromEntries(new URLSearchParams(consulta2 || "")))];
   }
   async function marcarGeradoNaRotina2(tipo, m) {
+    if (tipo === "contrato" && m && m.c && opera() && !documentoEntrada(d(), m.c, "doc_contrato_em")) {
+      const [, q] = documentoDaTela();
+      const novo = { data: q.data || m.c.vigencia_inicio || hojeIso(), modelo: m.modelo ? m.modelo.id : null, numeros: numerosDasClausulas(m.blocos) };
+      if (JSON.stringify(m.c.clausulas_contrato || null) !== JSON.stringify(novo)) await alterar((db) => guardarClausulas(db, m.c.id, { blocos: m.blocos, modelo: novo.modelo, data: novo.data }, login()));
+    }
     const chave = { contrato: "contrato_gerado", chaves: "chaves_gerado" }[tipo];
     if (!chave || !m || !m.c || !opera() || (m.c.rotina_entrada || {})[chave]) return;
     await alterar((db) => marcarGeradoNaRotina(db, m.c.id, chave, login()));
@@ -45679,7 +45814,7 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
         <p><label>Assunto</label><input name="assunto" value="${esc(l.assunto)}"></p>
         <p><label>Mensagem</label><textarea name="texto" rows="11" style="width:100%;font-family:inherit">${esc(l.texto)}</textarea></p>
         <div class="acoes"><a class="botao" data-enviar="email" href="#" target="_blank" rel="noopener">✉ Abrir e-mail${l.email ? ` para ${esc(l.email)}` : " (sem e-mail no cadastro)"}</a>
-          <a class="botao secundario" data-enviar="whatsapp" href="#" target="_blank" rel="noopener">WhatsApp${tel ? "" : " (sem telefone)"}</a>
+          <a class="botao secundario" data-enviar="whatsapp" data-whatsapp href="#" target="_blank" rel="noopener">WhatsApp${tel ? "" : " (sem telefone)"}</a>
           <button type="button" class="secundario" data-copiar-lembrete>Copiar texto</button></div>`,
       ligar(dlg) {
         const assunto = dlg.querySelector("[name=assunto]");
@@ -45688,7 +45823,7 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
         const zap = dlg.querySelector("[data-enviar=whatsapp]");
         const atualizar2 = () => {
           email.href = `mailto:${encodeURIComponent(l.email)}?subject=${encodeURIComponent(assunto.value)}&body=${encodeURIComponent(texto3.value)}`;
-          zap.href = tel ? `https://wa.me/${tel}?text=${encodeURIComponent(texto3.value)}` : "#";
+          zap.href = tel ? enderecoWhatsapp(tel, texto3.value) : "#";
         };
         assunto.addEventListener("input", atualizar2);
         texto3.addEventListener("input", atualizar2);
@@ -45724,6 +45859,7 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
       init_calculos();
       init_compactar();
       init_conferir_pdf();
+      init_notificacoes();
       init_documentos_locacao();
       init_conciliacao();
       init_contratos();
@@ -48654,6 +48790,16 @@ O valor recebido de cada um é este. Confirmar a baixa?`, { titulo: "Confira os 
           }
           const semTroca = tipo === "aditivo_garantia" ? faltaTrocaDeGarantia(d(), c, valores.data_troca) : "";
           if (semTroca) throw new ErroUsuario(semTroca);
+          const dataDoc = String(f.get("data") || "");
+          const emBranco = camposEmBranco(m.texto, dadosDoDocumento(d(), c, tipo, valores, { data: dataValida(dataDoc) ? dataDoc : hojeIso(), fim: fimParaDocumento(c) }), tipo);
+          if (emBranco.length && !await confirmar(
+            `Vão sair em branco, com uma linha para preencher à mão:
+
+${emBranco.map((x) => `• ${x}`).join("\n")}
+
+Gerar assim mesmo?`,
+            { titulo: "Falta preencher", sim: "Gerar assim mesmo", nao: "Voltar e preencher" }
+          )) return;
           let reg = null;
           await alterar((db) => {
             reg = registrarDocumento(db, c.id, { tipo, modelo: m, valores, data: String(f.get("data") || ""), fim: fimParaDocumento(c) }, login());
