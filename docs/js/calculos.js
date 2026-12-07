@@ -438,6 +438,12 @@ export function totaisCobranca(cobranca, reservaDisponivel = 0, ctx = cobranca) 
   const totalSemDesconto = aluguel + encargos - (ressarcimento || 0);
   const totalPontual = totalSemDesconto - desconto;
   const reserva = Math.min(reservaDisponivel, Math.max(totalPontual, 0));
+  // ressarcimento maior que o boleto: ele abate até o valor em dia e a sobra vai ao próximo boleto (``ressarcimento_sobra``, pacote
+  // de 06/12/2026, A3). O boleto fica quitado em dia pelo próprio ressarcimento: quem "atrasa" também não paga nada (como no
+  // Mutirão 3000, item 14). Ex.: boleto de R$ 1.808,50 (R$ 2.008,50 sem a bonificação) e R$ 2.500,00 → R$ 0,00 em dia e depois
+  if ((cobranca.ressarcimento_sobra || 0) > 0 && totalPontual - reserva <= 0) {
+    return { encargos, total_sem_desconto: totalSemDesconto, total_pontual: totalPontual, reserva_utilizada: reserva, a_pagar_pontual: 0, a_pagar_sem_desconto: 0, base_multa: 0 };
+  }
   return {
     encargos,
     total_sem_desconto: totalSemDesconto,

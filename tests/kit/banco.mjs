@@ -199,6 +199,17 @@ export function montarBanco() {
     d.ultimo_lote = 1;
     Object.assign(ids, { nfBruno: nf.id });
 
+    // 14. Saída com reserva que sobrou (pacote de 06/12/2026, A2 e A5): Olga entra em 10/11/2026 com reserva de R$ 2.000,00 e sai
+    // hoje (25/11); o boleto 11/2026 (16/30 = R$ 960,00) fica quitado pela reserva e sobram R$ 1.040,00, crédito no cálculo final;
+    // o boleto 12/2026, feito à mão no banco (PDF) antes da saída, não tem nenhum dia ocupado e fica fora dos débitos
+    const olga = contrato(imovel('Kit Reserva na Saída'), { inquilino_nome: 'Olga Reserva Teste', data_entrada: '2026-11-10', vigencia_inicio: '2026-11-10', vigencia_fim: '2029-05-09',
+      reserva_valor: 200000, reserva_data: '2026-11-05' });
+    boleto(olga, '2026-11');
+    R.anexarBoletoPdf(d, boleto(olga, '2026-12').id, 'boleto-12-2026.pdf', u);
+    R.informarSaida(d, olga.id, HOJE, u, HOJE);
+    R.recalcularCobrancas(d, (cb) => cb.contrato_id === olga.id, u);
+    Object.assign(ids, { olga: olga.id });
+
     R.normalizar(d);
     d.revisao = (d.revisao || 0) + 1;
     return { banco: d, ids };

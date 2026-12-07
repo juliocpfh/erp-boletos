@@ -303,9 +303,11 @@ export function contasDoImovel(i) {
 function avisoCreditos(c, r) {
   const cred = R.creditosDaSaida(d(), c);
   // a reserva parada de quem saiu na troca (25/11/2026) só aparece enquanto não foi acertada: na edição, está fora desta conta
-  const fora = r ? cred.itens.filter((x) => x.reserva || !(r.ressarcimentos_creditados || []).includes(x.ressarcimento.id)) : cred.itens;
+  // (a sobra do ressarcimento que passou do último boleto, A3, também: a já acertada não está na conta)
+  const fora = r ? cred.itens.filter((x) => x.reserva || x.sobra || !(r.ressarcimentos_creditados || []).includes(x.ressarcimento.id)) : cred.itens;
   if (!fora.length) return '';
-  const lista = fora.map((x) => (x.reserva ? `${reais(x.valor)} (reserva não usada)` : `${reais(x.valor)} (${x.ressarcimento.descricao}, condomínio ${compBr(x.ressarcimento.competencia_condominio)})`)).join('; ');
+  const lista = fora.map((x) => (x.reserva ? `${reais(x.valor)} (reserva não usada)` : x.sobra ? `${reais(x.valor)} (ressarcimento do condomínio que passou do último boleto)`
+    : `${reais(x.valor)} (${x.ressarcimento.descricao}, condomínio ${compBr(x.ressarcimento.competencia_condominio)})`)).join('; ');
   const porque = [fora.some((x) => !x.reserva) ? 'taxa do proprietário paga pelo inquilino no condomínio, sem boleto onde abater' : '',
     fora.some((x) => x.reserva) ? 'reserva dada na visita que não chegou a ser usada num aluguel: abate os débitos e o resto volta a quem saiu' : ''].filter(Boolean).join('; ');
   return r ? ` Crédito do inquilino ainda fora desta conta: ${lista}. Para somar, ponha o valor em "Créditos" e copie na descrição a linha: ${fora.map((x) => `"${x.texto}"`).join('; ')}.`
@@ -1263,8 +1265,10 @@ export const CADASTROS = {
       const v = resultadoVistoriaSaida(d(), c);
       const comFci = R.temFci(c) || R.depositosFci(d(), c).length > 0;
       const reparos = v.reparos.map((x) => `Reparo da vistoria${comFci ? ' (pago pelo FCI)' : ''}: ${textoReparo(x)}`);
+      // o FCI dos boletos descontados da garantia também volta com o fundo: o inquilino o paga nos débitos (pacote de 06/12/2026, A4)
+      const fciDescontado = comFci ? deb.itens.reduce((t, x) => t + ((x.cobranca && x.cobranca.fci) || 0), 0) : 0;
       return {
-        fci_credito: R.saldoFci(d(), c).corrigido || null,
+        fci_credito: R.saldoFci(d(), c).corrigido + fciDescontado || null,
         fci_danos: comFci && v.totalReparos ? v.totalReparos : null,
         leitura_agua: lt.agua || '', leitura_energia: lt.energia || '', leitura_gas: lt.gas || '', garantia_valor: R.garantiaRecebida(d(), c),
         debitos: deb.total + (comFci ? 0 : v.totalReparos),
@@ -1282,7 +1286,10 @@ export const CADASTROS = {
         ? ` Atenção: a ${R.temCaucao(c) ? 'caução' : 'garantia'} de ${reais(R.valorGarantia(d(), c))} foi combinada, mas nada foi depositado: não há garantia a devolver (se foi depositada, registre o depósito antes).` : '';
       const compSaida = c.data_saida ? C.competenciaDe(c.data_saida) : null;
       const semBoleto = compSaida && !R.boletoDoMes(d(), c.id, compSaida) ? ` Atenção: o boleto de ${compBr(compSaida)} (último mês, proporcional) ainda não foi gerado: gere antes, senão o aluguel desse mês fica fora dos débitos.` : '';
-      return `Saída em ${dataBr(c.data_saida)} (mude em "Saída do inquilino").${semBoleto}${semDeposito}${avisoCreditos(c, r)} ${vistoria} A leitura dos relógios é a da vistoria de saída: vem preenchida e, se mudar aqui, muda lá também. Confira o boleto do último mês (proporcional aos dias). A garantia é corrigida pela poupança: o índice vem do Banco Central, pelo aniversário de cada depósito (confira e corrija se precisar).`;
+      // boleto de mês sem nenhum dia ocupado que ficou (emitido no banco): fora dos débitos, para cancelar (pacote de 06/12/2026, A5)
+      const semDias = R.boletosSemOcupacaoDo(d(), c).map((cb) => compBr(cb.competencia));
+      const semOcupacao = semDias.length ? ` Atenção: o${semDias.length > 1 ? 's boletos' : ' boleto'} de ${semDias.join(', ')} não ${semDias.length > 1 ? 'têm' : 'tem'} nenhum dia ocupado e fica${semDias.length > 1 ? 'm' : ''} fora dos débitos: cancele no banco e depois exclua.` : '';
+      return `Saída em ${dataBr(c.data_saida)} (mude em "Saída do inquilino").${semBoleto}${semOcupacao}${semDeposito}${avisoCreditos(c, r)} ${vistoria} A leitura dos relógios é a da vistoria de saída: vem preenchida e, se mudar aqui, muda lá também. Confira o boleto do último mês (proporcional aos dias). A garantia é corrigida pela poupança: o índice vem do Banco Central, pelo aniversário de cada depósito (confira e corrija se precisar).`;
     },
     // multas sugeridas (saída antecipada e falta do aviso de 30 dias): nunca entram sozinhas; "Usar" soma aos débitos
     topo: (r, q) => sugestoesMultaSaida(buscar('contratos', q.contrato)),

@@ -385,7 +385,8 @@ function linhasRessarcimento(cb, linha) {
  * motivo e o botão de tirar. Multa de notificação e diferença presa ao boleto aparecem, mas saem só pelo caminho delas.
  */
 function caixaAjuste(cb) {
-  if (!opera() || cb.data_pagamento || R.ehBoletoAvulso(cb) || R.emAcordo(cb)) return '';
+  // boleto travado (pago, em acordo ou descontado da garantia, A1): o ajuste não entra nele
+  if (!opera() || R.boletoTravado(cb) || R.ehBoletoAvulso(cb)) return '';
   const ajustes = R.ajustesDoBoleto(cb);
   const fixos = [...(cb.multas_notificacao || []), ...(cb.diferencas_cobradas || [])];
   const valor = (v) => (v < 0 ? `− ${reais(-v)}` : `+ ${reais(v)}`);

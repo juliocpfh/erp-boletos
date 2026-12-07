@@ -201,8 +201,16 @@ export function conferirRessarcimento(dados, r, q) {
   const sem = c && dados.competencia_abatimento && !R.boletoDoMes(d(), c.id, dados.competencia_abatimento) ? R.semBoletoNoMes(d(), c, dados.competencia_abatimento) : null;
   const credito = sem && sem.motivo !== 'entrada'
     ? `Não há boleto de ${c.inquilino_nome} para abater: ${R.textoSemBoleto(sem, dados.competencia_abatimento)}. O valor fica com ${c.inquilino_nome} e entra como crédito ${R.acertoDoCredito(d(), c).tipo === 'saida' ? 'no cálculo final da saída' : 'na devolução da garantia da troca de titular'}${sem.motivo === 'troca' ? ` (o boleto de ${sem.novo.inquilino_nome} é cobrado cheio)` : ''}.` : '';
+  // boleto já descontado da garantia (A1): não muda; o valor é crédito de quem pagou. Maior que o boleto (A3): a sobra passa ao próximo
+  const cb = c && dados.competencia_abatimento && dados.data_pagamento ? R.boletoDoMes(d(), c.id, dados.competencia_abatimento) : null;
+  const descontado = cb && R.quitadoNaSaida(cb)
+    ? `O boleto de ${compBr(cb.competencia)} já foi descontado da garantia ${cb.quitado_saida ? 'no cálculo final da saída' : 'na devolução da garantia (troca de titular)'} e não muda: o valor fica como crédito de ${c.inquilino_nome}. ${cb.quitado_saida ? 'Para somar, desfaça e refaça o cálculo final (ou devolva à parte).' : 'Para somar, edite a devolução da garantia (ou devolva à parte).'}` : '';
+  const outros = cb && !R.boletoTravado(cb) ? d().ressarcimentos.filter((x) => x.contrato_id === c.id && (!r || x.id !== r.id) && x.competencia_abatimento === cb.competencia && x.data_pagamento).reduce((t, x) => t + (x.valor || 0), 0) : 0;
+  const cabe = cb && !R.boletoTravado(cb) ? Math.max(R.totais({ ...cb, ressarcimento: 0, reserva_utilizada: 0 }).total_pontual, 0) : 0;
+  const passa = cb && !R.boletoTravado(cb) && outros + (dados.valor || 0) > cabe
+    ? `O ressarcimento passa do boleto de ${compBr(cb.competencia)} (${reais(cabe)} em dia) em ${reais(outros + (dados.valor || 0) - cabe)}: o boleto fica em R$ 0,00 e o resto vai para o próximo boleto do aluguel (ou, se não houver mais boleto, é crédito no cálculo final).` : '';
   return [dataNoFuturo(dados.data_pagamento, 'A data do pagamento'), dataMuitoAntiga(dados.data_pagamento, 'A data do pagamento'),
-    igual ? `Já há ressarcimento de ${reais(igual.valor)} do condomínio de ${compBr(igual.competencia_condominio)} (${igual.descricao}). Não está repetido?` : '', credito].filter(Boolean);
+    igual ? `Já há ressarcimento de ${reais(igual.valor)} do condomínio de ${compBr(igual.competencia_condominio)} (${igual.descricao}). Não está repetido?` : '', credito, descontado, passa].filter(Boolean);
 }
 
 /** Avisos da NF avulsa: data no futuro, outra NF avulsa com a mesma data e o mesmo valor. */
