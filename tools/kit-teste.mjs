@@ -123,6 +123,8 @@ async function esperarDesenho(pagina, ms = 20000) {
   for (;;) {
     const ok = await pagina.evaluate(() => !document.getElementById('kit-sentinela') && !!document.querySelector('#app main, #app .login, #app h1, #app > #mensagens')).catch(() => false);
     if (ok) break;
+    // a pergunta "Sair sem salvar?" (formulário marcado como alterado no meio da troca) segura a tela: o kit sai sem salvar
+    await pagina.evaluate(() => [...document.querySelectorAll('dialog[open] button')].find((b) => b.textContent.trim() === 'Sair sem salvar')?.click()).catch(() => {});
     if (Date.now() > fim) throw new Error(`a tela não terminou de abrir em ${ms / 1000} s`);
     await new Promise((r) => setTimeout(r, 100));
   }
@@ -137,6 +139,8 @@ async function esperarDesenho(pagina, ms = 20000) {
 
 /** Vai para uma rota (#/…) sem recarregar a página; formulário alterado não segura a troca. */
 async function irPara(pagina, rota) {
+  // o campo com o cursor sai antes (o "change" do blur marcaria o formulário como alterado depois da limpeza)
+  await pagina.evaluate(() => document.activeElement?.blur?.()).catch(() => {});
   await pagina.evaluate((h) => {
     for (const f of document.querySelectorAll('[data-alterado]')) delete f.dataset.alterado;
     document.querySelector('.janela-fundo, dialog[open]')?.remove?.();
@@ -294,9 +298,19 @@ async function rodarLugar(lugar, { navegador, kit, roteiros, site, nuvem, pc }) 
         const esperados = [].concat(r.espera || []);
         const temTudo = (t) => esperados.every((e) => (e instanceof RegExp ? e.test(t) : t.includes(limpo(e))));
         let texto = await textoDaTela(pagina);
-        for (const fimTexto = Date.now() + ESPERA_TEXTO_MS; !temTudo(texto) && Date.now() < fimTexto;) {
-          await new Promise((ok) => setTimeout(ok, 250));
+        const esperarTextos = async () => {
+          for (const fimTexto = Date.now() + ESPERA_TEXTO_MS; !temTudo(texto) && Date.now() < fimTexto;) {
+            await new Promise((ok) => setTimeout(ok, 250));
+            texto = await textoDaTela(pagina);
+          }
+        };
+        await esperarTextos();
+        // Com o computador carregado, a tela às vezes fica na anterior (ex.: a ficha do Igor mostrando o cálculo final da
+        // Helena) ou sai sem as linhas ("Dinheiro a devolver" vazio no celular): passo sem ações abre a rota mais uma vez.
+        if (!temTudo(texto) && rota && !r.acoes) {
+          await irPara(pagina, rota);
           texto = await textoDaTela(pagina);
+          await esperarTextos();
         }
         if (guardarTextos) fs.writeFileSync(path.join(TEMP, `texto-${lugar}-${nomeArquivo(r.nome)}.txt`), texto);
         for (const e of esperados) {

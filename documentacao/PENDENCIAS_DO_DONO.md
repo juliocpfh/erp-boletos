@@ -17,7 +17,7 @@
 - [ ] **Melhoria 59 (atualização do programa do PC assinada):** rodar `node tools/chave-programa-pc.mjs` no computador do dono, com o Claude acompanhando. A **chave privada** vira o segredo `PROGRAMA_PC_CHAVE` do GitHub e **nunca** vai ao repositório nem ao chat; depois, uma PR só com a chave pública em `atualizador-pc/chave-atualizacao.mjs`. Enquanto estiver vazia, tudo funciona como hoje.
 - [ ] **Certificado digital da ANK vence em 02/01/2027:** renovar antes.
 
-**Pendentes do Claude (sem o dono):** firmar dois passos do kit que falham de vez em quando sob carga (ficha do Igor com o termo da reserva mostrando o cálculo final da Helena; "Dinheiro a devolver" no celular aparecendo vazio); o exemplo de atraso do resumo do contrato (`exemplo_atraso`, `contratos.js`) passar a usar `C.multaDoContrato`/`C.jurosDoContrato`; a etiqueta "WhatsApp" do telefone na página do inquilino (`telas/contrato.js`, o único "wa.me" fora de `telas/horario.js`) passar a `linkWhatsapp`.
+**Pendentes do Claude (sem o dono):** [x] feitos em 07/12 (PR "WhatsApp e exemplo de atraso"): o kit abre a tela mais uma vez quando ela demora (ficha do Igor, "Dinheiro a devolver" no celular) e sai da pergunta "Sair sem salvar?"; o exemplo de atraso do resumo usa `C.multaDoContrato`/`C.jurosDoContrato`; a etiqueta "WhatsApp" da página do inquilino usa `linkWhatsapp` (nenhum "wa.me" fora de `telas/horario.js`).
 
 ## ONDE PARAMOS (07/12/2026, tarde; histórico)
 

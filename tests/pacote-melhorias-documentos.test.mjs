@@ -143,10 +143,8 @@ test('28: selo "aguardando a assinatura há X dias" e aviso no Painel dos termos
 test('29: todo link do WhatsApp sai da peça única (com o aviso fora do horário)', () => {
   const pasta = new URL('../docs/js/', import.meta.url);
   const arquivos = fs.readdirSync(pasta, { recursive: true }).map(String).filter((x) => x.endsWith('.js') && !/^(offline|vendor)[\\/]/.test(x));
-  // a etiqueta "WhatsApp" do telefone na página do inquilino (telas/contrato.js) fica como está até a junção com a branch do
-  // celular (as duas mexem na mesma linha); o aviso no clique vale também para ela (a[href^="https://wa.me/"]). Só uma.
   const usos = (x) => (fs.readFileSync(new URL(x.replace(/\\/g, '/'), pasta), 'utf8').match(/wa\.me/g) || []).length;
-  const fora = arquivos.filter((x) => !/horario\.js$/.test(x) && usos(x) > (/^telas[\\/]contrato\.js$/.test(x) ? 1 : 0));
+  const fora = arquivos.filter((x) => !/horario\.js$/.test(x) && usos(x) > 0);
   assert.deepEqual(fora, [], 'use linkWhatsapp/enderecoWhatsapp de telas/horario.js');
   const fonte = fs.readFileSync(new URL('telas/horario.js', pasta), 'utf8');
   assert.match(fonte, /data-whatsapp/);

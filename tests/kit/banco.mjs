@@ -65,7 +65,7 @@ export function montarBanco() {
 
     // 1. Contrato com caução; boleto 11/2026 em aberto (vence 10/12) com o PDF do banco anexado e a tarifa de R$ 8,50
     const ana = contrato(imovel('Kit Caução'), { inquilino_nome: 'Ana Caução Teste', data_entrada: '2026-11-01', vigencia_inicio: '2026-11-01', vigencia_fim: '2029-04-30',
-      garantia_tipo: 'Caução', caucao_valor: 540000, nao_cobrar_tarifa: false, taxa_boleto: 850 });
+      garantia_tipo: 'Caução', caucao_valor: 540000, nao_cobrar_tarifa: false, taxa_boleto: 850, inquilino_whatsapp: true });
     R.inserir(d, 'depositos_garantia', { contrato_id: ana.id, qual: 'caucao', valor: 540000, data: '2026-11-01' }, u);
     const anaNov = boleto(ana, '2026-11');
     R.anexarBoletoPdf(d, anaNov.id, 'boleto-11-2026.pdf', u);
