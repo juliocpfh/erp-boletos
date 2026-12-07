@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-0DtrLdUT4mm4SlQ+I4NbYx2RUxvxsPD/705r/M/Gj+0=' 'sha256-QTl21YKGRP86gIBMRL3VBysIyT0NZTl7AwaU9oz1rH0='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-0DtrLdUT4mm4SlQ+I4NbYx2RUxvxsPD/705r/M/Gj+0=' 'sha256-vT71RDNbgSiLlQe3Vy2LvS+wK96+3n6r5+w9/PQ6D7A='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="referrer" content="no-referrer">
-<meta name="fontes" content="8a8d3334bffc1ab0">
+<meta name="fontes" content="7b104636649feed7">
 <title>Administração de Imóveis</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>">
 <style>:root {
@@ -699,6 +699,13 @@ button[disabled], .botao[disabled] { opacity: .5; cursor: not-allowed; filter: n
 .vis-pagina, .vis-corpo img { flex: none; max-width: 100%; height: auto; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); }
 .vis-pagina canvas { display: block; width: 100%; height: 100%; }.vis-aviso { color: #fff; margin-top: 30px; text-align: center; }
 body.com-visualizador { overflow: hidden; }
+/* aumentar e diminuir (botões − e +): ampliada, a página passa da largura da tela e rola para o lado desde a margem esquerda */
+.vis-zoom { display: inline-flex; align-items: center; gap: 4px; }
+.vis-zoom[hidden] { display: none; }
+.vis-zoom button { min-width: 36px; font-size: 18px; line-height: 1; padding: 4px 8px; }
+.vis-tamanho { font-size: 12px; min-width: 36px; text-align: center; }
+.vis-corpo.ampliado { align-items: flex-start; }
+.vis-corpo.ampliado .vis-pagina { max-width: none; }
 /* botão sem destino (ex.: "Contrato" sem o arquivo assinado anexado): apagado, só com a explicação ao passar o mouse */
 .botao.desligado, button.desligado { opacity: .45; cursor: default; pointer-events: auto; filter: grayscale(1); }
 /* Celular: texto que não quebra (nomes compridos, opções com explicação) esticava a página e o telefone "abria" a tela:
@@ -862,6 +869,28 @@ h2 > .recolher-caixa { margin-right: 2px; }
   table.lista-imoveis.cartoes-auto td.valor-imovel::before { content: "Valor do imóvel: "; display: inline; text-transform: none; font-size: 12px; }
   table.lista-imoveis.cartoes-auto td.valor-imovel.sem-valor { display: none; }
 }
+/* Versão nova publicada com o aplicativo aberto (app.js, faixaVersaoNova): uma faixa logo abaixo da do topo; o toque atualiza */
+.faixa-versao { background: #fef3c7; border-bottom: 1px solid #f0c674; padding: 4px 20px; }
+.faixa-versao button.link-botao { font-size: 14px; font-weight: 600; color: var(--primaria-escura); min-height: 36px; padding: 0; }
+/* Endereço que abre no mapa (celular.js, linkMapa) */
+.endereco .mapa-link { color: inherit; text-decoration: underline dotted; }
+/* Barra de botões no pé da tela, só no celular (app.js, barraDoPe): Painel · Boletos · Inquilinos · Buscar · Mais */
+.barra-pe { display: none; }
+@media (max-width: 760px) {
+  .barra-pe { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: #fff; border-top: 1px solid var(--borda);
+    box-shadow: 0 -2px 10px rgba(15, 23, 42, .10); padding: 0 0 env(safe-area-inset-bottom); }
+  .barra-pe a, .barra-pe button { flex: 1 1 0; min-width: 0; min-height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 1px; background: none; border: 0; border-radius: 0; color: var(--suave); font-size: 12px; font-weight: 600; padding: 4px 2px; text-decoration: none; }
+  .barra-pe span { font-size: 19px; line-height: 1.1; }
+  .barra-pe a.ativo { color: var(--primaria-escura); box-shadow: inset 0 3px 0 var(--primaria-escura); }
+  main { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+  /* o "Salvar" preso no pé fica acima da barra */
+  #app:has(.barra-pe) form[data-alterado] .barra-salvar { bottom: calc(58px + env(safe-area-inset-bottom)); }
+  /* digitando (o teclado sobe) ou com boletos marcados (a barra deles ocupa o pé): a barra sai da frente */
+  body:has(input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=file]):focus, textarea:focus) .barra-pe, body:has(.barra-lote.com-marcados) .barra-pe { display: none; }
+  .faixa-versao { padding: 4px 12px; }
+}
+@media print { .barra-pe, .faixa-versao { display: none !important; } }
 </style>
 </head>
 <body>
@@ -16607,10 +16636,16 @@ ${dentro}` : ""));
   // docs/js/visualizador.js
   var visualizador_exports = {};
   __export(visualizador_exports, {
+    TAMANHOS: () => TAMANHOS,
     carregarPdfJs: () => carregarPdfJs,
+    proximoTamanho: () => proximoTamanho,
     usarVisualizador: () => usarVisualizador,
     visualizar: () => visualizar
   });
+  function proximoTamanho(atual, passo) {
+    const i = Math.max(0, TAMANHOS.indexOf(atual));
+    return TAMANHOS[Math.min(TAMANHOS.length - 1, Math.max(0, i + passo))];
+  }
   function carregarPdfJs() {
     if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
     carregando = carregando || new Promise((ok, erro) => {
@@ -16641,6 +16676,7 @@ ${dentro}` : ""));
     document.body.classList.remove("com-visualizador");
     document.removeEventListener("keydown", janela2.teclado);
     window.removeEventListener("popstate", janela2.aoVoltar);
+    if (janela2.aoGirar) window.removeEventListener("resize", janela2.aoGirar);
     if (voltar2 && janela2.marca && history.state && history.state.visualizador === janela2.marca) history.back();
   }
   async function visualizar(blob, nome, tipo, baixar2) {
@@ -16649,7 +16685,7 @@ ${dentro}` : ""));
     janela2.className = "visualizador nao-imprimir";
     janela2.setAttribute("role", "dialog");
     janela2.setAttribute("aria-modal", "true");
-    janela2.innerHTML = `<div class="vis-topo"><span class="vis-nome"></span><button type="button" class="botao secundario pequeno" data-vis="baixar">Baixar</button><button type="button" class="botao pequeno" data-vis="fechar" aria-label="Fechar">✕ Fechar</button></div><div class="vis-corpo"><p class="vis-aviso">Abrindo…</p></div>`;
+    janela2.innerHTML = `<div class="vis-topo"><span class="vis-nome"></span><span class="vis-zoom" hidden><button type="button" class="botao secundario pequeno" data-vis="menos" aria-label="Diminuir" title="Diminuir">−</button><span class="vis-tamanho">100%</span><button type="button" class="botao secundario pequeno" data-vis="mais" aria-label="Aumentar" title="Aumentar">+</button></span><button type="button" class="botao secundario pequeno" data-vis="baixar">Baixar</button><button type="button" class="botao pequeno" data-vis="fechar" aria-label="Fechar">✕ Fechar</button></div><div class="vis-corpo"><p class="vis-aviso">Abrindo…</p></div>`;
     janela2.querySelector(".vis-nome").textContent = nome;
     janela2.addEventListener("click", (ev) => {
       const b = ev.target.closest("[data-vis]");
@@ -16657,6 +16693,7 @@ ${dentro}` : ""));
       ev.preventDefault();
       ev.stopPropagation();
       if (b.dataset.vis === "fechar") fechar(janela2, urls3);
+      else if (b.dataset.vis === "mais" || b.dataset.vis === "menos") janela2.mudarTamanho?.(b.dataset.vis === "mais" ? 1 : -1);
       else baixar2(blob, nome);
     });
     janela2.teclado = (ev) => {
@@ -16690,26 +16727,34 @@ ${dentro}` : ""));
       const lib = await carregarPdfJs();
       const pdf = await lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise;
       corpo.replaceChildren();
-      const largura = Math.max(100, corpo.clientWidth - 16);
       const nitidez = Math.min(window.devicePixelRatio || 1, 2);
+      let zoom = 1;
+      const larguraDaTela = () => Math.max(100, corpo.clientWidth - 16);
+      let larguraMedida = larguraDaTela();
       const paginas = [];
+      const medir = (pg) => {
+        const base = pg.pagina.getViewport({ scale: 1 });
+        const escala = larguraMedida * zoom / base.width;
+        const w = Math.floor(base.width * escala);
+        const h = Math.floor(base.height * escala);
+        const nit = Math.max(1, Math.min(nitidez, Math.sqrt(PIXELS_POR_PAGINA / Math.max(1, w * h))));
+        pg.vista = pg.pagina.getViewport({ scale: escala * nit });
+        pg.caixa.style.width = `${w}px`;
+        if (window.CSS?.supports?.("aspect-ratio", "1 / 1")) pg.caixa.style.aspectRatio = `${w} / ${h}`;
+        else pg.caixa.style.height = `${h}px`;
+      };
       for (let n = 1; n <= pdf.numPages; n += 1) {
         if (!janela2.isConnected) {
           pdf.destroy?.();
           return;
         }
         const pagina = await pdf.getPage(n);
-        const escala = largura / pagina.getViewport({ scale: 1 }).width;
-        const vista = pagina.getViewport({ scale: escala * nitidez });
         const caixa = document.createElement("div");
         caixa.className = "vis-pagina";
-        const w = Math.floor(vista.width / nitidez);
-        const h = Math.floor(vista.height / nitidez);
-        caixa.style.width = `${w}px`;
-        if (window.CSS?.supports?.("aspect-ratio", "1 / 1")) caixa.style.aspectRatio = `${w} / ${h}`;
-        else caixa.style.height = `${h}px`;
+        const pg = { pagina, vista: null, caixa, tela: null, tarefa: null, perto: false };
+        medir(pg);
         corpo.appendChild(caixa);
-        paginas.push({ pagina, vista, caixa, tela: null, tarefa: null, perto: false });
+        paginas.push(pg);
       }
       let fila2 = Promise.resolve();
       const soltar2 = (pg) => {
@@ -16763,6 +16808,47 @@ ${dentro}` : ""));
         pg.perto = true;
         pedir6(pg);
       });
+      const redesenhar2 = () => {
+        if (!janela2.isConnected) return;
+        const alturaAntes = corpo.scrollHeight || 1;
+        const meioY = corpo.scrollTop + corpo.clientHeight / 2;
+        const larguraAntes = corpo.scrollWidth || 1;
+        const meioX = corpo.scrollLeft + corpo.clientWidth / 2;
+        larguraMedida = larguraDaTela();
+        corpo.classList.toggle("ampliado", zoom > 1);
+        paginas.forEach((pg) => {
+          soltar2(pg);
+          medir(pg);
+        });
+        corpo.scrollTop = Math.max(0, meioY * corpo.scrollHeight / alturaAntes - corpo.clientHeight / 2);
+        corpo.scrollLeft = Math.max(0, meioX * corpo.scrollWidth / larguraAntes - corpo.clientWidth / 2);
+        paginas.forEach((pg) => {
+          if (pg.perto) pedir6(pg);
+        });
+      };
+      const botoesTamanho = janela2.querySelector(".vis-zoom");
+      const mostrarTamanho = () => {
+        botoesTamanho.querySelector(".vis-tamanho").textContent = `${Math.round(zoom * 100)}%`;
+        botoesTamanho.querySelector("[data-vis=menos]").disabled = zoom <= TAMANHOS[0];
+        botoesTamanho.querySelector("[data-vis=mais]").disabled = zoom >= TAMANHOS.at(-1);
+      };
+      botoesTamanho.hidden = false;
+      mostrarTamanho();
+      janela2.mudarTamanho = (passo) => {
+        const novo = proximoTamanho(zoom, passo);
+        if (novo === zoom) return;
+        zoom = novo;
+        mostrarTamanho();
+        redesenhar2();
+      };
+      let girando = null;
+      janela2.aoGirar = () => {
+        clearTimeout(girando);
+        girando = setTimeout(() => {
+          if (Math.abs(larguraDaTela() - larguraMedida) > 40) redesenhar2();
+        }, 250);
+      };
+      window.addEventListener("resize", janela2.aoGirar);
       await fila2;
     } catch (e) {
       const p2 = document.createElement("p");
@@ -16771,11 +16857,13 @@ ${dentro}` : ""));
       corpo.replaceChildren(p2);
     }
   }
-  var PDFJS, PDFJS_TRABALHO, carregando;
+  var PDFJS, PDFJS_TRABALHO, TAMANHOS, PIXELS_POR_PAGINA, carregando;
   var init_visualizador = __esm({
     "docs/js/visualizador.js"() {
       PDFJS = "vendor/pdf.min.js";
       PDFJS_TRABALHO = "vendor/pdf.worker.min.js";
+      TAMANHOS = [1, 1.5, 2, 3];
+      PIXELS_POR_PAGINA = 4e6;
       carregando = null;
     }
   });
@@ -18571,6 +18659,63 @@ Não mova nem renomeie os arquivos desta pasta. chave-do-backup.json é a chave:
         const c = String(reg?.caminho_no_pc || "");
         return c.length < 400 && /^([A-Za-z]:\\|\\\\[^\\])/.test(c) && !/[\0-\x1f<>"|?*]/.test(c.slice(2)) ? c : "";
       };
+    }
+  });
+
+  // docs/js/celular.js
+  function boletosVencidosSemBaixa(d2, hoje3) {
+    const contratos = new Set((d2?.contratos || []).map((c) => c.id));
+    return (d2?.cobrancas || []).filter((cb) => contratos.has(cb.contrato_id) && aCobrar(cb) && vencido(cb.vencimento, hoje3)).length;
+  }
+  function marcarIcone(n, nav = globalThis.navigator) {
+    if (!nav || typeof nav.setAppBadge !== "function") return false;
+    const valor = Number.isInteger(n) && n > 0 ? n : 0;
+    if (valor === numeroNoIcone) return false;
+    numeroNoIcone = valor;
+    try {
+      const p2 = valor ? nav.setAppBadge(valor) : nav.clearAppBadge ? nav.clearAppBadge() : nav.setAppBadge(0);
+      if (p2 && typeof p2.catch === "function") p2.catch(() => {
+      });
+    } catch {
+    }
+    return true;
+  }
+  function versaoMaisNova(emUso2, ultimaModificacao) {
+    const usada = new Date(emUso2);
+    const publicada = new Date(ultimaModificacao || "");
+    if (Number.isNaN(usada.getTime()) || Number.isNaN(publicada.getTime())) return null;
+    return publicada.getTime() - usada.getTime() > FOLGA_VERSAO ? publicada : null;
+  }
+  function textoVersaoNova(publicada) {
+    const dia = dataDeBrasilia(publicada);
+    return `Versão nova de ${dia ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}` : "hoje"} pronta: tocar para atualizar`;
+  }
+  function linkTelefone(tel, nome = "") {
+    const texto3 = String(tel || "").trim();
+    const n = texto3.replace(/\D/g, "");
+    if (n.length < 8) return esc(texto3 || "-");
+    const numero2 = n.length <= 11 ? `55${n}` : n;
+    return `<a class="tel-link" href="tel:+${numero2}" title="${esc(`Ligar${nome ? ` para ${nome}` : ""}`)}">${esc(texto3)}</a>`;
+  }
+  function enderecoDoMapa(texto3) {
+    const t = String(texto3 || "").replace(/\s+/g, " ").trim();
+    return t ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(t)}` : "";
+  }
+  function linkMapa(texto3, paraOMapa = texto3) {
+    const url = enderecoDoMapa(paraOMapa);
+    if (!url) return esc(texto3 || "");
+    return `<a class="mapa-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="Abrir no mapa">${esc(texto3)}</a>`;
+  }
+  var numeroNoIcone, INTERVALO_VERSAO, FOLGA_VERSAO, horaDeConferirVersao;
+  var init_celular = __esm({
+    "docs/js/celular.js"() {
+      init_calculos();
+      init_regras();
+      init_formularios();
+      numeroNoIcone = null;
+      INTERVALO_VERSAO = 60 * 60 * 1e3;
+      FOLGA_VERSAO = 60 * 1e3;
+      horaDeConferirVersao = (ultima, agora) => !ultima || agora - ultima >= INTERVALO_VERSAO;
     }
   });
 
@@ -36730,8 +36875,8 @@ ${texto3}` : texto3;
     }
     if (temFiador(c) || fiadores.length) {
       html += `${subtitulo("Fiadores")}<table class="compacta"><tr><th>Nome</th><th>CPF / RG</th><th>Contato</th><th>Vínculo</th><th></th></tr>
-      ${fiadores.map((f) => `<tr><td><b>${esc(f.nome)}</b>${f.endereco ? `<br><span class="suave">${esc(f.endereco)}</span>` : ""}</td><td>${esc(f.cpf || "-")} / ${esc(f.rg || "-")}</td>
-        <td>${esc([f.telefone, f.email].filter(Boolean).join(" · ") || "-")}</td>
+      ${fiadores.map((f) => `<tr><td><b>${esc(f.nome)}</b>${f.endereco ? `<br><span class="suave">${linkMapa(f.endereco)}</span>` : ""}</td><td>${esc(f.cpf || "-")} / ${esc(f.rg || "-")}</td>
+        <td>${[f.telefone && linkTelefone(f.telefone, f.nome), f.email && esc(f.email)].filter(Boolean).join(" · ") || "-"}</td>
         <td class="nw">${f.data_entrada ? dataBr(f.data_entrada) : "início do contrato"} a ${f.data_saida ? dataBr(f.data_saida) : "fim do contrato"}</td>
         <td class="n">${opera() ? botao("excluirFiador", "×", { id: f.id }, "x-excluir") : ""}</td></tr>`).join("") || `<tr><td colspan="5">${etiqueta("Nenhum fiador cadastrado", "aviso")}</td></tr>`}</table>`;
     }
@@ -37275,7 +37420,7 @@ ${texto3}` : texto3;
     const outros = outrosContratosDaPessoa(d(), c, hoje3).filter((x, k, l) => !daCadeia.has(x.id) && x.imovel_id !== c.imovel_id && l.findIndex((y) => y.imovel_id === x.imovel_id) === k);
     const car = periodoCarencia(c);
     const pj = c.inquilino_tipo === "Pessoa jurídica (empresa)";
-    const pessoa2 = (pre) => esc([c[`${pre}_cpf`] && `CPF/CNPJ ${c[`${pre}_cpf`]}`, c[`${pre}_rg`] && `RG ${c[`${pre}_rg`]}`, c[`${pre}_telefone`], c[`${pre}_email`]].filter(Boolean).join(" · "));
+    const pessoa2 = (pre) => [c[`${pre}_cpf`] && esc(`CPF/CNPJ ${c[`${pre}_cpf`]}`), c[`${pre}_rg`] && esc(`RG ${c[`${pre}_rg`]}`), c[`${pre}_telefone`] && linkTelefone(c[`${pre}_telefone`], c[`${pre}_nome`]), c[`${pre}_email`] && esc(c[`${pre}_email`])].filter(Boolean).join(" · ");
     const novo = !!c.data_entrada && hoje3 < somarMesesData(c.data_entrada, 2);
     const contas2 = `<div data-caixa="Titularidade e leituras · ${novo ? "inquilino novo" : "depois de 2 meses"}"><div class="cartao"><div class="cabecalho"><h2>Trocas de titularidade deste inquilino</h2>${opera() && i ? link(`#/novo/titularidades?imovel=${i.id}&contrato=${c.id}`, "Registrar protocolo") : ""}</div>
       ${((tt) => tt.length ? `<div class="rolagem"><table><tr><th>Data</th><th>Concessionária</th><th>Tipo</th><th>Protocolo</th><th>Situação</th></tr>
@@ -37288,7 +37433,7 @@ ${texto3}` : texto3;
       ${opera() ? link(`#/novo/contratos?pessoa=${c.id}`, "Novo contrato desta pessoa em outro imóvel", "botao secundario") : ""}
       ${botaoDesistenciaContrato(c)}
       ${podeUsuario("admin") ? botao("excluir", "Excluir", { tabela: "contratos", id: c.id }, "perigo") : ""}</div></div>
-    ${i ? `<div class="endereco">📍 ${esc(i.nome)} · ${esc(endereco(i))}</div>` : `<div class="alerta aviso">Sem imóvel vinculado. Use "Editar contrato" para escolher o imóvel.${dataApagarSemImovel(c) ? ` Se não for vinculado, este contrato será apagado em <b>${dataBr(dataApagarSemImovel(c))}</b>.` : ""}</div>`}
+    ${i ? `<div class="endereco">📍 ${esc(i.nome)} · ${linkMapa(endereco(i), endereco(i, ", "))}</div>` : `<div class="alerta aviso">Sem imóvel vinculado. Use "Editar contrato" para escolher o imóvel.${dataApagarSemImovel(c) ? ` Se não for vinculado, este contrato será apagado em <b>${dataBr(dataApagarSemImovel(c))}</b>.` : ""}</div>`}
     ${c.ativo === false ? `<div class="alerta info">Inquilino inativo: não gera boleto.</div>` : ""}
     ${alertaArquivosFaltando(c.id)}
     ${alertaTrocaDeContato(c)}
@@ -37308,10 +37453,10 @@ ${texto3}` : texto3;
     ${caixaAlertasDesligados(c, hoje3, alertasDoContrato)}
     <div class="cartao"><h2>Identificação e contato</h2><div class="grade">
       ${item(pj ? "Nome da empresa" : "Nome", `<b>${esc(c.inquilino_nome || "-")}</b>`)}
-      ${item("Telefone", `${esc(c.inquilino_telefone || "-")}${c.inquilino_whatsapp && tel ? ` <a class="etiqueta ok" target="_blank" rel="noopener" href="https://wa.me/${tel.length <= 11 ? `55${tel}` : tel}">WhatsApp</a>` : ""}`)}
+      ${item("Telefone", `${linkTelefone(c.inquilino_telefone, c.inquilino_nome)}${c.inquilino_whatsapp && tel ? ` <a class="etiqueta ok" target="_blank" rel="noopener" href="https://wa.me/${tel.length <= 11 ? `55${tel}` : tel}">WhatsApp</a>` : ""}`)}
       ${item("E-mail", c.inquilino_email ? `<a href="mailto:${esc(c.inquilino_email)}">${esc(c.inquilino_email)}</a>` : "-")}
       ${item("CPF / CNPJ", esc(c.inquilino_cpf || "-"))}${item("RG", esc(c.inquilino_rg || "-"))}
-      ${c.responsavel_nome ? item("Outro contato", esc([c.responsavel_nome, c.responsavel_telefone, c.responsavel_email].filter(Boolean).join(" · "))) : ""}</div>
+      ${c.responsavel_nome ? item("Outro contato", [esc(c.responsavel_nome), c.responsavel_telefone && linkTelefone(c.responsavel_telefone, c.responsavel_nome), c.responsavel_email && esc(c.responsavel_email)].filter(Boolean).join(" · ")) : ""}</div>
       ${pj ? `<h3>Representante da empresa</h3>${c.representante_nome ? `<p><b>${esc(c.representante_nome)}</b>${c.representante_cargo ? ` (${esc(c.representante_cargo)})` : ""} · ${pessoa2("representante")}</p>` : '<div class="alerta aviso">Empresa sem representante cadastrado. Use "Editar contrato".</div>'}` : ""}
       ${c.solidario_nome ? `<h3>Inquilino solidário</h3><p><b>${esc(c.solidario_nome)}</b> · ${pessoa2("solidario")}</p><p class="suave">O boleto sai no nome do inquilino principal.</p>` : ""}</div>
     <div class="cartao"><h2>Contrato e valores</h2><div class="grade">
@@ -37394,6 +37539,7 @@ ${texto3}` : texto3;
       init_dinheiro_saida();
       init_app();
       init_calculos();
+      init_celular();
       init_contratos();
       init_documentos_locacao();
       init_calculos();
@@ -44461,7 +44607,7 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
     return `<div class="cabecalho"><h1>${esc(i.nome)}${i.sublote ? ` <span class="suave">· ${esc(i.sublote)}</span>` : ""}</h1><div class="acoes">
       ${opera() ? `${link(`#/novo/contratos?imovel=${i.id}`, "Novo contrato", "botao")} ${link(`#/editar/imoveis/${i.id}`, "Editar imóvel", "botao secundario")}` : ""}
       ${podeUsuario("admin") ? contratos.length ? '<button type="button" class="perigo" disabled title="Este imóvel tem inquilinos">Excluir</button><span class="ajuda nw">Para excluir, exclua antes os contratos dele.</span>' : botao("excluir", "Excluir", { tabela: "imoveis", id: i.id }, "perigo") : ""}</div></div>
-    <div class="endereco">📍 ${esc(endereco(i))}</div>
+    <div class="endereco">📍 ${linkMapa(endereco(i), endereco(i, ", "))}</div>
     ${imovelSoControle(d(), i.id) ? `<div class="alerta controle"><b>Boleto de controle.</b> O inquilino atual ${AVISO_CONTROLE}</div>` : ""}
     ${caixaVerificar(i.verificar)}
     <div class="cartao"><div class="grade">
@@ -44506,6 +44652,7 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
     "docs/js/telas/imovel.js"() {
       init_app();
       init_calculos();
+      init_celular();
       init_calculos();
       init_contratos();
       init_formularios();
@@ -50301,8 +50448,46 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
       <form data-form="ir" data-ir="buscar" class="busca-topo" role="search"><input name="q" type="search" maxlength="100" placeholder="Buscar…" aria-label="Buscar imóvel, inquilino, CPF, NF ou valor" value="${rota.partes[0] === "buscar" ? esc(rota.q.q || "") : ""}"></form>
       <div class="conta">${esc(E.usuario.nome)}<br><a href="#/minha-senha">Trocar senha</a> · <a href="#" data-acao="sair">Sair</a></div>
     </header>
-    <div class="faixa nao-imprimir" id="faixa"></div>
-    <main id="conteudo" tabindex="-1"><div id="mensagens" class="nao-imprimir" role="status" aria-live="polite"></div>${conteudo2}</main>`;
+    <div class="faixa nao-imprimir" id="faixa"></div>${faixaVersaoNova()}
+    <main id="conteudo" tabindex="-1"><div id="mensagens" class="nao-imprimir" role="status" aria-live="polite"></div>${conteudo2}</main>
+    ${barraDoPe(atual)}`;
+  }
+  function barraDoPe(atual) {
+    const acesa = (h) => {
+      const m = MENU.find((x) => x[0] === h);
+      return !!m && new RegExp(m[2]).test(atual);
+    };
+    return `<nav class="barra-pe nao-imprimir" aria-label="Atalhos do celular">${PE.map(([h, t, ic]) => `<a href="${h}" class="${acesa(h) ? "ativo" : ""}"${acesa(h) ? ' aria-current="page"' : ""}><span aria-hidden="true">${ic}</span>${t}</a>`).join("")}
+    <button type="button" data-pe="buscar"><span aria-hidden="true">🔍</span>Buscar</button><button type="button" data-pe="mais" aria-expanded="false"><span aria-hidden="true">☰</span>Mais</button></nav>`;
+  }
+  function faixaVersaoNova() {
+    return versaoNova ? `<div class="faixa-versao nao-imprimir" id="faixa-versao"><button type="button" class="link-botao" data-acao="atualizarSistema">⟳ ${esc(textoVersaoNova(versaoNova))}</button></div>` : "";
+  }
+  async function conferirVersaoNova() {
+    if (!E.usuario || location.protocol === "file:" || versaoNova || document.visibilityState === "hidden") return;
+    const agora = Date.now();
+    if (!horaDeConferirVersao(versaoConferidaEm, agora)) return;
+    versaoConferidaEm = agora;
+    try {
+      const r = await buscarComLimite("index.html", { method: "HEAD", cache: "no-store", credentials: "include" });
+      const nova = r.ok ? versaoMaisNova(document.lastModified, r.headers.get("last-modified")) : null;
+      if (!nova) return;
+      versaoNova = nova;
+      const faixa = document.getElementById("faixa");
+      if (faixa && !document.getElementById("faixa-versao")) faixa.insertAdjacentHTML("afterend", faixaVersaoNova());
+    } catch {
+    }
+  }
+  function atualizarNumeroDoIcone() {
+    if (!E.usuario || !E.d) {
+      iconeContado = { dados: null, hoje: "" };
+      marcarIcone(0);
+      return;
+    }
+    const hoje3 = hojeIso();
+    if (iconeContado.dados === E.d && iconeContado.hoje === hoje3) return;
+    iconeContado = { dados: E.d, hoje: hoje3 };
+    marcarIcone(boletosVencidosSemBaixa(E.d, hoje3));
   }
   function carregarClipes() {
     const quem = E.usuario?.login || "";
@@ -50428,6 +50613,7 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
         montarIndice(app.querySelector("main"), pagina);
       }
       atualizarFaixa();
+      atualizarNumeroDoIcone();
       desenharMensagens();
       mensagens = [];
       try {
@@ -50589,7 +50775,7 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
       if (t) t.textContent = n ? `${n} ${n === 1 ? "boleto marcado" : "boletos marcados"}` : "";
     }
   }
-  var E, login, SESSAO, DURACAO_SESSAO, LIMITE_SESSAO, MAX_SESSOES2, deposito, tokenDaSessao, novoToken, usuarioDoEmail, usuarioDaSessao, podeUsuario, filaGravacao, ERRO_ARQUIVO_SUMIU, soSessaoNoDisco, travaDaPasta, backupDoDiaAndando, backupDoDiaFalhouEm, filaSegura, falhasDaChave, chaveTentadaEm, ESPERA_CHAVE, AVISAR_DEPOIS_DE, espelharUmaVez, DIAS_BACKUP_EMPRESA, AVISAR_FEITO_A_CADA, feitoAvisadoEm, backupEmpresaLidoEm, filaCopia, copiaAgendada, chaveNaNuvem, arquivoConferido, memoriaIgualAoDisco, conferindo, mensagens, proximaMensagem, logarErro, janelasAbertas, ESPERA_VOLTAR, msgCompactar, scripts, excelJs, jsZip, jsPdf, MODO_NUVEM, TABELAS_DO_SISTEMA, TENTATIVAS_LOGIN, LIMITE_TENTATIVAS_LOGIN, esperaDoLogin, TROCA_DE_LOGIN, VALIDADE_TROCA, comLoginDaInternet, GUARDADOS_DO_LOGIN, NOMES_PARAMETRO, TABELA_DO_PARAMETRO, MENU, MENU_DO_FORMULARIO, versaoIcone, logoDoTopo, paginaDesenhada, anexosVistos, CLIPES_GUARDADOS, ehClipe, clipesCarregados, TELAS_SEM_ENDERECO, desenhos, subirAoTopo, rolagensDoHistorico, entradaAtual, rolagemDaVolta, NOMES_DOS_CAMPOS, idsDeRotulo, SEM_CARTOES, NAO_ALTERA, formularioAlterado;
+  var E, login, SESSAO, DURACAO_SESSAO, LIMITE_SESSAO, MAX_SESSOES2, deposito, tokenDaSessao, novoToken, usuarioDoEmail, usuarioDaSessao, podeUsuario, filaGravacao, ERRO_ARQUIVO_SUMIU, soSessaoNoDisco, travaDaPasta, backupDoDiaAndando, backupDoDiaFalhouEm, filaSegura, falhasDaChave, chaveTentadaEm, ESPERA_CHAVE, AVISAR_DEPOIS_DE, espelharUmaVez, DIAS_BACKUP_EMPRESA, AVISAR_FEITO_A_CADA, feitoAvisadoEm, backupEmpresaLidoEm, filaCopia, copiaAgendada, chaveNaNuvem, arquivoConferido, memoriaIgualAoDisco, conferindo, mensagens, proximaMensagem, logarErro, janelasAbertas, ESPERA_VOLTAR, msgCompactar, scripts, excelJs, jsZip, jsPdf, MODO_NUVEM, TABELAS_DO_SISTEMA, TENTATIVAS_LOGIN, LIMITE_TENTATIVAS_LOGIN, esperaDoLogin, TROCA_DE_LOGIN, VALIDADE_TROCA, comLoginDaInternet, GUARDADOS_DO_LOGIN, NOMES_PARAMETRO, TABELA_DO_PARAMETRO, MENU, MENU_DO_FORMULARIO, versaoIcone, logoDoTopo, PE, versaoNova, versaoConferidaEm, iconeContado, paginaDesenhada, anexosVistos, CLIPES_GUARDADOS, ehClipe, clipesCarregados, TELAS_SEM_ENDERECO, desenhos, subirAoTopo, rolagensDoHistorico, entradaAtual, rolagemDaVolta, NOMES_DOS_CAMPOS, idsDeRotulo, SEM_CARTOES, NAO_ALTERA, formularioAlterado;
   var init_app = __esm({
     "docs/js/app.js"() {
       init_armazenamento();
@@ -50600,6 +50786,7 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
       init_indice();
       init_calculos();
       init_copia_aberta();
+      init_celular();
       init_fatura();
       init_formularios();
       init_nuvem();
@@ -50778,6 +50965,10 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
       };
       versaoIcone = 0;
       logoDoTopo = { texto: null, url: "" };
+      PE = [["#/", "Painel", "🏠"], ["#/cobrancas", "Boletos", "💲"], ["#/inquilinos", "Inquilinos", "👥"]];
+      versaoNova = null;
+      versaoConferidaEm = 0;
+      iconeContado = { dados: null, hoje: "" };
       paginaDesenhada = null;
       anexosVistos = /* @__PURE__ */ new Map();
       CLIPES_GUARDADOS = "clipes-vistos";
@@ -50952,6 +51143,22 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
           const topo3 = menu.closest("header.topo");
           const aberto = topo3.classList.toggle("menu-aberto");
           menu.setAttribute("aria-expanded", String(aberto));
+          document.querySelector('[data-pe="mais"]')?.setAttribute("aria-expanded", String(aberto));
+          return;
+        }
+        const pe = ev.target.closest("[data-pe]");
+        if (pe) {
+          const topo3 = document.querySelector("header.topo");
+          if (!topo3) return;
+          if (pe.dataset.pe === "mais") {
+            const aberto = topo3.classList.toggle("menu-aberto");
+            topo3.querySelector("[data-menu]")?.setAttribute("aria-expanded", String(aberto));
+            pe.setAttribute("aria-expanded", String(aberto));
+            if (aberto) window.scrollTo(0, 0);
+          } else {
+            window.scrollTo(0, 0);
+            topo3.querySelector(".busca-topo input")?.focus();
+          }
           return;
         }
         const dica = ev.target.closest(".mapa-iptu span.q[title]");
@@ -51085,6 +51292,9 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
         mostrar();
       });
       window.addEventListener("focus", verificarMudancasExternas);
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") conferirVersaoNova();
+      });
       window.addEventListener("online", verificarMudancasExternas);
       setInterval(verificarMudancasExternas, 3e4);
       (async function iniciar() {
