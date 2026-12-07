@@ -354,6 +354,25 @@ test('"Voltar para este dia" nunca faz o número da DPS voltar (fica o maior)', 
   assert.equal(N.proximoNumeroDps(depois, 1, 'producao', '1'), 25);
 });
 
+test('"Voltar para este dia" também não faz o número da NF voltar (decisão do dono de 07/12) e a janela avisa', async () => {
+  const cofre = novoCofreDO();
+  const backup = bancoDaNuvem(); // backup de 05/12: a próxima NF era a 159
+  await cofreRota(cofre, '/importar', { dados: backup });
+  // até hoje saíram as NFs 159 a 170
+  const lote = await cofreRota(cofre, '/lote', { id: 'pc-1-000001', ops: [{ op: 'raiz', campo: 'proxima_fatura', antes: 159, depois: 171 }] });
+  assert.equal(lote.status, 200);
+  const hoje = await (await cofreRota(cofre, '/tudo')).json();
+  assert.equal(R.avisoNumeroNfNaVolta(hoje, '2026-12-05'), 'O número da próxima NF continua 0171: números de NF nunca voltam, mesmo voltando o sistema para 05/12/2026.');
+  assert.equal(R.avisoNumeroNfNaVolta({}, '2026-12-05'), '');
+  await cofreRota(cofre, '/importar', { dados: backup, substituir: true, manterUsuarios: true });
+  const depois = await (await cofreRota(cofre, '/tudo')).json();
+  assert.equal(depois.proxima_fatura, 171, 'fica o maior entre hoje e o backup');
+  assert.equal(depois.faturas.length, 2, 'o resto volta a ser o do backup');
+  // backup com número maior que o de hoje (raro): vale o do backup
+  await cofreRota(cofre, '/importar', { dados: { ...backup, proxima_fatura: 300 }, substituir: true, manterUsuarios: true });
+  assert.equal((await (await cofreRota(cofre, '/tudo')).json()).proxima_fatura, 300);
+});
+
 // ---------------------------------------------------------------------------- cancelamento
 test('cancelamento com a resposta perdida: na volta, "já cancelada" é conferido no governo e a NF fica cancelada', async () => {
   const gov = governoFalso();

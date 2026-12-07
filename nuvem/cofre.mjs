@@ -415,6 +415,8 @@ export class Cofre {
       // "Voltar para este dia" ou "Substituir…", senão dois aparelhos ganhariam os mesmos códigos (o próximo nunca volta)
       // o número da DPS da NFS-e também fica (o maior entre hoje e a carga): número já mandado ao governo não se repete
       const numerosDeHoje = this.q("SELECT valor FROM raiz WHERE campo = 'nfse_numeros'")[0];
+      // "Voltar para este dia": o número da próxima NF também fica o maior (decisão do dono de 07/12/2026: NF nunca volta)
+      const nfDeHoje = manterUsuarios ? Number(JSON.parse(this.q("SELECT valor FROM raiz WHERE campo = 'proxima_fatura'")[0]?.valor ?? 'null')) || 0 : 0;
       if (!this.vazio()) {
         for (const t of ['registros', 'raiz', 'historico', 'conflitos', 'excluidos']) this.sql.exec(`DELETE FROM ${t}`);
       }
@@ -441,6 +443,9 @@ export class Cofre {
       if (numerosDeHoje) {
         const juntos = maiorNumeroDps(d.nfse_numeros, JSON.parse(numerosDeHoje.valor));
         this.sql.exec('INSERT INTO raiz (campo, valor) VALUES (?, ?) ON CONFLICT(campo) DO UPDATE SET valor = excluded.valor', 'nfse_numeros', texto(juntos));
+      }
+      if (nfDeHoje > (Number(d.proxima_fatura) || 0)) {
+        this.sql.exec('INSERT INTO raiz (campo, valor) VALUES (?, ?) ON CONFLICT(campo) DO UPDATE SET valor = excluded.valor', 'proxima_fatura', texto(nfDeHoje));
       }
       this.controle('revisao', Number(d.revisao || 0));
       for (const k of ['atualizado_em', 'atualizado_por']) if (typeof d[k] === 'string') this.controle(k, d[k]);

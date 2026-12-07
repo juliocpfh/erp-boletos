@@ -46,7 +46,9 @@ Antes de ligar, a revisão achou caminhos em que a mesma NF virava duas NFS-e. F
 - **Dois aparelhos ao mesmo tempo:** `nfse_numeros` é contador na nuvem (como o número da NF): o número sai dentro da gravação e,
   se outro aparelho usou o número, a gravação é refeita com o seguinte. Ninguém (nem o administrador) faz o número voltar.
 - **"Voltar para este dia":** o número da DPS fica o maior entre hoje e o backup (o governo não aceita número repetido). O número
-  da NF interna (`proxima_fatura`) continua voltando como antes: **espera a decisão do dono**.
+  da NF interna (`proxima_fatura`) também fica o maior (decisão do dono de 07/12/2026), e a janela avisa antes de confirmar
+  (`R.avisoNumeroNfNaVolta`: "O número da próxima NF continua 0121: números de NF nunca voltam, mesmo voltando o sistema para
+  05/12/2026."). Vale só para "Voltar para este dia"; o "Substituir…" pela pasta grava o número da pasta, como antes.
 
 Testes: `tests/nfse-dobro.test.mjs` (governo de mentira, fila e rodada do PC de verdade).
 
