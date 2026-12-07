@@ -17,11 +17,14 @@ import { avisoBackupSeguro, telaBackupSeguro, telaDados, telaEmpresas, telaHisto
 import { lerAvisosAoAbrir, telaBanco } from './telas/banco.js';
 import { telaFormulario } from './telas/cadastros.js';
 import { crescer, ligarCamposAutomaticos, ligarIndiceBancoCentral } from './telas/campos.js';
-import { telaCobranca, telaCobrancas } from './telas/cobrancas.js';
+import { ligarPagamento, telaCobranca, telaCobrancas } from './telas/cobrancas.js';
 import { ACEITA_DOCUMENTOS, acertarNomesUmaVez, apagarDocumentosVencidosDasFichas, alertaAdiado, alertaArquivosFaltando, alertaDesligado, botao, botaoDesligarAlerta, conferirArquivosUmaVez, buscar, caixaHistorico, classeAlerta, classeEstilo, competenciaPadrao, d, etiqueta, gruposDeAlertas, limparSemImovel, link, naoEncontrado, organizarPastasUmaVez, nomeAlerta, listaArquivos, opera, ordenar, PASTA_SEM_IMOVEL, pastasComArquivos, quitarPelaReservaNoVencimento, tabelaHistorico, trazerHerancasPendentes, ultimos } from './telas/comum.js';
 import { telaAceiteContatos, telaComunicacoes } from './telas/comunicacoes.js';
 import { ligarMensagem } from './telas/mensagens.js';
 import { preencherAvisoAgendados, telaEnviosAgendados } from './telas/agendados.js';
+import { ligarRascunhoForm } from './rascunhos.js';
+import { telaHoje } from './telas/hoje.js';
+import { telaComprovanteRecebido } from './telas/compartilhado.js';
 import { calendarioDoPainel, SITUACOES_SOLICITACAO, telaBusca, telaInquilinos, telaIptu, telaSolicitacoes } from './telas/consultas.js';
 import { telaContrato, valorBonificado } from './telas/contrato.js';
 import { telaNotificacao, telaNotificacoes, telaNovaNotificacao } from './telas/notificacoes.js';
@@ -35,7 +38,9 @@ import { conferirSoltosUmaVez, ligarPastaImpressao, telaArquivoImpresso, telaPas
 import { telaImovel } from './telas/imovel.js';
 import { telaReajustes } from './telas/reajustes.js';
 import { telaRessarcimentos } from './telas/ressarcimentos.js';
+import { telaDinheiroInquilinos, telaSimularSaida } from './telas/dinheiro-saida.js';
 import { alertasDaTela, carregarParte, parteAdiada } from './telas/comum.js';
+import { etapasAtrasadasDaTela, etapasDaTela, pendentesDaTela } from './telas/comum.js';
 import * as G from './regua-email.js';
 import { avisoPrimeiraLogo, ligarEditorIcone } from './telas/icone.js';
 import { alertasAbertos, MOSTRAR_ALERTAS } from './telas/comum.js';
@@ -106,6 +111,7 @@ export const TELAS = {
   'pessoas-antigas': async () => (await parteAdiada('pessoa')).telaPessoasAntigas(),
 
   _ligarDesconto(raiz) {
+    ligarRascunhoForm(raiz); // primeiro: o recuperado já está nos campos quando o resto da tela se liga (campos que aparecem etc.)
     AJ.ligarAjuda(raiz);
     ligarCamposAutomaticos(raiz);
     ligarEditorIcone(raiz);
@@ -114,6 +120,7 @@ export const TELAS = {
     ligarRegua(raiz);
     ligarMensagem(raiz);
     ligarIndiceBancoCentral(raiz);
+    ligarPagamento(raiz); // confirmação do pagamento: valor das datas digitadas e "Pago em dia" (pacote 100mil, melhorias 1 e 3)
     // NFS-e mandada ao governo: a resposta passa para a NF ao abrir a tela de NFs (sem segurar o desenho)
     if (raiz.querySelector('[data-nfse-pendente]')) parteAdiada('nfse').then((m) => m.conferirRespostas({ silencioso: true })).then((n) => n && mostrar()).catch(() => {});
     // NFS-e: aviso do programa do PC desligado ou sem o certificado da empresa (a fila vem da nuvem, depois do desenho)
@@ -315,13 +322,13 @@ export const TELAS = {
     // alertas desligados para um inquilino ou imóvel (não aparecem até religar): lista recolhida no fim, de onde se religa
     const desligados = R.alertasDesligados(d(), hoje, null, todosOsAlertas);
     const adiar = (a) => (opera() ? `<span class="adiar-alerta nw">${botao('adiarAlerta', `Adiar ${R.DIAS_ADIAR_ALERTA} dias`, { chave: a.chave, modo: 'adiado', tipo: a.tipo }, 'secundario mini')} ${botao('adiarAlerta', 'Já estou cuidando', { chave: a.chave, modo: 'cuidando', tipo: a.tipo }, 'secundario mini')} ${botaoDesligarAlerta(a)}</span>` : '');
-    const pend = R.pendentesDeFatura(d());
+    const pend = pendentesDaTela(hoje);
     const n = (v, t, h) => `<a class="cartao" href="${h}"><div class="grande">${v}</div>${t}</a>`;
     const mesAtual = C.competenciaDe(hoje);
     // tudo o que ficou para trás nos meses anteriores (ex.: NFs de 10/2026 numeradas depois da virada, contas de 09/2026), mais as etapas do mês já liberadas e não feitas
     // os pagamentos sem NF (pend) servem a todos os meses; as etapas do mês atual são calculadas uma vez
-    const etapasDoMes = R.etapasFechamento(d(), mesAtual, hoje, { pendentes: pend });
-    const faltamEtapas = [...R.etapasAtrasadas(d(), mesAtual, hoje, { pendentes: pend }),
+    const etapasDoMes = etapasDaTela(mesAtual, hoje);
+    const faltamEtapas = [...etapasAtrasadasDaTela(mesAtual, hoje),
       ...etapasDoMes.filter((e) => !e.feito && !e.prevista).map((e) => ({ ...e, mes: mesAtual }))];
     const previstas = etapasDoMes.filter((e) => e.prevista && e.chave !== 'cartas');
     const incompletos = cadastrosIncompletos();
@@ -329,7 +336,7 @@ export const TELAS = {
     const porTipo = {};
     for (const a of alertas) porTipo[a.tipo] = (porTipo[a.tipo] || 0) + 1;
     const [tipoMais, qtdMais] = Object.entries(porTipo).sort((a, b) => b[1] - a[1])[0] || ['', 0];
-    return `${avisoPrimeiraLogo()}<div id="aviso-assinaturas"></div><div id="aviso-agendados"></div><div class="cabecalho"><h1>Painel</h1>${opera() ? `<div class="acoes">${link('#/cobrancas?filtro=abertos', 'Confirmar pagamento', 'botao')} ${link('#/cobrancas', 'Acompanhar boletos', 'botao secundario')}</div>` : ''}</div>
+    return `${avisoPrimeiraLogo()}<div id="aviso-assinaturas"></div><div id="aviso-agendados"></div><div class="cabecalho"><h1>Painel</h1><div class="acoes">${opera() ? `${link('#/cobrancas?filtro=abertos', 'Confirmar pagamento', 'botao')} ${link('#/cobrancas', 'Acompanhar boletos', 'botao secundario')} ` : ''}${link('#/hoje', 'Hoje', 'botao secundario')}</div></div>
       ${primeirosPassos()}
       <div class="numeros">
         ${n(d().imoveis.length, 'imóveis', '#/imoveis')}
@@ -479,6 +486,8 @@ export const TELAS = {
   },
 
   pendencias: () => telaPendencias(),
+  hoje: () => telaHoje(),
+  'comprovante-recebido': (rota) => telaComprovanteRecebido(rota.q),
   'modelo-contrato': (rota) => telaModelo(rota),
   'documento-gerar': (rota) => telaGerarDocumento(rota),
   empresas: (rota) => levarAoEnderecoNovo('empresas', rota.q) || telaEmpresas(),
@@ -490,6 +499,8 @@ export const TELAS = {
   inquilinos: (rota) => telaInquilinos(rota.q),
   comunicacoes: (rota) => telaComunicacoes(rota.q),
   ressarcimentos: (rota) => telaRessarcimentos(rota.q),
+  'dinheiro-inquilinos': () => telaDinheiroInquilinos(),
+  'simular-saida': (rota) => telaSimularSaida(rota.q),
   'envios-agendados': () => telaEnviosAgendados(),
   'aceite-contatos': (rota) => telaAceiteContatos(rota.q),
   ficha: (rota) => telaFicha(Number(rota.partes[1])),

@@ -66,6 +66,12 @@ export const DEFINICOES_REGRAS = [
     explica: 'Vencimento em sábado, domingo ou feriado pode ser pago no próximo dia útil sem multa e juros, com a bonificação. O sistema já conhece os feriados nacionais; aqui entram os da cidade ou do estado. Um por linha: "20/01" (todo ano) ou "15/06/2028" (só naquele ano). Ex.: vence em 20/01 (feriado da cidade) → em dia até 21/01.',
     consequencia: 'Muda o último dia para pagar em dia, quando um boleto fica vencido e a inadimplência. Use os feriados da cidade da agência ou do pagador, como faz o banco.',
     lei: 'Código Civil, art. 132, §1º (prazo que vence em feriado passa ao dia útil seguinte). A prorrogação em si não é opção: o banco sempre aceita sem multa no dia útil seguinte.' },
+  // melhoria 14 do Pacote 100mil (07/12/2026): dias sem atendimento bancário ao público que não são feriado (ex.: 31/12);
+  // começa vazio, como sempre foi. Só muda o último dia para pagar em dia (limitePagamento), nunca os outros prazos em dias úteis.
+  { chave: 'feriados_bancarios', grupo: 'aluguel', rotulo: 'Dias sem atendimento nos bancos (só para o vencimento do boleto)', tipo: 'feriados', padrao: [],
+    explica: 'Dias que não são feriado, mas em que os bancos não atendem o público. O boleto que vence num desses dias pode ser pago no próximo dia útil sem multa e juros, com a bonificação. Um por linha: "31/12" (todo ano) ou "10/02/2027" (só naquele ano). Ex.: com "31/12", o boleto que vence em quinta 31/12/2026 fica em dia até segunda 04/01/2027; sem ele, quem paga em 04/01 tem multa e juros de 4 dias. A Quarta-feira de Cinzas normalmente não entra: os bancos abrem à tarde e o boleto pode ser pago no mesmo dia.',
+    consequencia: 'Muda só o último dia para pagar em dia e quando um boleto fica vencido. Os outros prazos em dias úteis (vistoria, notificação, contestação) continuam contando esses dias. Confirme com o banco antes de pôr uma data: se o banco cobrar multa e o sistema não, a conferência do extrato pode recusar o pagamento.',
+    lei: 'Comunicado anual da FEBRABAN: em 31/12 não há expediente ao público nem compensação, e a conta que vence em dia sem compensação pode ser paga no dia útil seguinte sem acréscimo (salvo o que o próprio boleto disser; tributos não). Código Civil, art. 132, §1º.' },
   { chave: 'base_multa', grupo: 'aluguel', rotulo: 'Sobre o que incidem multa e juros do atraso', tipo: 'opcao', padrao: 'boleto',
     opcoes: [
       ['boleto', 'Sobre o boleto inteiro: aluguel cheio, IPTU e seguro (padrão do sistema)', 'Boleto de R$ 2.300,00 (aluguel R$ 2.000,00 + IPTU R$ 200,00 + seguro R$ 100,00), multa de 2% = R$ 46,00; com a tarifa de R$ 8,50, o boleto vai a R$ 2.308,50 e a multa continua R$ 46,00. Legal: IPTU e seguro são encargos do inquilino e também ficam em atraso (Lei 8.245/91, art. 23, I, e art. 25); o contrato deve dizer que a multa é sobre o total.'],
@@ -170,6 +176,15 @@ export const DEFINICOES_REGRAS = [
     explica: 'O contrato manda o inquilino avisar por escrito 30 dias antes de sair; sem o aviso, ele paga 1 mês de aluguel e encargos (IPTU e seguro do boleto). A data do aviso é informada em "Saída do inquilino" (ou "Adiar ou mudar a data"). No cálculo final aparece a multa sugerida com o botão "Usar": nada entra sozinho.',
     consequencia: 'Só muda a sugestão do cálculo final; a equipe sempre pode mudar ou dispensar. Se o inquilino sair antes do fim do contrato, a multa da saída antecipada (3 aluguéis proporcionais) também aparece: o sistema sugere só a maior das duas, porque cobrar as duas pelo mesmo fato pode ser visto como multa em dobro.',
     lei: LI + ', art. 6º, parágrafo único (falta do aviso: um mês de aluguel e encargos); Código Civil, art. 413 (redução da multa).' },
+  // decisão do dono de 07/12/2026 (documentacao/MULTA_SAIDA_RENOVACAO.md): renovado com prazo novo, a proporção conta desde a renovação
+  { chave: 'multa_saida_base_renovacao', grupo: 'contrato', rotulo: 'Saída antes do fim, depois de uma renovação: a multa é proporcional a qual prazo', tipo: 'opcao', padrao: 'prazo_renovado',
+    opcoes: [
+      ['prazo_renovado', 'Só o prazo da última renovação (padrão do sistema)', 'Aluguel R$ 2.000,00 (multa de 3 aluguéis = R$ 6.000,00), contrato de 30 meses renovado por mais 24 e saída 12 meses antes do fim → R$ 6.000,00 × 12/24 = R$ 3.000,00. Contrato de 12 meses renovado por mais 12, saída 6 meses antes do fim → R$ 3.000,00. Legal, mas sem posição firme na Justiça: o único acórdão achado (TJRS) contou o prazo todo, e o juiz pode reduzir a multa (Código Civil, art. 413).'],
+      ['prazo_todo', 'O prazo todo, desde o início do contrato', 'Mesmos exemplos: R$ 6.000,00 × 12/54 = R$ 1.333,33 e R$ 6.000,00 × 6/24 = R$ 1.500,00. É a leitura mais segura (multa menor), mas quem renovou paga menos do que pagaria sem renovar (sem renovação, 12 de 30 meses faltando = R$ 2.400,00).'],
+    ],
+    explica: 'Vale só para o contrato renovado com nova data de término (renovação registrada ou termo aditivo de prorrogação assinado). Renovado sem prazo (passou a prazo indeterminado), não há multa da saída antecipada: só a da falta do aviso de 30 dias. Contrato sem renovação: a proporção é sempre pelo prazo do contrato. A troca de titular não é renovação: o prazo continua o do contrato original. No cálculo final a multa aparece como sugestão, com o botão "Usar": nada entra sozinho.',
+    consequencia: 'Só muda a multa sugerida no cálculo final dos contratos renovados com prazo; a equipe sempre pode mudar ou dispensar. Se o fiador não assinou a renovação, ele pode não responder por esta multa (Súmula 214 do STJ).',
+    lei: LI + ', art. 4º (multa proporcional ao prazo que falta); Código Civil, art. 413 (o juiz reduz a multa por equidade).' },
   { chave: 'mes_seguinte_padrao', grupo: 'contrato', rotulo: 'O aluguel do mês vence no mês seguinte', tipo: 'simnao', padrao: true,
     explica: 'Sim: o aluguel de julho vence em agosto (paga-se depois de usar).',
     consequencia: 'Não: o aluguel de julho vence em julho. Cobrar antes de usar é proibido quando há garantia (art. 20; só é permitido sem garantia, art. 42, ou na temporada) e é contravenção (art. 43, III).',
@@ -552,7 +567,16 @@ export function especiaisDiferentes(d, chave) {
 
 /** Feriados da cidade num ano: datas "AAAA-MM-DD" (os "MM-DD" valem todo ano). */
 export function feriadosLocais(ano) {
-  return (regra('feriados_locais') || []).map((x) => (x.length === 5 ? `${ano}-${x}` : x)).filter((x) => x.startsWith(`${ano}-`));
+  return datasDoAno(regra('feriados_locais'), ano);
+}
+
+/** Dias sem atendimento nos bancos de um ano (regra `feriados_bancarios`, ex.: 31/12): só para o último dia de pagar em dia. */
+export function diasSemBanco(ano) {
+  return datasDoAno(regra('feriados_bancarios'), ano);
+}
+
+function datasDoAno(lista, ano) {
+  return (lista || []).map((x) => (x.length === 5 ? `${ano}-${x}` : x)).filter((x) => x.startsWith(`${ano}-`));
 }
 
 // ---------------------------------------------------------------- arquivo das regras (baixar e carregar)

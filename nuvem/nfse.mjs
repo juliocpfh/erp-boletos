@@ -15,6 +15,7 @@
 // (cabeçalho X-Certificados: os CNPJs que o PC tem; volta só os pedidos dessas empresas), GET /api/aparelho/nfse/<id>/pedido.xml,
 // PUT /api/aparelho/nfse/<id>/resultado (JSON) e POST /api/aparelho/nfse/<id>/erro.
 import { lerAteLimite } from './ficha-publica.mjs';
+import { respostaDeArquivo } from './resposta-arquivo.mjs';
 import { opcoesDoPedido, resumosDaFila } from './fila-indice.mjs';
 
 export class ErroNfse extends Error {
@@ -45,8 +46,7 @@ export const esperaDaTentativa = (n) => Math.min(60, 2 ** Math.max(0, n - 1)) * 
 export const podeTrocar = (p) => p.situacao === 'erro' || (p.situacao === 'pendente' && !p.enviando_em && !p.talvez_no_governo);
 const ESPERE_O_GOVERNO = 'O programa do PC já mandou (ou está mandando) esta nota ao governo e ainda não teve a resposta: espere. Ele confere no governo sozinho a cada tentativa (com o computador ligado), sem fazer outra nota.';
 /** Arquivo da fila para o site: só para baixar, sem rodar nada (o XML vem do programa do PC; como os anexos, worker.mjs). */
-const arquivoParaBaixar = (corpo, nome) => new Response(corpo, { headers: { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${nome}"`,
-  'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "sandbox; default-src 'none'" } });
+const arquivoParaBaixar = (corpo, nome) => respostaDeArquivo(corpo, { nome });
 
 async function lerPedido(env, id) {
   const o = await env.DADOS.get(`${PASTA}/${idValido(id)}.json`);
@@ -243,7 +243,7 @@ export async function atenderAparelhoNfse(request, env, rota, email) {
     if (p.enviando_em) p.talvez_no_governo = true;
     p.enviando_em = new Date().toISOString();
     await gravarPedido(env, p);
-    return new Response(xml, { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
+    return respostaDeArquivo(xml, { tipo: 'application/xml; charset=utf-8', nome: 'pedido.xml' });
   }
   const volta = rota.match(/^([a-z0-9]+)\/(resultado|erro)$/);
   if (!volta) throw new ErroNfse(404, 'Não encontrado.');

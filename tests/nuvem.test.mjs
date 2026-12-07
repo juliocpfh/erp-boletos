@@ -662,6 +662,88 @@ test('matriz de papéis do crachá: só quem grava pelo site (operador ou admini
   void pedir;
 });
 
+test('pacote 100mil (65 e 72): só o computador do certificado grava nas filas; a situação fica por computador; transição sem parar', async () => {
+  const { entrar, env } = await nuvemComCofre({ comOperador: true });
+  const cracha = {};
+  for (const [nome, email, senha, ip] of [['dono', 'dono@exemplo.com.br', 'senha do dono 2026', 31], ['operador', 'operador@exemplo.com.br', 'senha do operador 2026', 32], ['dono2', 'dono@exemplo.com.br', 'senha do dono 2026', 33]]) {
+    cracha[nome] = (await (await entrar(email, senha, { ip: `198.51.100.${ip}` })).json()).cracha;
+  }
+  const agora = Math.floor(Date.now() / 1000);
+  const jwt = await token({ aud: [AUD], iss: `https://${EQUIPE}`, exp: agora + 3600, iat: agora, email: 'dono@exemplo.com.br' });
+  const equipe = (metodo, caminho, corpo) => W.atender(new Request(`https://erp.ankjck.com.br/api/${caminho}`, {
+    method: metodo, body: corpo, headers: { 'Cf-Access-Jwt-Assertion': jwt, ...(metodo !== 'GET' ? { 'X-Sistema': 'imoveis', Origin: 'https://erp.ankjck.com.br', 'Content-Type': 'application/json' } : {}) },
+  }), env, buscarCerts);
+  const pc = (quem, metodo, caminho, corpo, cab = {}) => W.atender(new Request(`https://erp.ankjck.com.br/api/aparelho/${caminho}`, {
+    method: metodo, body: corpo, headers: { Authorization: `Bearer ${cracha[quem]}`, 'CF-Connecting-IP': '203.0.113.40', ...cab },
+  }), env, buscarCerts);
+  const resumo = (nome, computador) => Buffer.from(JSON.stringify({ computador, certificado: { nome, cnpj: '11.222.333/0001-81', validade: '2027-01-02', emissor: 'AC' } })).toString('base64');
+  const original = new TextEncoder().encode('%PDF-1.3\nrecibo\n%%EOF\n');
+  const assinado = new Uint8Array([...original, ...new TextEncoder().encode('9 0 obj << /Type /Sig /SubFilter /adbe.pkcs7.detached /ByteRange [0 1 2 3] >>\n%%EOF\n')]);
+  const pedido = async (chave) => (await (await equipe('POST', `assinaturas?titulo=Recibo&chave=${chave}&nome=r.pdf`, original)).json()).pedido;
+  // transição: a lista nunca usada, o PC antigo (sem resumo) continua vendo e assinando como antes
+  const p1 = await pedido('recibo:garantia:c1');
+  assert.deepEqual((await (await pc('operador', 'GET', 'assinaturas')).json()).pendentes.map((x) => x.id), [p1.id], 'antes da transição nada muda');
+  // o PC do dono avisa o certificado (a consulta de cada minuto): entra sozinho na lista ("primeiro")
+  assert.equal((await pc('dono', 'GET', 'assinaturas', undefined, { 'X-Certificado-Resumo': resumo('ANK LTDA', 'PC-DONO') })).status, 200);
+  let fila = await (await equipe('GET', 'assinaturas')).json();
+  assert.equal(fila.autorizados.length, 1);
+  assert.equal(fila.autorizados[0].como, 'primeiro');
+  assert.equal(fila.pc.computador, 'PC-DONO');
+  // o PC do operador diz ter um certificado (engano ou invasão): não entra, recebe a fila vazia e não grava resultado
+  const doOperador = await (await pc('operador', 'GET', 'assinaturas', undefined, { 'X-Certificado-Resumo': resumo('FALSO', 'PC-OPERADOR') })).json();
+  assert.deepEqual(doOperador.pendentes, []);
+  assert.equal(doOperador.autorizado, false);
+  assert.equal((await pc('operador', 'PUT', `assinaturas/${p1.id}/assinado`, assinado)).status, 403);
+  assert.equal((await pc('operador', 'POST', `assinaturas/${p1.id}/erro`, JSON.stringify({ mensagem: 'x' }))).status, 403);
+  assert.equal((await pc('operador', 'GET', `assinaturas/${p1.id}.pdf`)).status, 403);
+  assert.equal((await pc('operador', 'GET', 'nfse', undefined, { 'X-Certificados': '11222333000181' })).status, 200);
+  assert.equal((await pc('operador', 'PUT', 'nfse/naoexiste01/resultado', JSON.stringify({ ok: true }))).status, 403, 'nem na fila da NFS-e');
+  // 72: cada PC tem a sua situação; Empresas mostra a do autorizado (o falso do operador não troca o certificado mostrado)
+  fila = await (await equipe('GET', 'assinaturas')).json();
+  assert.equal(fila.pc.certificado.nome, 'ANK LTDA');
+  const op = fila.computadores.find((x) => x.computador === 'PC-OPERADOR');
+  assert.equal(op.autorizado, false);
+  assert.equal(op.diz_ter_certificado, true);
+  // o dono continua assinando
+  assert.equal((await pc('dono', 'PUT', `assinaturas/${p1.id}/assinado`, assinado)).status, 200);
+  // outro computador ligado pelo administrador, com o certificado: entra sozinho ("administrador")
+  await pc('dono2', 'GET', 'assinaturas', undefined, { 'X-Certificado-Resumo': resumo('ANK LTDA', 'PC-NOVO') });
+  fila = await (await equipe('GET', 'assinaturas')).json();
+  assert.deepEqual(fila.autorizados.map((a) => a.como), ['primeiro', 'administrador']);
+  // o administrador autoriza o do operador pelo site, e depois tira
+  assert.equal((await equipe('POST', 'assinaturas/computadores', JSON.stringify({ aparelho: op.aparelho, autorizar: true }))).status, 200);
+  assert.equal((await (await pc('operador', 'GET', 'assinaturas')).json()).autorizado, undefined, 'autorizado: recebe a fila normal');
+  assert.equal((await equipe('POST', 'assinaturas/computadores', JSON.stringify({ aparelho: op.aparelho, autorizar: false }))).status, 200);
+  assert.equal((await (await pc('operador', 'GET', 'assinaturas')).json()).autorizado, false);
+  assert.equal((await equipe('POST', 'assinaturas/computadores', JSON.stringify({ aparelho: 9999, autorizar: true }))).status, 404, 'computador que não está ligado');
+});
+
+test('pacote 100mil (70): documento que não é do sistema espera o administrador; o título entra no registro de acessos', async () => {
+  const { env, dobj } = await nuvemComCofre({ comOperador: true });
+  const agora = Math.floor(Date.now() / 1000);
+  const jwt = async (email) => token({ aud: [AUD], iss: `https://${EQUIPE}`, exp: agora + 3600, iat: agora, email });
+  const site = async (email, metodo, caminho, corpo) => W.atender(new Request(`https://erp.ankjck.com.br/api/${caminho}`, {
+    method: metodo, body: corpo, headers: { 'Cf-Access-Jwt-Assertion': await jwt(email), ...(metodo !== 'GET' ? { 'X-Sistema': 'imoveis', Origin: 'https://erp.ankjck.com.br' } : {}) },
+  }), env, buscarCerts);
+  const pdf = new TextEncoder().encode('%PDF-1.3\nqualquer\n%%EOF\n');
+  const doSistema = (await (await site('operador@exemplo.com.br', 'POST', 'assinaturas?titulo=Recibo%20da%20garantia%20%C2%B7%20Maria&chave=recibo:garantia:c12', pdf)).json()).pedido;
+  assert.equal(doSistema.situacao, 'pendente', 'recibo do sistema vai direto ao PC');
+  const solto = (await (await site('operador@exemplo.com.br', 'POST', 'assinaturas?titulo=Procuracao&chave=qualquer:1', pdf)).json()).pedido;
+  assert.equal(solto.situacao, 'aprovacao', 'documento solto do operador espera o administrador');
+  const doDono = (await (await site('dono@exemplo.com.br', 'POST', 'assinaturas?titulo=Declaracao&chave=outra:1', pdf)).json()).pedido;
+  assert.equal(doDono.situacao, 'pendente', 'o administrador pede e já vai');
+  assert.equal((await site('operador@exemplo.com.br', 'POST', `assinaturas/${solto.id}/aprovar`)).status, 403, 'operador não aprova');
+  assert.equal((await site('dono@exemplo.com.br', 'POST', `assinaturas/${solto.id}/aprovar`)).status, 200);
+  const fila = await (await site('dono@exemplo.com.br', 'GET', 'assinaturas')).json();
+  const aprovado = fila.pedidos.find((x) => x.id === solto.id);
+  assert.equal(aprovado.situacao, 'pendente');
+  assert.equal(aprovado.aprovado_por, 'dono@exemplo.com.br');
+  assert.equal((await site('dono@exemplo.com.br', 'POST', `assinaturas/${solto.id}/aprovar`)).status, 409, 'já aprovado');
+  const acessos = dobj.cofre.sql.exec("SELECT rota FROM acessos WHERE rota LIKE 'POST assinaturas%'").toArray().map((x) => x.rota);
+  assert.ok(acessos.includes('POST assinaturas · Recibo da garantia · Maria'), acessos.join(' | '));
+  assert.ok(acessos.includes('POST assinaturas · Procuracao'));
+});
+
 test('fila da assinatura digital: o site pede, o PC (crachá) busca e devolve assinado; o documento não pode mudar', async () => {
   const { pedir, entrar, env } = await nuvemComCofre();
   const { cracha } = await (await entrar('dono@exemplo.com.br', 'senha do dono 2026')).json();

@@ -1,5 +1,5 @@
 // ACOES: o que cada botão faz (data-acao="nome"), com os auxiliares de PDF, Excel, exclusão (TABELAS_EXCLUSAO) e reajuste.
-import { alterar, atualizarCopiaAberta, aviso, confirmar, podeSairDaTela, backupCompletoSeguro, baixar, bibliotecasPdf, conectarSeguro, E, escolherPasta, excelJs, ir, janela, jsPdf, jsZip, login, mostrar, naFilaSegura, pastaSeguraDeTeste, podeUsuario, reabrirPastaLembrada, sair, statusDoBotao } from '../app.js';
+import { alterar, atualizarCopiaAberta, aviso, confirmar, podeSairDaTela, backupCompletoSeguro, baixar, bibliotecasPdf, compartilharArquivo, conectarSeguro, E, escolherPasta, excelJs, ir, janela, jsPdf, jsZip, login, mostrar, naFilaSegura, pastaSeguraDeTeste, podeUsuario, reabrirPastaLembrada, sair, statusDoBotao } from '../app.js';
 import * as S from '../armazenamento.js';
 import { PAPEIS } from '../auth.js';
 import * as B from '../backup-seguro.js';
@@ -8,6 +8,7 @@ import * as C from '../calculos.js';
 import { compBr, dataBr, reais } from '../calculos.js';
 import * as CP from '../compactar.js';
 import * as CPF from '../conferir-pdf.js';
+import * as NT from '../notificacoes.js';
 import * as DL from '../documentos-locacao.js';
 import * as Z from '../conciliacao.js';
 import * as K from '../contratos.js';
@@ -15,14 +16,14 @@ import { avisosDeCorte, cortesDaFatura, encaixarFaturas, faturaExcel, faturaHtml
 import { ACEITA_DOCUMENTOS, atalhosData, chipDaLista, dinheiroTexto, esc } from '../formularios.js';
 import { MODELOS_PADRAO } from '../modelos-contrato.js';
 import * as R from '../regras.js';
-import { desfazerItens, dispensarAvisoSeguro } from './admin.js';
+import { desfazerItens, dispensarAvisoSeguro, medirTamanhoDosDados } from './admin.js';
 import { ACOES_BANCO } from './banco.js';
 import { ACOES_FICHAS } from './fichas.js';
 import { ACOES_PENDENCIAS } from './fechamento.js';
 import { ACOES_TERMO } from './termo-reserva.js';
 import { ACOES_EMAILS } from './emails.js';
 import { agendarEmail, emailLigado, enviarEmail } from '../gmail.js';
-import { avisoForaDoHorario, perguntarQuando } from './horario.js';
+import { avisoForaDoHorario, enderecoWhatsapp, perguntarQuando } from './horario.js';
 import { htmlSaude } from './banco-c6.js';
 import { ANEXOS_COM_X, CADASTROS, nomeComprovante } from './cadastros.js';
 import { CAMPOS_PESSOA_FORM, apagarRascunhoVistoria, guardarRascunhoVistoria, indicesMensaisFci, rascunhosDeVistoria } from './campos.js';
@@ -32,6 +33,7 @@ import { ACOES_ICONE } from './icone.js';
 import { alertasAbertos } from './comum.js';
 import { ACOES_PASTA } from './arquivo-impresso.js';
 import { ACOES_NOTIFICACOES } from './notificacoes.js';
+import { ACOES_COMPARTILHADO } from './compartilhado.js';
 import { ACOES_PROVAS, caixaCobrancaHtml, escolhaDaCobranca } from './cobranca-provas.js';
 import { ACOES_COMUNICACOES } from './comunicacoes.js';
 import { ACOES_MENSAGENS } from './mensagens.js';
@@ -41,7 +43,9 @@ import * as AS from '../assinatura.js';
 import { assinadoDoDocumento, baixarAssinaturaDoc, pedirAssinaturaDoc } from './assinatura-documentos.js';
 import * as REC from '../recibos.js';
 import { confirmarPagamentoBoleto } from './envios.js';
+import { camposQuandoPagou, ligarPagamento, perguntaQuandoPagou } from './cobrancas.js';
 import { siglaEmpresa } from './faturas.js';
+import { textoDoBoletoParaMandar } from './cobrancas.js';
 
 // --------------------------------------------------------------------------
 // Botões
@@ -708,6 +712,12 @@ function documentoDaTela() {
 
 /** Contrato ou termo das chaves baixado ou impresso: marca "gerar" na rotina de entrada do inquilino (uma vez, com a data de hoje). */
 async function marcarGeradoNaRotina(tipo, m) {
+  // contrato gerado (pacote 100mil, melhoria 26): guarda os números das cláusulas, citados depois nas notificações
+  if (tipo === 'contrato' && m && m.c && opera() && !R.documentoEntrada(d(), m.c, 'doc_contrato_em')) {
+    const [, q] = documentoDaTela();
+    const novo = { data: q.data || m.c.vigencia_inicio || C.hojeIso(), modelo: m.modelo ? m.modelo.id : null, numeros: NT.numerosDasClausulas(m.blocos) };
+    if (JSON.stringify(m.c.clausulas_contrato || null) !== JSON.stringify(novo)) await alterar((db) => NT.guardarClausulas(db, m.c.id, { blocos: m.blocos, modelo: novo.modelo, data: novo.data }, login()));
+  }
   const chave = { contrato: 'contrato_gerado', chaves: 'chaves_gerado' }[tipo];
   if (!chave || !m || !m.c || !opera() || (m.c.rotina_entrada || {})[chave]) return;
   await alterar((db) => R.marcarGeradoNaRotina(db, m.c.id, chave, login()));
@@ -722,7 +732,7 @@ function janelaMensagem(titulo, l, topo = '') {
         <p><label>Assunto</label><input name="assunto" value="${esc(l.assunto)}"></p>
         <p><label>Mensagem</label><textarea name="texto" rows="11" style="width:100%;font-family:inherit">${esc(l.texto)}</textarea></p>
         <div class="acoes"><a class="botao" data-enviar="email" href="#" target="_blank" rel="noopener">✉ Abrir e-mail${l.email ? ` para ${esc(l.email)}` : ' (sem e-mail no cadastro)'}</a>
-          <a class="botao secundario" data-enviar="whatsapp" href="#" target="_blank" rel="noopener">WhatsApp${tel ? '' : ' (sem telefone)'}</a>
+          <a class="botao secundario" data-enviar="whatsapp" data-whatsapp href="#" target="_blank" rel="noopener">WhatsApp${tel ? '' : ' (sem telefone)'}</a>
           <button type="button" class="secundario" data-copiar-lembrete>Copiar texto</button></div>`,
       ligar(dlg) {
         // sem o botão Cancelar (nao: ''): a janela não o cria. Antes, esconder o que não existe dava erro ("setting 'hidden'")
@@ -733,7 +743,7 @@ function janelaMensagem(titulo, l, topo = '') {
         const zap = dlg.querySelector('[data-enviar=whatsapp]');
         const atualizar = () => {
           email.href = `mailto:${encodeURIComponent(l.email)}?subject=${encodeURIComponent(assunto.value)}&body=${encodeURIComponent(texto.value)}`;
-          zap.href = tel ? `https://wa.me/${tel}?text=${encodeURIComponent(texto.value)}` : '#';
+          zap.href = tel ? enderecoWhatsapp(tel, texto.value) : '#';
         };
         assunto.addEventListener('input', atualizar);
         texto.addEventListener('input', atualizar);
@@ -747,6 +757,12 @@ function janelaMensagem(titulo, l, topo = '') {
           }
         });
       } });
+}
+
+/** Boletos que ficaram em R$ 0,00 por ressarcimento ou ajuste (não pela reserva): um aviso para conferir (pacote 100mil, melhoria 6). */
+export function avisarZerados(boletos) {
+  const textos = (boletos || []).map((cb) => R.motivoBoletoZerado(d(), cb)).filter(Boolean);
+  if (textos.length) aviso(textos.join(' '), 'aviso');
 }
 
 export const ACOES = {
@@ -802,6 +818,30 @@ export const ACOES = {
     if (!el) throw new Error('Documento não encontrado.');
     aviso('Gerando o PDF…', 'info');
     baixar(await pdfNaLarguraDaFolha(el, [], { margemLado: 15 }), `${nome || 'Documento'}.pdf`.replace(/[\\/:*?"<>|]/g, '-'));
+  },
+
+  /** O mesmo PDF do "Baixar PDF", mandado pela lista do Compartilhar do celular (WhatsApp, e-mail…) com o texto pronto (melhoria 31). */
+  async compartilharPdfTela({ seletor, nome, texto }) {
+    const el = document.querySelector(seletor);
+    if (!el) throw new Error('Documento não encontrado.');
+    aviso('Gerando o PDF…', 'info');
+    await compartilharArquivo(await pdfNaLarguraDaFolha(el, [], { margemLado: 15 }), `${nome || 'Documento'}.pdf`.replace(/[\\/:*?"<>|]/g, '-'), texto || '');
+  },
+
+  /** "×" do comprovante do pagamento recebido (melhoria 32): tira o anexo do boleto e apaga o arquivo. */
+  async removerComprovantePagamento({ id }) {
+    await alterarApagandoAnexos((db) => R.anexarComprovantePagamento(db, Number(id), null, login()));
+    aviso('Comprovante tirado do boleto.', 'ok');
+    await mostrar();
+  },
+
+  /** PDF do boleto emitido no banco (anexado ao boleto) pela lista do Compartilhar, com o mês, o vencimento e o valor no texto. */
+  async compartilharBoletoPdf({ id }) {
+    const cb = buscar('cobrancas', Number(id));
+    if (!cb || !cb.boleto_pdf) throw new C.ErroUsuario('Este boleto não tem mais o PDF anexado (talvez outra pessoa o tirou). Atualize a página.');
+    const arq = await S.abrirParaVer(await pastaDoEscopo('contrato', R.pastaDoBoletoPdf(cb)), cb.boleto_pdf);
+    const c = buscar('contratos', cb.contrato_id);
+    await compartilharArquivo(new Blob([arq], { type: 'application/pdf' }), cb.boleto_pdf, textoDoBoletoParaMandar(cb, c));
   },
 
   /** PDF do documento que está na tela (contrato, vistoria, recibo das chaves), com o rodapé e "Página X de Y" em todas as folhas. */
@@ -931,7 +971,16 @@ export const ACOES = {
 
   repetirContas() {
     const form = document.querySelector('form[data-form=lancarContas]');
-    form.querySelectorAll('input[name^=valor_]').forEach((el) => { if (!el.value && el.placeholder && el.placeholder !== '0,00') el.value = el.placeholder; });
+    form.querySelectorAll('input[name^=valor_]').forEach((el) => { if (!el.value && el.dataset.ultimo) el.value = el.dataset.ultimo; });
+  },
+
+  /** Contas do imóvel: "usar R$ 187,40" põe o último valor daquela conta no campo (07/12/2026; antes era só o texto cinza). */
+  usarValorConta({ n }) {
+    const el = document.querySelector(`form[data-form=lancarContas] input[name="valor_${Number(n)}"]`);
+    if (!el || !el.dataset.ultimo) return;
+    el.value = el.dataset.ultimo;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.focus();
   },
 
   async etapaFechamento({ mes, etapa, feito }) {
@@ -959,6 +1008,18 @@ export const ACOES = {
       if (antes) throw new C.ErroUsuario(`Nada foi marcado: antes do condomínio de ${compBr(mes)}, confira o de ${compBr(antes)} (os meses são conferidos em ordem).`);
       R.marcarCondominioConferido(db, Number(id), mes, login());
     });
+    await mostrar();
+  },
+
+  async condominioConferidoPredio({ ids, mes, predio }) {
+    const lista = String(ids || '').split(',').map(Number).filter(Boolean);
+    const nomes = lista.map((id) => (buscar('contratos', id) || {}).inquilino_nome).filter(Boolean);
+    if (!nomes.length) return;
+    if (!(await confirmar(`Marcar o condomínio de ${compBr(mes)} como conferido, sem taxa do proprietário, para:\n\n${nomes.join('\n')}`,
+      { titulo: `Conferido: sem taxa${predio ? ` em ${predio}` : ''}`, sim: 'Marcar conferido' }))) return;
+    let r;
+    await alterar((db) => { r = R.marcarCondominiosConferidos(db, lista, mes, login()); });
+    aviso(`${C.plural(r.marcados.length, 'inquilino marcado', 'inquilinos marcados')} como conferido${r.pulados.length ? `; ${r.pulados.length} ficou de fora (falta conferir um mês antes)` : ''}.`);
     await mostrar();
   },
 
@@ -1376,6 +1437,12 @@ export const ACOES = {
   },
 
   /** Arquivos que sobraram de lançamentos excluídos antes (comprovantes, fotos da vistoria, assinados, aditivos): lista e apaga. */
+  /** Sistema: tamanho dos dados (bytes do banco, de cada tabela e do histórico), só quando pedem (melhoria 76). */
+  async medirDados() {
+    medirTamanhoDosDados();
+    await mostrar();
+  },
+
   /** Sistema: quantos arquivos há na pasta dos anexos e quanto ocupam (na nuvem, numa ida; na pasta, percorrendo as pastas). */
   async medirAnexos(_dados, el) {
     const status = statusDoBotao(el);
@@ -1707,10 +1774,30 @@ export const ACOES = {
     setTimeout(() => { el.textContent = antes; }, 1500);
   },
 
+  /**
+   * Gera os boletos do mês e mostra só o que mudou em relação ao mês anterior, com o porquê (pacote 100mil, melhoria 5), e os
+   * que ficaram em R$ 0,00 por ressarcimento ou ajuste (melhoria 6). Ex.: "Ana: R$ 1.808,50 → R$ 1.866,00 (aluguel de R$ 2.000,00
+   * para R$ 2.064,00)".
+   */
   async gerarCobrancas({ comp }) {
-    const r = await alterar((db) => R.gerarCobrancas(db, comp, login()));
+    let ids = [];
+    const r = await alterar((db) => {
+      const antes = new Set(db.cobrancas.map((x) => x.id));
+      const g = R.gerarCobrancas(db, comp, login());
+      ids = db.cobrancas.filter((x) => !antes.has(x.id) && x.competencia === comp).map((x) => x.id); // os boletos gerados agora
+      return g;
+    });
     aviso(`${r.geradas} boleto(s) gerado(s) para ${compBr(comp)}.`);
     await mostrar();
+    const mudaram = R.resumoDosBoletosGerados(d(), ids);
+    if (!mudaram.length) return;
+    const zerados = mudaram.filter((x) => x.zerado);
+    const linha = (x) => `<li><b>${esc(x.nome)}</b>: ${x.antes === null ? '' : `${reais(x.antes)} → `}<b>${reais(x.depois)}</b> <span class="suave">(${esc(x.motivos.join('; '))})</span>${x.zerado ? `<br><span class="negativo">${esc(x.zerado)}</span>` : ''}</li>`;
+    await janela({ titulo: `Boletos de ${compBr(comp)}: o que mudou`, sim: 'Fechar', nao: null,
+      html: `<p>${C.plural(r.geradas, 'boleto gerado', 'boletos gerados')}. ${mudaram.length === r.geradas ? 'Todos' : `${mudaram.length} deles`} com valor diferente do mês anterior (valor em dia), para conferir antes de mandar:</p>
+        <ul>${mudaram.map(linha).join('')}</ul>
+        ${zerados.length ? `<p class="alerta aviso">${C.plural(zerados.length, 'boleto ficou', 'boletos ficaram')} em R$ 0,00 sem ser pela reserva: confira o ressarcimento ou o ajuste.</p>` : ''}
+        ${mudaram.length < r.geradas ? '<p class="suave">Os outros boletos têm o mesmo valor do mês anterior.</p>' : ''}` });
   },
 
   /** Painel: adia um alerta por 7 dias ("adiado") ou só hoje ("cuidando", com quem marcou; volta amanhã). Some do Painel e da página do inquilino até a data. */
@@ -1844,30 +1931,42 @@ export const ACOES = {
     const linha = (rotulo, valor) => `<tr><td>${rotulo}</td><td class="n">${valor}</td></tr>`;
     await janelaMensagem(`2ª via com o valor de hoje · ${c.inquilino_nome}`, v, `<table class="compacta" style="margin-bottom:8px">
         ${linha(`Valor do boleto (venceu em ${dataBr(cb.vencimento)})`, reais(v.original))}
-        ${v.multa ? linha(`Multa (${C.pct(cb.multa_percentual)})`, reais(v.multa)) : ''}${v.juros ? linha(`Juros (${C.pct(cb.juros_mensal_percentual)} ao mês, ${C.plural(v.dias, 'dia')})`, reais(v.juros)) : ''}
+        ${v.multa ? linha(`Multa (${C.pct(cb.multa_percentual)} sobre ${reais(v.base)}${v.fora ? `, ${esc(v.fora)}` : ''})`, reais(v.multa)) : ''}${v.juros ? linha(`Juros (${C.pct(cb.juros_mensal_percentual)} ao mês sobre ${reais(v.base)}, ${C.plural(v.dias, 'dia')})`, reais(v.juros)) : ''}
         <tr class="total"><td>Para pagar hoje, ${dataBr(hoje)}</td><td class="n maior">${reais(v.valor)}</td></tr></table>
       <p class="acoes">${botao('copiar', `Copiar o valor (${reais(v.valor, false)})`, { texto: reais(v.valor, false) }, 'secundario pequeno')}<span class="suave">Não emite boleto novo no banco: amanhã o valor muda.</span></p>`);
   },
 
-  /** Tela de Boletos: confirma o pagamento numa janela (os mesmos campos da página do boleto), sem o formulário na linha. */
+  /**
+   * Tela de Boletos: confirma o pagamento numa janela (os mesmos campos da página do boleto), sem o formulário na linha. O valor
+   * acompanha as datas digitadas e o vencido pergunta quando pagou, com "Pago em dia" (pacote 100mil, melhorias 1 a 3);
+   * "Confirmar e ir para o próximo" já abre a janela do próximo boleto em aberto da lista (melhoria 4).
+   */
   async pagarBoleto({ id }) {
     const cb = buscar('cobrancas', id);
     if (!cb || cb.data_pagamento) throw new C.ErroUsuario('Este boleto já foi pago ou excluído (talvez por outra pessoa). Atualize a página.');
     const c = buscar('contratos', cb.contrato_id);
     const i = c ? buscar('imoveis', c.imovel_id) : null;
     const hoje = C.hojeIso();
-    const sim = C.liquidar(cb, hoje);
+    // a ordem da lista na tela (filtro, busca e ordenação de quem está olhando): o próximo é o de baixo
+    const ordem = [...document.querySelectorAll('[data-acao="pagarBoleto"]')].map((b) => Number(b.dataset.id));
+    const proximo = () => ordem.slice(ordem.indexOf(cb.id) + 1).find((x) => { const o = buscar('cobrancas', x); return o && R.aCobrar(o); });
+    const pergunta = perguntaQuandoPagou(cb, hoje);
     const resp = await janela({ titulo: `Confirmar pagamento · ${c ? c.inquilino_nome : ''}`,
-      html: `<p class="suave" style="margin-bottom:8px">${i ? `${esc(i.nome)} · ` : ''}boleto ${compBr(cb.competencia)}, vencimento ${dataBr(cb.vencimento)}. Se pago hoje: <b>${reais(sim.valor_devido)}</b>${sim.pontual ? '' : ` (${C.plural(sim.dias_atraso, 'dia')} de atraso)`}.</p>
-        <p><label>Dia em que o dinheiro entrou na conta</label><input type="date" name="data" value="${hoje}" required>${atalhosData()}</p>
-        <p><label>Pagou em (só se atrasou)</label><input type="date" name="pagou">${atalhosData()}<span class="ajuda">Em branco: o dia em que o dinheiro entrou</span></p>
-        <p><label>Valor recebido (opcional)</label><input name="valor" inputmode="decimal" placeholder="0,00"></p>
-        <p><label class="check-mini"><input type="checkbox" name="em_dia" value="1"> pagou em dia (o banco só compensou depois: sem multa e juros)</label></p>`,
-      sim: 'Confirmar pagamento' });
+      html: `<p class="suave" style="margin-bottom:8px">${i ? `${esc(i.nome)} · ` : ''}boleto ${compBr(cb.competencia)}, vencimento ${dataBr(cb.vencimento)}.</p>
+        ${pergunta ? `<p><label>Quando pagou? Dia em que o inquilino pagou</label>${camposQuandoPagou(cb, hoje)}<span class="ajuda">Venceu em ${dataBr(cb.vencimento)}: multa e juros até o dia em que pagou. "Pago em dia": pagou até o vencimento e o banco só compensou depois.</span></p>` : ''}
+        <p><label>Dia em que o dinheiro entrou na conta</label><input type="date" name="data" value="${hoje}" max="${hoje}" required>${atalhosData()}</p>
+        <p><label>Valor recebido (opcional)</label><input name="valor" inputmode="decimal" data-dinheiro placeholder="0,00"></p>
+        <p class="alerta info" data-previsto="${cb.id}" aria-live="polite"></p>`,
+      sim: 'Confirmar pagamento', ligar: ligarPagamento,
+      outro: proximo() ? { nome: 'proximo', texto: 'Confirmar e ir para o próximo' } : null });
     if (!resp) return;
     const f = new FormData();
     for (const [k, v] of Object.entries(resp)) f.set(k, v[0]);
-    await confirmarPagamentoBoleto(cb.id, f);
+    const feito = await confirmarPagamentoBoleto(cb.id, f);
+    if (!feito || !resp.proximo) return;
+    const prox = proximo();
+    if (prox) await ACOES.pagarBoleto({ id: prox });
+    else aviso('Não há mais boletos em aberto nesta lista.', 'info');
   },
 
   async estornar({ id }) {
@@ -1880,6 +1979,7 @@ export const ACOES = {
   async recalcularMes({ comp }) {
     const n = await alterar((db) => R.recalcularCobrancas(db, (cb) => cb.competencia === comp, login()));
     aviso(n ? `${n} boleto(s) recalculado(s).` : 'Os boletos já estavam de acordo com o cadastro.');
+    avisarZerados(d().cobrancas.filter((cb) => cb.competencia === comp));
     await mostrar();
   },
 
@@ -1889,6 +1989,7 @@ export const ACOES = {
       R.recalcularCobrancas(db, (cb) => cb.id === Number(id), login());
     });
     aviso('Boleto recalculado pelo cadastro.');
+    avisarZerados([buscar('cobrancas', id)]);
     await mostrar();
   },
 
@@ -2515,7 +2616,7 @@ export const ACOES = {
   // um .html/.svg anexado abriria como página na origem do sistema, com acesso à sessão e à pasta. Os outros tipos são baixados.
   async abrirArquivo({ escopo, id, nome }) {
     let arq;
-    try { arq = await S.abrirArquivo(await pastaDoEscopo(escopo, Number(id)), nome); } catch (e) {
+    try { arq = await S.abrirParaVer(await pastaDoEscopo(escopo, Number(id)), nome); } catch (e) {
       // arquivo apagado ou movido da pasta por fora do sistema: explica em vez do erro do navegador em inglês (links-pc-009)
       if (e && e.name === 'NotFoundError') throw new C.ErroUsuario(`O arquivo "${nome}" não está mais na pasta (foi apagado ou movido por fora do sistema). Tire-o com o × e anexe de novo.`);
       throw e;
@@ -2831,6 +2932,6 @@ export const ACOES = {
 };
 
 // Banco (extrato, comprovantes e pagamentos pelo C6): botões em telas/banco.js
-Object.assign(ACOES, ACOES_BANCO, ACOES_FICHAS, ACOES_PENDENCIAS, ACOES_TERMO, ACOES_ICONE, ACOES_EMAILS, ACOES_PASTA, ACOES_NOTIFICACOES, ACOES_COMUNICACOES, ACOES_MENSAGENS, ACOES_PROVAS, ACOES_AGENDADOS);
+Object.assign(ACOES, ACOES_BANCO, ACOES_FICHAS, ACOES_PENDENCIAS, ACOES_TERMO, ACOES_ICONE, ACOES_EMAILS, ACOES_PASTA, ACOES_NOTIFICACOES, ACOES_COMUNICACOES, ACOES_MENSAGENS, ACOES_PROVAS, ACOES_AGENDADOS, ACOES_COMPARTILHADO);
 // telas raras (nuvem, regras do sistema, régua, dados de uma pessoa): carregadas no 1º clique (PARTES_ADIADAS, telas/comum.js)
 Object.assign(ACOES, adiados('acoes'));

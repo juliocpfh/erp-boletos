@@ -10,6 +10,16 @@ const RAIZES = ['arquivos', 'modelos', 'backups'];
 const VALIDADE_LISTA = 60000; // ms: a lista de uma pasta é reaproveitada por pouco tempo (o painel percorre muitas pastas;
 // a tela se redesenha a cada mudança de outro aparelho). O que este aparelho grava, apaga ou move já atualiza a lista na hora.
 
+// Anexos abertos recentemente (melhoria 39, 07/12/2026): no celular, o arquivo aberto pela pessoa (contrato, vistoria) fica
+// guardado no aparelho, cifrado como a cópia dos dados, para abrir de novo sem internet (ex.: no imóvel, sem sinal). LGPD: só os
+// abertos nos últimos DIAS_RECENTES dias, no máximo MAX_RECENTES arquivos; os mais velhos saem sozinhos e todos saem ao "Sair".
+export const DIAS_RECENTES = 7;
+export const MAX_RECENTES = 30;
+const RECENTES = 'anexos-recentes'; // lista [{ chave, em }] (em = ms); o arquivo fica em `recente:<chave>`
+const DIA_MS = 24 * 60 * 60 * 1000;
+// trava própria (não a da fila): limpar os guardados pode acontecer no meio de uma gravação que já segura a trava da fila
+const travaDosRecentes = (fn) => (globalThis.navigator?.locks ? navigator.locks.request('imoveis-anexos-recentes', fn) : fn());
+
 const naoAchou = (nome) => new DOMException(`"${nome}" não encontrado.`, 'NotFoundError');
 const semInternet = (oQue, e) => Object.assign(new Error(e?.status === 401
   ? 'Seu acesso pela internet venceu: recarregue a página para entrar de novo (código no e-mail).'
@@ -229,24 +239,68 @@ export class AnexosNuvem {
     this.guardar?.gravar(`lista:${chave}`, { pastas: [...l.pastas], arquivos: [...l.arquivos].map(([nome, t]) => ({ nome, tamanho: t })) }).catch(() => {});
   }
 
-  async ler(partes) {
+  /**
+   * Lê o arquivo. `recente: true` (a pessoa abriu para ver, `abrirParaVer`) e `recentesLigados` (celular): guarda a cópia no
+   * aparelho e, sem internet, abre essa cópia se tiver sido aberta nos últimos DIAS_RECENTES dias.
+   */
+  async ler(partes, { recente = false, agora = Date.now() } = {}) {
     const fila = await this.carregarFila();
     const naFila = fila.find((f) => f.partes.join('/') === partes.join('/'));
     if (naFila) return (await this.guardar.ler(`anexo:${naFila.id}`)) || new Blob([]);
+    const guardarRecente = recente && this.recentesLigados && this.guardar;
     try {
-      return await (await this.pedir('GET', codificar(partes))).blob();
+      const blob = await (await this.pedir('GET', codificar(partes))).blob();
+      if (guardarRecente) await this.guardarRecente(partes, blob, agora).catch(() => {});
+      return blob;
     } catch (e) {
       if (passageiro(e)) {
         const local = this.daCopiaLocal ? await Promise.resolve().then(() => this.daCopiaLocal(partes)).catch(() => null) : null;
         if (local) return local; // sem internet, no computador com a cópia aberta: abre a cópia
+        const guardado = guardarRecente ? await this.lerRecente(partes, agora).catch(() => null) : null;
+        if (guardado) return guardado; // sem internet, no celular: o aberto nos últimos 7 dias
         throw semInternet('abrir o arquivo', e);
       }
       throw e;
     }
   }
 
+  /** Lista dos anexos guardados no aparelho, sem os vencidos (mais de DIAS_RECENTES dias): [{ chave, em }]. */
+  async recentes() { return ((await this.guardar?.ler(RECENTES)) || []).filter((r) => r && typeof r.chave === 'string'); }
+
+  async guardarRecente(partes, blob, agora = Date.now()) {
+    const chave = partes.join('/');
+    await this.guardar.gravar(`recente:${chave}`, blob);
+    await travaDosRecentes(async () => {
+      const lista = [{ chave, em: agora }, ...(await this.recentes()).filter((r) => r.chave !== chave)];
+      for (const r of lista.slice(MAX_RECENTES)) await this.guardar.apagar?.(`recente:${r.chave}`); // os mais antigos saem
+      await this.guardar.gravar(RECENTES, lista.slice(0, MAX_RECENTES));
+    });
+  }
+
+  async lerRecente(partes, agora = Date.now()) {
+    const chave = partes.join('/');
+    const r = (await this.recentes()).find((x) => x.chave === chave);
+    if (!r || agora - r.em > DIAS_RECENTES * DIA_MS) return null;
+    return (await this.guardar.ler(`recente:${chave}`)) || null;
+  }
+
+  /** Apaga do aparelho os guardados há mais de DIAS_RECENTES dias (ao abrir o sistema) ou todos (`tudo`: ao Sair). */
+  async limparRecentes({ agora = Date.now(), tudo = false, onde = null } = {}) {
+    if (!this.guardar) return;
+    const sai = (r) => tudo || agora - r.em > DIAS_RECENTES * DIA_MS || (onde && (r.chave === onde || r.chave.startsWith(`${onde}/`)));
+    await travaDosRecentes(async () => {
+      const lista = await this.recentes();
+      const fora = lista.filter(sai);
+      if (!fora.length && !tudo) return;
+      for (const r of fora) await this.guardar.apagar?.(`recente:${r.chave}`);
+      if (tudo) await this.guardar.apagar?.(RECENTES);
+      else await this.guardar.gravar(RECENTES, lista.filter((r) => !sai(r)));
+    });
+  }
+
   /** Grava um arquivo; sem internet, guarda no aparelho e sobe depois (`enviarFila`). */
   async gravar(partes, blob, { seNovo = false } = {}) {
+    if (this.recentesLigados) await this.limparRecentes({ onde: partes.join('/') }).catch(() => {}); // a cópia guardada ficou velha
     try {
       try {
         await this.pedir('PUT', codificar(partes), { corpo: blob, ...(seNovo ? { cabecalhos: { 'If-None-Match': '*' } } : {}) });
@@ -266,6 +320,7 @@ export class AnexosNuvem {
 
   async apagar(partes, { pasta = false } = {}) {
     const chave = partes.join('/');
+    if (this.recentesLigados) await this.limparRecentes({ onde: chave }).catch(() => {}); // apagado: não fica no aparelho
     const daqui = (f) => f.partes.join('/') === chave || (pasta && f.partes.join('/').startsWith(`${chave}/`));
     let naFila = [];
     await this.mudarFila((fila) => { naFila = fila.filter(daqui); return naFila.length ? fila.filter((f) => !daqui(f)) : null; });
@@ -307,6 +362,7 @@ export class AnexosNuvem {
   }
 
   async mover(de, para) {
+    if (this.recentesLigados) await this.limparRecentes({ onde: de.join('/') }).catch(() => {}); // mudou de lugar: abre de novo com internet
     try {
       await this.moverNaNuvem(de, para);
     } catch (e) {
@@ -405,6 +461,11 @@ class ArquivoNuvem {
   constructor(cliente, partes, tamanho) { this.cliente = cliente; this.partes = partes; this.kind = 'file'; this.name = partes.at(-1); this.tamanho = tamanho; }
   async getFile() {
     const blob = await this.cliente.ler(this.partes);
+    return new File([blob], this.name, { type: blob.type || '' });
+  }
+  /** Para a pessoa ver (botão do anexo): no celular fica guardado 7 dias para abrir sem internet (`ler`, `recente`). */
+  async abrirParaVer() {
+    const blob = await this.cliente.ler(this.partes, { recente: true });
     return new File([blob], this.name, { type: blob.type || '' });
   }
   async createWritable() {

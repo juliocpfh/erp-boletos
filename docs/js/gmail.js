@@ -154,10 +154,20 @@ async function pedirAgendados(rota, { metodo = 'POST', corpo, tempo = TEMPO_ESTA
   return d;
 }
 
+/** Pedidos de agendar que ficaram sem resposta: o mesmo e-mail (mesma chave) tenta de novo com o mesmo código. */
+const idsEmTentativa = new Map();
+/** Código do agendado (32 caracteres hexadecimais, o formato que a nuvem aceita). */
+export const codigoDoAgendado = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+/** O que identifica "o mesmo e-mail": destinatários, assunto, texto, hora, descrição e anexos (nome e tamanho). */
+export function chaveDoAgendamento({ para, cco = '', assunto = '', texto = '', quando = '', descricao = '', anexos = [] } = {}) {
+  return JSON.stringify([String(para || ''), String(cco || ''), String(assunto || ''), String(texto || ''), String(quando || ''), String(descricao || ''),
+    (anexos || []).map((a) => [String(a?.nome || ''), String(a?.base64 || '').length])]);
+}
+
 /**
  * Agenda um e-mail. Os mesmos campos de `enviarEmail` e mais: `quando` (instante ISO), `registro` (o que vai para
  * envios_email quando sair: chave, contrato_id, cobranca_id…, `usuario`, `efeito`) e `descricao` (para a lista).
- * Devolve { ok, id, quando }.
+ * Devolve { ok, id, quando, repetido } (repetido: a nuvem já tinha este pedido, de um clique anterior sem resposta).
  */
 export async function agendarEmail({ para, cco = '', assunto, texto, anexos = [], html = '', imagens = [], quando, registro = {}, descricao = '' } = {}) {
   if (!String(para || '').trim()) throw new C.ErroUsuario('Informe o e-mail do destinatário.');
@@ -168,8 +178,14 @@ export async function agendarEmail({ para, cco = '', assunto, texto, anexos = []
     if (!a?.blob) throw new C.ErroUsuario(`Anexo sem arquivo: ${a?.nome || ''}`);
     lista.push({ nome: String(a.nome || a.blob.name || 'anexo'), tipo: a.blob.type || 'application/octet-stream', base64: await base64DoBlob(a.blob) });
   }
-  const d = await pedirAgendados('agendar', { tempo: TEMPO_ENVIO, corpo: { para: String(para), cco: String(cco || ''), assunto: String(assunto || ''), texto: String(texto || ''), anexos: lista, ...(html ? { html: String(html), imagens } : {}), quando: String(quando), registro, descricao: String(descricao || '') } });
-  return { ok: true, id: String(d.id || ''), quando: String(d.quando || quando) };
+  // código do pedido gerado aqui (melhoria 56): se a resposta se perde (sinal fraco) e a pessoa clica de novo no mesmo e-mail,
+  // vai o mesmo código e a nuvem reconhece o repetido em vez de agendar dois
+  const chave = chaveDoAgendamento({ para, cco, assunto, texto, quando, descricao, anexos: lista });
+  const id = idsEmTentativa.get(chave) || codigoDoAgendado();
+  idsEmTentativa.set(chave, id);
+  const d = await pedirAgendados('agendar', { tempo: TEMPO_ENVIO, corpo: { id, para: String(para), cco: String(cco || ''), assunto: String(assunto || ''), texto: String(texto || ''), anexos: lista, ...(html ? { html: String(html), imagens } : {}), quando: String(quando), registro, descricao: String(descricao || '') } });
+  idsEmTentativa.delete(chave); // agendou: outro clique depois disso é outro e-mail (ex.: agendar de novo o que foi cancelado)
+  return { ok: true, id: String(d.id || id), quando: String(d.quando || quando), repetido: !!d.repetido };
 }
 
 /**

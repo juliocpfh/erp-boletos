@@ -2297,7 +2297,7 @@ test('aditivo gerado e ainda sem o arquivo assinado: alerta no Painel até anexa
   const a = R.inserir(d, 'aditivos', { contrato_id: c.id, imovel_id: c.imovel_id, data: '2026-10-20', assunto: 'troca do vencimento', texto: 'termo' }, 'julio');
   const al = R.alertasContrato(d, c, '2026-10-27').find((x) => x.tipo === tipo);
   assert.equal(al.ancora, 'aditivos');
-  assert.match(al.texto, /20\/10\/2026 \(troca do vencimento\)/);
+  assert.match(al.texto, /20\/10\/2026 \(troca do vencimento, há 7 dias\)/); // há quantos dias (pacote 100mil, melhoria 28)
   assert.ok(R.todosAlertas(d, '2026-10-27').some((x) => x.tipo === tipo), 'aparece no Painel');
   R.atualizar(d, 'aditivos', a.id, { arquivo: 'aditivo-assinado.pdf' }, 'julio');
   assert.equal(R.alertasContrato(d, c, '2026-10-27').find((x) => x.tipo === tipo), undefined, 'assinado: some');

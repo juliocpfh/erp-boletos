@@ -9,6 +9,7 @@ import { resultadoVistoriaSaida, textoReparo, TIPO_ADITIVO_TROCA } from '../cont
 import * as F from '../formularios.js';
 import { esc } from '../formularios.js';
 import * as R from '../regras.js';
+import { chaveRascunho } from '../rascunhos.js';
 import { confirmarAvisos, conferirAvulsa, conferirBoleto, conferirContrato, conferirIptu, conferirLeitura, conferirRenovacao, conferirRessarcimento, conferirSeguro, dataNoFuturo } from './avisos.js';
 import { CAMPOS_GARANTIA_HERDADA, CAMPOS_VALORES_HERDADOS, ENDERECO_DO_IMOVEL, enderecoInquilino } from './campos.js';
 import { ACEITA_DOCUMENTOS, arquivoSumiu, botao, buscar, d, encerrarLinksDaFicha, etiqueta, extensao, guardarGuiasSoltas, levarDocumentosDaFicha, memoria, naoEncontrado, nomePastaContrato, nomePastaFicha, opera, PASTA_FICHAS, pastaFichaLivre, ordenar, pastaDoEscopo, pastaPaiContrato, renomearNoDisco, salvarAssinado, semAcentoArquivo, trazerHeranca, trazerHerancaAssinada, cienciaDaTroca, registrarCiencia } from './comum.js';
@@ -326,7 +327,16 @@ function sugestoesMultaSaida(c) {
   const usar = (valor, tipo) => ` <button type="button" class="secundario pequeno" data-usar-multa data-contrato="${c.id}" data-tipo="${tipo}" data-valor="${valor}" data-texto="${esc(R.linhaDaMultaSaida(d(), c, tipo))}">Usar ${esc(reais(valor))}</button>`;
   const deixar = ' <span class="suave">(não some as duas: vale só a maior)</span>';
   if (m) {
-    linhas.push(`<li><b>Saída antes do fim do contrato (${esc(dataBr(m.fim))})</b>: ${esc(reais(m.valor))} (3 aluguéis de ${esc(reais(m.aluguel))}, proporcional aos ${m.restam} de ${m.total} dias que faltavam${m.herdado ? `, contados desde o início do contrato original, em ${esc(dataBr(m.inicio))}: na troca de titular o prazo não recomeça` : ''}; confira a cláusula no contrato assinado). A lei dispensa esta multa se o inquilino foi transferido pelo empregador e avisou com 30 dias (Lei 8.245/91, art. 4º): nesse caso, deixe de fora e anote o motivo na descrição.${vale === 'antecipada' ? usar(m.valor, 'antecipada') : deixar}</li>`);
+    // renovado com prazo (decisão do dono de 07/12/2026, regra multa_saida_base_renovacao): a conta é sobre o prazo da renovação
+    const base = m.renovacao ? `, contados do prazo da renovação, de ${esc(dataBr(m.inicio))} a ${esc(dataBr(m.fim))}`
+      : m.herdado ? `, contados desde o início do contrato original, em ${esc(dataBr(m.inicio))}: na troca de titular o prazo não recomeça` : '';
+    // a dispensa por transferência do empregador é só para pessoa física empregada (Lei 8.245/91, art. 4º, parágrafo único)
+    const dispensa = c.inquilino_tipo === 'Pessoa jurídica (empresa)'
+      ? ' Inquilino empresa: a dispensa por transferência do empregador (Lei 8.245/91, art. 4º) não vale, é só para pessoa física empregada.'
+      : ' A lei dispensa esta multa se o inquilino (pessoa física) foi transferido pelo empregador para outra cidade e avisou com 30 dias (Lei 8.245/91, art. 4º): nesse caso, deixe de fora e anote o motivo na descrição.';
+    linhas.push(`<li><b>Saída antes do fim do contrato (${esc(dataBr(m.fim))})</b>: ${esc(reais(m.valor))} (3 aluguéis de ${esc(reais(m.aluguel))}, proporcional aos ${m.restam} de ${m.total} dias que faltavam${base}; confira a cláusula no contrato assinado).${dispensa}${vale === 'antecipada' ? usar(m.valor, 'antecipada') : deixar}</li>`);
+    const fiador = m.renovacao && R.temFiador(c) ? R.avisoFiadorDaRenovacao(d(), c, m.renovacao) : '';
+    if (fiador) linhas.push(`<li data-aviso-fiador-renovacao>${esc(fiador)}</li>`);
   }
   if (a) {
     const conta = a.modo === 'mes_inteiro' ? `1 mês de ${reais(a.mes)}` : `${reais(a.mes)} × ${a.faltaram}/${R.DIAS_AVISO_SAIDA} dias que faltaram`;
@@ -580,6 +590,8 @@ export const CADASTROS = {
       inquilino_tipo: r.inquilino_tipo || 'Pessoa física', prazo_meses: R.prazoDoContrato(d(), r),
       aluguel_bonificado: r.bonificacao === false ? null : inicialBonificado(r),
       vencimento_reserva: R.mesVencimentoDaCompetencia(r, r.reserva_competencia), vencimento_carencia: R.mesVencimentoDaCompetencia(r, r.carencia_inicio),
+      // multa e juros obrigatórios (pacote 100mil, melhoria 23): em branco no contrato antigo, a tela mostra o que já vale (o padrão)
+      multa_percentual: C.multaDoContrato(r), juros_mensal_percentual: C.jurosDoContrato(r),
       ...Object.fromEntries(R.fiadoresDoContrato(d(), r.id).flatMap((f, k) => F.CAMPOS_FIADOR.map((x) => [`fiador${k + 1}_${x.nome}`, f[x.nome] ?? null]))) }),
     conferir: conferirContrato,
     aviso: (r, q) => (!r && q && fichaDoNovoContrato(q) ? avisoDaFicha(fichaDoNovoContrato(q))
@@ -606,6 +618,7 @@ export const CADASTROS = {
       if (herdado) {
         const fonte = r || { ...anteriorHerdado, ...R.condicoesDoContrato(d(), anteriorHerdado, dados.data_entrada) };
         for (const k of CAMPOS_VALORES_HERDADOS) {
+          delete erros[k]; // travados com o valor do contrato anterior: multa e juros em branco lá continuam em branco (vale o padrão)
           if (['aluguel_bonificado', 'comprovante_reserva'].includes(k)) continue;
           dados[k] = ['bonificacao', 'cobranca_mes_seguinte'].includes(k) ? fonte[k] !== false : fonte[k] ?? null;
         }
@@ -1452,6 +1465,9 @@ export function telaFormulario(tabela, registro, q, estado) {
   }
 }
 
+/** Cadastros longos com rascunho no aparelho (o Android fecha o aplicativo ao abrir a câmera ou o WhatsApp): solicitação, fiador e cálculo final da saída. */
+export const COM_RASCUNHO = ['solicitacoes', 'fiadores', 'encerramentos'];
+
 function montarFormulario(cfg, tabela, registro, q, estado) {
   const campos = cfg.campos(registro, q);
   let valores = estado ? estado.valores : F.paraFormulario(campos, registro && cfg.valores ? cfg.valores(registro, q) : registro);
@@ -1466,8 +1482,10 @@ function montarFormulario(cfg, tabela, registro, q, estado) {
   const avisoTexto = cfg.aviso ? cfg.aviso(registro, q) : '';
   // contrato do formulário: os campos de mês de um boleto mostram o vencimento pelo cadastro dele (ligarMesesDoBoleto)
   const contratoRef = Number(tabela === 'contratos' ? registro && registro.id : (registro && registro.contrato_id) || (q && q.contrato)) || '';
+  // formulário longo: o que foi digitado fica guardado no aparelho até salvar ou desistir (melhoria 40, rascunhos.js)
+  const rascunho = COM_RASCUNHO.includes(tabela) ? ` data-rascunho-form="${esc(chaveRascunho(tabela, registro ? registro.id : 'novo', contratoRef))}"` : '';
   return `<h1>${esc(cfg.titulo(registro, q))}</h1>${avisoTexto ? `<div class="alerta info">${esc(avisoTexto)}</div>` : ''}${cfg.topo ? cfg.topo(registro, q) : ''}
-    <form class="cartao" data-form="cadastro" ${base !== null && base !== undefined ? `data-base="${base}"` : ''}${contratoRef ? ` data-contrato-ref="${contratoRef}"` : ''}>
+    <form class="cartao" data-form="cadastro" ${base !== null && base !== undefined ? `data-base="${base}"` : ''}${contratoRef ? ` data-contrato-ref="${contratoRef}"` : ''}${rascunho}>
       ${F.camposHtml(campos, valores, estado ? estado.erros : {}, { compacto: !!cfg.compacto })}${cfg.extraHtml ? cfg.extraHtml(registro, q) : ''}
       <p class="acoes" style="margin-top:16px"><button>Salvar</button><a class="botao secundario" href="${esc(cfg.voltar(registro, q))}">Voltar</a></p></form>`;
 }

@@ -7,14 +7,17 @@ import { arrumarCaixas } from './caixas.js';
 import { montarIndice } from './indice.js';
 import * as C from './calculos.js';
 import * as CA from './copia-aberta.js';
+import * as CEL from './celular.js';
 import { encaixarFaturas } from './fatura.js';
 import { esc } from './formularios.js';
 import * as N from './nuvem.js';
 import { AnexosNuvem } from './pasta-nuvem.js';
+import { CACHE_COMPARTILHADO } from './compartilhado.js';
+import { apagarRascunhoForm, apagarRascunhosDaTela, ehRascunhoForm, limparRascunhosVencidos, naoRecuperarUmaVez } from './rascunhos.js';
 import { Cofrinho, guardarCifrado } from './cofrinho.js';
 import * as R from './regras.js';
 import { TELAS, FORMULARIOS, ACOES } from './telas.js';
-import { apagarAnexosConfirmados, corrigirAnexoRenomeado, SELETOR_FORMULARIO } from './telas/comum.js';
+import { apagarAnexosConfirmados, buscarComLimite, corrigirAnexoRenomeado, SELETOR_FORMULARIO } from './telas/comum.js';
 
 export const E = {
   pasta: null, // atalho para a pasta dos dados
@@ -102,6 +105,7 @@ async function abrirSessao(u) {
  * o que ajustar; entra na fila de gravação como qualquer mudança.
  */
 function rotinaDeAbertura() {
+  limparRascunhosVencidos(); // rascunhos de formulário de mais de 7 dias (melhoria 40)
   if (!E.d || !pode(E.usuario, 'operador')) return;
   const quem = E.usuario.login;
   if (!R.rotinaDeAbertura(E.d, quem, { soConferir: true })) return;
@@ -427,6 +431,7 @@ async function verificarMudancasExternas() {
 async function conferirMudancasExternas() {
   if (E.nuvem) {
     if (document.hidden) return;
+    if (await E.nuvem.releRecusas?.().catch(() => false)) atualizarFaixa(); // recusa recebida por outra aba (melhoria 62)
     await E.nuvem.sincronizar().catch(() => {}); // aoMudar avisa
     if (E.anexos) {
       await E.anexos.enviarFila().catch(() => {});
@@ -548,19 +553,21 @@ function janelaErro(texto) {
  * Devolve os campos marcados/preenchidos da janela ({ nome: [valores] }) ao confirmar, ou null ao cancelar.
  */
 /** ``ligar(dlg)``: liga os campos da janela (ex.: botão que mostra mais campos) depois de aberta. */
-export function janela({ titulo, html, sim = 'Confirmar', nao = 'Cancelar', forte = false, ligar = null }) {
+/** ``outro`` ({ nome, texto }): um segundo botão de confirmar, depois do principal (o Enter continua no principal); clicado, a resposta traz ``nome: ['1']``. */
+export function janela({ titulo, html, sim = 'Confirmar', nao = 'Cancelar', forte = false, ligar = null, outro = null }) {
   return new Promise((resolver) => {
     const dlg = document.createElement('dialog');
     dlg.className = `janela-erro janela-pergunta${forte ? ' forte' : ''}`;
     dlg.innerHTML = `<form method="dialog">${titulo ? `<h3>${esc(titulo)}</h3>` : ''}<div class="corpo">${html}</div>
-      <div class="acoes" style="justify-content:flex-end">${nao ? `<button type="button" class="secundario" data-nao>${esc(nao)}</button>` : ''}<button value="sim" class="${forte ? 'perigo' : ''}">${esc(sim)}</button></div></form>`;
+      <div class="acoes" style="justify-content:flex-end">${nao ? `<button type="button" class="secundario" data-nao>${esc(nao)}</button>` : ''}<button value="sim" class="${forte ? 'perigo' : ''}">${esc(sim)}</button>${outro ? `<button value="sim" data-outro="${esc(outro.nome)}">${esc(outro.texto)}</button>` : ''}</div></form>`;
     let resposta = null;
     // nao: null → janela de um botão só (ex.: "Fechar")
     if (nao) dlg.querySelector('[data-nao]').addEventListener('click', () => dlg.close());
-    dlg.querySelector('form').addEventListener('submit', () => {
+    dlg.querySelector('form').addEventListener('submit', (ev) => {
       const fd = new FormData(dlg.querySelector('form'));
       resposta = {};
       for (const [k, v] of fd.entries()) (resposta[k] = resposta[k] || []).push(v);
+      if (outro && ev.submitter && ev.submitter.dataset.outro) resposta[ev.submitter.dataset.outro] = ['1'];
     });
     const fim = () => { dlg.remove(); resolver(resposta); };
     // Voltar do aparelho (ou do navegador) fecha a janela como "Cancelar", como no visualizador de anexos: a abertura põe uma
@@ -666,6 +673,38 @@ export function baixar(blob, nome) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
 }
 
+/**
+ * O aparelho manda arquivo pela lista do "Compartilhar" (celular: WhatsApp, e-mail…)? Melhoria 31, 07/12/2026: o link do
+ * o link do WhatsApp só leva texto; com isto o PDF do boleto, do recibo ou do demonstrativo vai anexado.
+ */
+export function podeCompartilharArquivo() {
+  try {
+    return !!(globalThis.navigator?.canShare && navigator.canShare({ files: [new File(['%PDF-'], 'documento.pdf', { type: 'application/pdf' })] }));
+  } catch { return false; }
+}
+
+/**
+ * Abre a lista do "Compartilhar" do aparelho com o arquivo (e o texto, quando há). Sem suporte, baixa o arquivo. O navegador só
+ * abre a lista logo depois de um toque: se o PDF demorou a ficar pronto, pede um toque de novo ("Compartilhar agora").
+ * Devolve true se a pessoa escolheu para onde mandar.
+ */
+export async function compartilharArquivo(blob, nome, texto = '') {
+  const dados = { files: [new File([blob], nome, { type: blob.type || 'application/pdf' })], title: nome, ...(texto ? { text: texto } : {}) };
+  if (!podeCompartilharArquivo() || !navigator.canShare(dados)) { baixar(blob, nome); return false; }
+  for (let vez = 0; vez < 2; vez += 1) {
+    try {
+      await navigator.share(dados);
+      return true;
+    } catch (e) {
+      if (e && e.name === 'AbortError') return false; // fechou a lista sem escolher
+      if (!(e && e.name === 'NotAllowedError') || vez) break;
+      if (!(await confirmar(`O PDF "${nome}" está pronto.`, { titulo: 'Compartilhar o PDF', sim: 'Compartilhar agora', nao: 'Só baixar' }))) break;
+    }
+  }
+  baixar(blob, nome);
+  return false;
+}
+
 const scripts = {};
 export function carregarScript(url, global) {
   if (window[global]) return Promise.resolve(window[global]);
@@ -740,6 +779,9 @@ export async function abrirNuvem() {
   E.anexos.daCopiaLocal = (partes) => (partes[0] === S.PASTA_ARQUIVOS && E.seguro?.dir ? CA.lerDaCopia(E.seguro.dir, partes.slice(1).join('/')) : null);
   E.pasta = E.anexos.raiz(); // anexos pela mesma interface da pasta do computador
   await E.anexos.carregarFila();
+  // celular: o anexo aberto fica guardado (cifrado) 7 dias para abrir sem internet; ao abrir, saem os mais velhos (melhoria 39)
+  E.anexos.recentesLigados = !!globalThis.matchMedia?.('(max-width: 760px), (hover: none) and (pointer: coarse)').matches;
+  E.anexos.limparRecentes().catch(() => {});
   // quem passou pelo login da internet (null sem internet). Não segura a abertura (com sinal fraco eram até 10 s de tela em branco,
   // com os dados já no aparelho): a resposta chega por trás e só o login com senha espera por ela (`entrar`)
   E.emailNuvem = null;
@@ -915,7 +957,7 @@ export function renovarUsuario() {
 }
 
 /** Chaves do localStorage com dado pessoal que saem ao Sair (testemunhas com CPF, anexos vistos, envio do contrato para assinar). */
-export const GUARDADOS_DO_LOGIN = (k) => k === 'testemunhas_contrato' || k === CLIPES_GUARDADOS || /^assinatura-contrato-/.test(k);
+export const GUARDADOS_DO_LOGIN = (k) => k === 'testemunhas_contrato' || k === CLIPES_GUARDADOS || /^assinatura-contrato-/.test(k) || ehRascunhoForm(k);
 /** Apaga do navegador o que `GUARDADOS_DO_LOGIN` aponta (navegador sem armazenamento: nada a apagar). */
 export function esquecerDadosDoNavegador(armazem = globalThis.localStorage) {
   try {
@@ -939,6 +981,7 @@ export async function sair() {
     await E.nuvem.sincronizar().catch(() => {});
     await E.anexos?.enviarFila().catch(() => {});
     const nada = !E.nuvem.pendentesQtd() && !(E.anexos?.fila?.length);
+    await E.anexos?.limparRecentes({ tudo: true }).catch(() => {}); // anexos abertos guardados no celular saem do aparelho
     await E.cofrinho.sair();
     if (nada) { await E.cofrinho.cru.apagar('base'); await E.cofrinho.cru.apagar('base-seq'); }
   }
@@ -947,6 +990,8 @@ export async function sair() {
   // CPF, `assinatura-contrato-<id>`; decisão do dono de 25/11/2026) e os nomes dos anexos vistos
   await esquecerSenhaDaPonte().catch(() => {});
   esquecerDadosDoNavegador();
+  // comprovante recebido pelo Compartilhar e ainda não usado (melhoria 32): sai do aparelho
+  try { await globalThis.caches?.delete(CACHE_COMPARTILHADO); } catch { /* sem cache */ }
   // na nuvem, sair também encerra o login da internet (Cloudflare Access): senão, no mesmo navegador, o /api continuaria aberto
   if (E.nuvem && typeof location !== 'undefined' && location.protocol === 'https:' && !['localhost', '127.0.0.1'].includes(location.hostname)) location.href = '/cdn-cgi/access/logout';
 }
@@ -989,7 +1034,9 @@ function atualizarFaixa() {
         + ` <button type="button" class="secundario mini" data-acao="recarregarPagina">Recarregar</button>`;
       return;
     }
-    el.innerHTML = `Dados na nuvem · ${n ? `<b>⏳ ${C.plural(n, 'mudança', 'mudanças')} esperando ${E.nuvem.online ? 'envio' : 'internet'}</b>` : (E.nuvem.online ? '✓ tudo enviado' : 'sem internet')}`
+    // há quanto tempo a mais velha espera (melhoria 61): "desde ontem 18h00" avisa que este aparelho está sem subir
+    const desde = N.esperaDesde([E.nuvem.pendentes?.[0]?.em, E.anexos?.fila?.[0]?.em].filter(Boolean).sort()[0]);
+    el.innerHTML = `Dados na nuvem · ${n ? `<b>⏳ ${C.plural(n, 'mudança', 'mudanças')} esperando ${E.nuvem.online ? 'envio' : 'internet'}${desde ? ` ${desde}` : ''}</b>` : (E.nuvem.online ? '✓ tudo enviado' : 'sem internet')}`
       + `${avisos.length ? ` · <a href="#/conflitos"><b>⚠ ${avisos.join(' e ')}</b></a>` : ''}`
       + ` · Última atualização: <b>${E.d.atualizado_em ? C.dataHoraBr(E.d.atualizado_em) : 'nenhuma ainda'}</b>${E.d.atualizado_por ? ` por <b>${esc(E.d.atualizado_por)}</b>` : ''}`;
     return;
@@ -998,7 +1045,7 @@ function atualizarFaixa() {
 }
 
 const MENU = [
-  ['#/', 'Painel', '^$|^fechamento|^pendencias|^alertas'], ['#/inquilinos', 'Inquilinos', '^inquilino|^contrato|^vistoria|^solicitacoes|^notificac|^ficha|^comunicacoes|^ressarcimentos|^envios-agendados|^aceite|^aditivo'],
+  ['#/', 'Painel', '^$|^fechamento|^pendencias|^alertas'], ['#/inquilinos', 'Inquilinos', '^inquilino|^contrato|^vistoria|^solicitacoes|^notificac|^ficha|^comunicacoes|^ressarcimentos|^dinheiro-inquilinos|^simular-saida|^envios-agendados|^aceite|^aditivo'],
   ['#/reajustes', 'Reajustes', 'reajustes'], ['#/cobrancas', 'Boletos', 'cobranca|^regua'], ['#/faturas', 'NF', 'fatura'], ['#/banco', 'Banco', '^banco'],
   ['#/imoveis', 'Imóveis', '^imove|^novo|^editar|^iptu$|^modelo-vistoria'], ['#/financeiro', 'Financeiro', '^financeiro|^gestao|^resultados|^liquido|^contas|^impostos|^inadimplencia|^garantias'],
   ['#/dados', 'Sistema', '^dados|^sistema-|^lgpd|^modelo-email|^historico|^modelos?-contrato|^modelos?-email|^regras|^backup|^empresas|^acessos|^conflitos|^pessoa|^arquivo-impresso|^pasta-'],
@@ -1059,8 +1106,53 @@ function layout(conteudo, rota) {
       <form data-form="ir" data-ir="buscar" class="busca-topo" role="search"><input name="q" type="search" maxlength="100" placeholder="Buscar…" aria-label="Buscar imóvel, inquilino, CPF, NF ou valor" value="${rota.partes[0] === 'buscar' ? esc(rota.q.q || '') : ''}"></form>
       <div class="conta">${esc(E.usuario.nome)}<br><a href="#/minha-senha">Trocar senha</a> · <a href="#" data-acao="sair">Sair</a></div>
     </header>
-    <div class="faixa nao-imprimir" id="faixa"></div>
-    <main id="conteudo" tabindex="-1"><div id="mensagens" class="nao-imprimir" role="status" aria-live="polite"></div>${conteudo}</main>`;
+    <div class="faixa nao-imprimir" id="faixa"></div>${faixaVersaoNova()}
+    <main id="conteudo" tabindex="-1"><div id="mensagens" class="nao-imprimir" role="status" aria-live="polite"></div>${conteudo}</main>
+    ${barraDoPe(atual)}`;
+}
+
+/**
+ * Barra de botões no pé da tela, só no celular (CSS, largura até 760 px), para usar com uma mão: Painel · Boletos · Inquilinos ·
+ * Buscar · Mais. "Buscar" leva ao campo de busca do topo; "Mais" abre o menu ☰ (que continua no alto). Acende como o menu.
+ */
+const PE = [['#/', 'Painel', '🏠'], ['#/cobrancas', 'Boletos', '💲'], ['#/inquilinos', 'Inquilinos', '👥']];
+function barraDoPe(atual) {
+  const acesa = (h) => { const m = MENU.find((x) => x[0] === h); return !!m && new RegExp(m[2]).test(atual); };
+  return `<nav class="barra-pe nao-imprimir" aria-label="Atalhos do celular">${PE.map(([h, t, ic]) => `<a href="${h}" class="${acesa(h) ? 'ativo' : ''}"${acesa(h) ? ' aria-current="page"' : ''}><span aria-hidden="true">${ic}</span>${t}</a>`).join('')}
+    <button type="button" data-pe="buscar"><span aria-hidden="true">🔍</span>Buscar</button><button type="button" data-pe="mais" aria-expanded="false"><span aria-hidden="true">☰</span>Mais</button></nav>`;
+}
+
+// Versão nova publicada com o aplicativo aberto (no celular ele fica aberto por dias e a troca de tela é só no endereço): ao
+// voltar ao aplicativo, confere no máximo uma vez por hora; se houver, a faixa "Versão nova de 08/12 pronta: tocar para atualizar"
+// (o toque só recarrega, ``atualizarSistema``: a cópia do aparelho fica até a nova chegar inteira).
+let versaoNova = null;
+let versaoConferidaEm = 0;
+function faixaVersaoNova() {
+  return versaoNova ? `<div class="faixa-versao nao-imprimir" id="faixa-versao"><button type="button" class="link-botao" data-acao="atualizarSistema">⟳ ${esc(CEL.textoVersaoNova(versaoNova))}</button></div>` : '';
+}
+async function conferirVersaoNova() {
+  if (!E.usuario || location.protocol === 'file:' || versaoNova || document.visibilityState === 'hidden') return;
+  const agora = Date.now();
+  if (!CEL.horaDeConferirVersao(versaoConferidaEm, agora)) return;
+  versaoConferidaEm = agora;
+  try {
+    const r = await buscarComLimite('index.html', { method: 'HEAD', cache: 'no-store', credentials: 'include' });
+    const nova = r.ok ? CEL.versaoMaisNova(document.lastModified, r.headers.get('last-modified')) : null;
+    if (!nova) return;
+    versaoNova = nova;
+    const faixa = document.getElementById('faixa');
+    if (faixa && !document.getElementById('faixa-versao')) faixa.insertAdjacentHTML('afterend', faixaVersaoNova());
+  } catch { /* sem internet: confere na próxima volta */ }
+}
+
+// Número no ícone do aplicativo instalado: boletos vencidos ainda sem baixa (recontado só quando os dados ou o dia mudam)
+let iconeContado = { dados: null, hoje: '' };
+function atualizarNumeroDoIcone() {
+  if (!E.usuario || !E.d) { iconeContado = { dados: null, hoje: '' }; CEL.marcarIcone(0); return; }
+  const hoje = C.hojeIso();
+  if (iconeContado.dados === E.d && iconeContado.hoje === hoje) return;
+  iconeContado = { dados: E.d, hoje };
+  CEL.marcarIcone(CEL.boletosVencidosSemBaixa(E.d, hoje));
 }
 
 let paginaDesenhada = null;
@@ -1204,6 +1296,7 @@ export async function mostrar(estadoForm = null) {
       montarIndice(app.querySelector('main'), pagina);
     }
     atualizarFaixa();
+    atualizarNumeroDoIcone();
     desenharMensagens();
     mensagens = [];
     try { await montarExtras(app, () => meu === desenhos); } finally { if (meu === desenhos) app.style.minHeight = ''; }
@@ -1374,7 +1467,10 @@ document.addEventListener('submit', async (ev) => {
   const alterado = !!form.dataset.alterado;
   delete form.dataset.alterado;
   try {
+    const rascunho = form.dataset.rascunhoForm;
+    if (rascunho) naoRecuperarUmaVez(rascunho); // voltou com erro: o formulário redesenhado continua o que foi digitado
     const resposta = await FORMULARIOS[form.dataset.form](form, rotaAtual());
+    if (rascunho && !(resposta && resposta.erros)) { apagarRascunhoForm(rascunho); naoRecuperarUmaVez(null); } // salvo: o rascunho sai (melhoria 40)
     if (resposta && resposta.erros) {
       // arquivo escolhido (ex.: comprovante da reserva): o redesenho do formulário o perdia sem avisar; volta ao campo novo
       const arquivos = typeof form.querySelectorAll === 'function'
@@ -1393,6 +1489,7 @@ document.addEventListener('submit', async (ev) => {
       aviso(marcarCamposComErro(), 'erro');
     }
   } catch (e) {
+    naoRecuperarUmaVez(null);
     logarErro(e);
     aviso(e.message, 'erro');
     if (botao) botao.disabled = false;
@@ -1455,7 +1552,10 @@ export async function podeSairDaTela() {
   if (!formularioAlterado()) return true;
   const sair = await confirmar('Você mudou este formulário e ainda não salvou. Se sair agora, o que foi digitado se perde.',
     { titulo: 'Sair sem salvar?', sim: 'Sair sem salvar', nao: 'Continuar aqui', forte: true });
-  if (sair) for (const f of document.querySelectorAll('[data-alterado]')) delete f.dataset.alterado;
+  if (sair) {
+    apagarRascunhosDaTela(); // desistiu: o rascunho guardado do formulário sai junto
+    for (const f of document.querySelectorAll('[data-alterado]')) delete f.dataset.alterado;
+  }
   return sair;
 }
 
@@ -1533,6 +1633,23 @@ document.addEventListener('click', async (ev) => {
     const topo = menu.closest('header.topo');
     const aberto = topo.classList.toggle('menu-aberto');
     menu.setAttribute('aria-expanded', String(aberto));
+    document.querySelector('[data-pe="mais"]')?.setAttribute('aria-expanded', String(aberto));
+    return;
+  }
+  // barra do pé (celular): "Mais" abre o menu do alto e sobe até ele; "Buscar" sobe e põe o cursor na busca do topo
+  const pe = ev.target.closest('[data-pe]');
+  if (pe) {
+    const topo = document.querySelector('header.topo');
+    if (!topo) return;
+    if (pe.dataset.pe === 'mais') {
+      const aberto = topo.classList.toggle('menu-aberto');
+      topo.querySelector('[data-menu]')?.setAttribute('aria-expanded', String(aberto));
+      pe.setAttribute('aria-expanded', String(aberto));
+      if (aberto) window.scrollTo(0, 0);
+    } else {
+      window.scrollTo(0, 0);
+      topo.querySelector('.busca-topo input')?.focus();
+    }
     return;
   }
   // IPTU's: o quadradinho do mês (sem ação) mostra o mês e o valor ao tocar (no celular não há "passar o mouse")
@@ -1685,6 +1802,7 @@ document.addEventListener('click', (ev) => {
   mostrar();
 });
 window.addEventListener('focus', verificarMudancasExternas);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') conferirVersaoNova(); });
 window.addEventListener('online', verificarMudancasExternas);
 setInterval(verificarMudancasExternas, 30000);
 

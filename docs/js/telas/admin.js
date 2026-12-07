@@ -122,6 +122,7 @@ function caixaCertificado() {
   return `<div class="cartao" id="certificado-digital"><h2>Certificado digital da empresa</h2>
     <p>Anexe o certificado A1 (.pfx ou .p12) e digite a senha: o programa do PC guarda os dois cifrados e passa a assinar os recibos e termos sozinho. Para a nota fiscal nacional (NFS-e), anexe também o certificado de cada outra empresa (outro CNPJ): ele fica junto do principal e só emite as notas dela.</p>
     <div class="alerta neutra" data-situacao-certificado role="status">Conferindo o certificado anexado…</div>
+    <div data-computadores-certificado></div>
     ${aqui ? `<div class="acoes">${botao('anexarCertificado', 'Anexar ou trocar o certificado', {}, '')} ${botao('removerCertificado', 'Remover o certificado', {}, 'perigo pequeno')}</div>
       <p class="suave">Faça no computador que vai assinar, com o programa do PC instalado. O navegador pergunta se pode abrir o programa e falar com este computador: responda Abrir e Permitir. O arquivo e a senha não vão para a nuvem nem para os backups.</p>`
     : '<p class="suave">Para anexar, trocar ou remover, abra esta tela no computador com Windows que assina (o certificado fica guardado só nele).</p>'}
@@ -141,6 +142,43 @@ function preencherSituacaoCertificado() {
     };
     colocar();
   });
+  preencherComputadoresECertificado();
+}
+
+/**
+ * Pacote 100mil (07/12/2026): quais computadores podem assinar (melhoria 65), documentos esperando a aprovação do administrador
+ * (70) e o certificado que assinou o último documento, para o administrador confirmar (66). Só na nuvem e para o administrador.
+ */
+async function preencherComputadoresECertificado() {
+  let f;
+  try { f = await AS.fila({ fresca: true }); } catch { return; }
+  const partes = [];
+  const pcs = AS.computadoresDaFila(f);
+  if (pcs.length) {
+    partes.push(`<h3>Computadores que assinam e emitem notas</h3>
+      <p class="suave">Só os autorizados recebem os documentos e as notas da fila. Computador ligado por um administrador e com o certificado entra sozinho.</p>
+      <ul>${pcs.map((x) => `<li>${esc(x.texto)} ${x.acao === 'autorizar' ? botao('autorizarComputador', 'Autorizar', { aparelho: x.aparelho, liga: '1' }, 'secundario mini', 'Autorizar este computador a assinar os documentos da empresa e a emitir as notas? Só autorize um computador da empresa que você conhece.')
+        : x.acao === 'tirar' ? botao('autorizarComputador', 'Tirar a autorização', { aparelho: x.aparelho, liga: '0' }, 'secundario mini', 'Tirar a autorização deste computador? Ele para de assinar e de emitir notas na hora. Para voltar, autorize de novo aqui.') : ''}</li>`).join('')}</ul>`);
+  }
+  const esperando = (f.pedidos || []).filter((x) => x.situacao === 'aprovacao');
+  if (esperando.length) {
+    partes.push(`<h3>Esperando a sua aprovação para assinar</h3>
+      <p class="suave">Documentos que não são recibos nem termos montados pelo sistema: o certificado assina em nome da empresa, por isso só vão ao PC com a sua aprovação.</p>
+      <ul>${esperando.map((x) => `<li>${esc(x.titulo)} <span class="suave">(pedido por ${esc(x.pedido_por || '')} em ${esc(dataHoraBr(x.pedido_em))})</span> ${botao('aprovarAssinaturaFila', 'Aprovar', { id: x.id }, 'secundario mini', `Aprovar a assinatura de "${x.titulo}" com o certificado da empresa?`)}</li>`).join('')}</ul>`);
+  }
+  const ultimo = await AS.certificadoDoUltimoAssinado(f);
+  if (ultimo && ultimo.resultado.ok) {
+    const r = ultimo.resultado;
+    const quem = `${r.nome}${r.cnpj ? `, CNPJ ${r.cnpj}` : ''}, válido até ${dataBr(r.validade)} (impressão digital ${r.impressao.slice(0, 16)}…)`;
+    partes.push(ultimo.regra.ok && !ultimo.regra.novo
+      ? `<p class="suave">Último documento assinado com o certificado confirmado: ${esc(quem)}.</p>`
+      : `<div class="alerta aviso">O último documento foi assinado com: <b>${esc(quem)}</b>. ${ultimo.regra.novo ? 'Este certificado ainda não foi confirmado' : 'Este certificado é diferente do confirmado'}: confirme se é o certificado da empresa (o sistema passa a recusar documento assinado com outro certificado do mesmo CNPJ).
+        ${botao('confirmarCertificadoAssinatura', 'Confirmar: este é o certificado da empresa', { pedido: ultimo.pedido.id }, 'secundario mini', `Confirmar que ${r.nome} (válido até ${dataBr(r.validade)}) é o certificado da empresa? Documento assinado com outro certificado deste CNPJ deixa de ir aos inquilinos até você confirmar.`)}</div>`);
+  } else if (ultimo && !ultimo.resultado.ok) {
+    partes.push(`<div class="alerta perigo">O último documento assinado pelo PC não passou na conferência: ${esc(ultimo.resultado.motivo)}. Ele não vai aos inquilinos.</div>`);
+  }
+  const el = document.querySelector('[data-computadores-certificado]');
+  if (el) el.innerHTML = partes.join('');
 }
 
 /**
@@ -365,14 +403,19 @@ const milhar = (n) => Number(n).toLocaleString('pt-BR');
  * Tamanho dos dados (pedido do dono de 17/11): o banco inteiro em MB, as tabelas com mais registros, o histórico e os anexos
  * ligados a lançamentos; o botão mede a pasta dos anexos (na nuvem numa ida, na pasta percorrendo as subpastas).
  */
+let bancoMedido = null; // o banco em que alguém apertou "Medir o tamanho" (outra gravação monta outro: volta o botão)
+/** Ação "Medir o tamanho" (Sistema): mede os bytes do banco da tela (melhoria 76: só quando pedem, 0,6 s no banco grande). */
+export const medirTamanhoDosDados = () => { bancoMedido = d(); };
+
 function caixaTamanho() {
-  const t = R.tamanhoDoBanco(d());
-  const linha = (x) => `<tr><td>${esc(x.nome)}</td><td class="n">${milhar(x.registros)}</td><td class="n">${tamanho(x.bytes)}</td></tr>`;
-  const cabeca = '<tr><th>Tabela</th><th class="n">Registros</th><th class="n">Tamanho</th></tr>';
+  const t = R.tamanhoDoBanco(d(), { bytes: bancoMedido === d() });
+  const medido = t.bytes !== null;
+  const linha = (x) => `<tr><td>${esc(x.nome)}</td><td class="n">${milhar(x.registros)}</td>${medido ? `<td class="n">${tamanho(x.bytes)}</td>` : ''}</tr>`;
+  const cabeca = `<tr><th>Tabela</th><th class="n">Registros</th>${medido ? '<th class="n">Tamanho</th>' : ''}</tr>`;
   const comDados = t.tabelas.filter((x) => x.registros);
   return `<div class="cartao" id="tamanho-dados"><h2>Tamanho dos dados</h2><div class="grade">
-      ${item('Dados (sem os anexos)', tamanho(t.bytes))}${item('Registros', milhar(t.registros))}
-      ${item('Histórico de alterações', `${milhar(t.historico.registros)} linha(s) · ${tamanho(t.historico.bytes)}`)}
+      ${item('Dados (sem os anexos)', medido ? tamanho(t.bytes) : botao('medirDados', 'Medir o tamanho', { status: 'Medindo…' }, 'secundario pequeno'))}${item('Registros', milhar(t.registros))}
+      ${item('Histórico de alterações', `${milhar(t.historico.registros)} linha(s)${medido ? ` · ${tamanho(t.historico.bytes)}` : ''}`)}
       ${item('Anexos ligados a lançamentos', milhar(t.anexos))}</div>
     <div class="rolagem"><table class="compacta">${cabeca}${comDados.slice(0, MAIORES_TABELAS).map(linha).join('') || '<tr><td colspan="3" class="suave">Nenhum registro ainda.</td></tr>'}</table></div>
     ${comDados.length > MAIORES_TABELAS ? `<details><summary class="suave">Ver as outras ${comDados.length - MAIORES_TABELAS} tabela(s)</summary><div class="rolagem"><table class="compacta">${cabeca}${comDados.slice(MAIORES_TABELAS).map(linha).join('')}</table></div></details>` : ''}

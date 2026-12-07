@@ -347,8 +347,10 @@ export const CONTRATO = [
   QUEBRA,
   // decisão do dono de 24/11/2026: a tarifa é sempre cobrada; em branco vale a de Regras do sistema (tarifa_padrao)
   campo('taxa_boleto', 'Tarifa de emissão do boleto (R$)', 'dinheiro', { ajuda: 'Em branco: a tarifa padrão de Sistema → Regras do sistema. Um valor aqui vale só para este contrato. Entra no boleto e na descrição do boleto' }),
-  campo('multa_percentual', 'Multa por atraso (%)', 'pct', { padrao: 2 }),
-  campo('juros_mensal_percentual', 'Juros por atraso (% ao mês)', 'pct', { padrao: 1 }),
+  // pacote 100mil (melhoria 23): obrigatórios no cadastro, já preenchidos com as regras multa_padrao/juros_padrao (2% e 1%);
+  // 0 digitado vale (contrato combinado sem multa). Os contratos antigos em branco continuam valendo o padrão (C.multaDoContrato)
+  campo('multa_percentual', 'Multa por atraso (%)', 'pct', { obrig: true, padrao: 2, ajuda: 'O que o contrato diz é o que o boleto cobra. Ex.: 2 → multa de R$ 36,00 num aluguel de R$ 1.800,00. Digite 0 só se foi combinado sem multa' }),
+  campo('juros_mensal_percentual', 'Juros por atraso (% ao mês)', 'pct', { obrig: true, padrao: 1, ajuda: 'Ex.: 1 → R$ 0,60 por dia de atraso num aluguel de R$ 1.800,00. Digite 0 só se foi combinado sem juros' }),
   campo('nao_cobrar_tarifa', 'Não cobrar tarifa do boleto', 'simnao', { ajuda: 'Marcado: este contrato não paga tarifa, nem a padrão de Regras do sistema' }),
   secao('Garantia'),
   campo('garantia_tipo', 'Tipo de garantia', 'opcao', { obrig: true, opcoes: GARANTIAS, ajuda: '"Fiador + depósito" são duas garantias: a Lei 8.245/91 permite só uma por contrato (art. 37, parágrafo único)' }),

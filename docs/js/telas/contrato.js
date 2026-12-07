@@ -6,8 +6,10 @@ import { siglaEmpresa } from './faturas.js';
 import { botaoDesistenciaContrato } from './fichas.js';
 import { caixaNotificacoes } from './notificacoes.js';
 import { caixaProvasContrato } from './cobranca-provas.js';
+import { caixaDinheiroParado } from './dinheiro-saida.js';
 import { janela, podeUsuario } from '../app.js';
 import * as C from '../calculos.js';
+import * as CEL from '../celular.js';
 import * as K from '../contratos.js';
 import * as DL from '../documentos-locacao.js';
 import { compBr, dataBr, pct, reais } from '../calculos.js';
@@ -15,6 +17,7 @@ import * as F from '../formularios.js';
 import { esc } from '../formularios.js';
 import * as REC from '../recibos.js';
 import * as R from '../regras.js';
+import * as CM from '../comunicados.js';
 import { caixaReservaAbatida, linkComprovante, xAnexo } from './cadastros.js';
 import { ACEITA_DOCUMENTOS, alertaArquivosFaltando, alertaDesligado, botao, buscar, caixaArquivos, caixaHistorico, classeAlerta, d, endereco, etiqueta, item, link, nomePastaContrato, opera, situacao, tabelaHistorico, ultimos } from './comum.js';
 
@@ -248,8 +251,8 @@ function caixaGarantia(c) {
   }
   if (R.temFiador(c) || fiadores.length) {
     html += `${subtitulo('Fiadores')}<table class="compacta"><tr><th>Nome</th><th>CPF / RG</th><th>Contato</th><th>Vínculo</th><th></th></tr>
-      ${fiadores.map((f) => `<tr><td><b>${esc(f.nome)}</b>${f.endereco ? `<br><span class="suave">${esc(f.endereco)}</span>` : ''}</td><td>${esc(f.cpf || '-')} / ${esc(f.rg || '-')}</td>
-        <td>${esc([f.telefone, f.email].filter(Boolean).join(' · ') || '-')}</td>
+      ${fiadores.map((f) => `<tr><td><b>${esc(f.nome)}</b>${f.endereco ? `<br><span class="suave">${CEL.linkMapa(f.endereco)}</span>` : ''}</td><td>${esc(f.cpf || '-')} / ${esc(f.rg || '-')}</td>
+        <td>${[f.telefone && CEL.linkTelefone(f.telefone, f.nome), f.email && esc(f.email)].filter(Boolean).join(' · ') || '-'}</td>
         <td class="nw">${f.data_entrada ? dataBr(f.data_entrada) : 'início do contrato'} a ${f.data_saida ? dataBr(f.data_saida) : 'fim do contrato'}</td>
         <td class="n">${opera() ? botao('excluirFiador', '×', { id: f.id }, 'x-excluir') : ''}</td></tr>`).join('')
       || `<tr><td colspan="5">${etiqueta('Nenhum fiador cadastrado', 'aviso')}</td></tr>`}</table>`;
@@ -383,7 +386,7 @@ function caixaSaida(c) {
     if (!opera()) return c.data_saida ? `<div class="cartao" id="saida"><h2>Saída em ${dataBr(c.data_saida)}</h2><p class="suave">Falta o cálculo final.</p></div>` : '';
     if (!c.data_saida) {
       const legado = c.ativo === false ? `<div class="alerta aviso">Inquilino marcado como inativo sem data de saída (antes desta mudança): informe a data de saída ou reative. ${botao('desfazerSaida', 'Reativar', { id: c.id }, 'secundario pequeno', 'Reativar o inquilino (volta a gerar boleto)?')}</div>` : '';
-      return `<div class="cartao" id="saida"><div class="cabecalho"><h2>Saída do inquilino</h2>${botao('informarSaida', 'Informar data de saída', { id: c.id }, 'botao')}</div>${legado}
+      return `<div class="cartao" id="saida"><div class="cabecalho"><h2>Saída do inquilino</h2><div class="acoes">${link(`#/simular-saida?contrato=${c.id}`, 'Simular a saída')} ${botao('informarSaida', 'Informar data de saída', { id: c.id }, 'botao')}</div></div>${legado}
         <p class="suave">1º quando o inquilino avisar: a data de saída (o boleto do último mês sai proporcional aos dias). 2º depois que ele sair: o cálculo final (garantia corrigida, débitos e leitura dos relógios, a mesma da vistoria de saída).</p></div>`;
     }
     const temVistoria = R.vistoriasDo(d(), c.id).some((v) => v.tipo === 'Saída');
@@ -573,6 +576,9 @@ function geradoresDocumentos(c, cls = 'botao secundario pequeno') {
 export function situacaoBoleto(cb, hoje = C.hojeIso()) {
   if (R.aCobrar(cb) && C.vencido(cb.vencimento, hoje)) return etiqueta('Vencida', 'perigo');
   if (R.cobertoPelaReserva(cb)) return situacao(R.QUITADO_RESERVA);
+  // descontado da garantia: em qual cálculo e por quanto, ao passar o mouse (pacote 100mil, melhoria 8; o detalhe está na página do boleto)
+  const g = R.quitadoNaSaida(cb) ? R.descontoDaGarantia(d(), cb) : null;
+  if (g) return `<span title="${esc(`${g.tipo === 'saida' ? 'No cálculo final da saída' : 'Na devolução da garantia (troca de titular)'} de ${dataBr(g.data)}${g.valor !== null ? `, por ${reais(g.valor)}` : ''}`)}">${situacao(cb.situacao)}</span>`;
   return cb.pagou_em_dia ? `<span title="Pagou até o vencimento; o banco compensou depois">${situacao(cb.situacao)}</span>` : situacao(cb.situacao);
 }
 
@@ -810,7 +816,7 @@ function caixaOutrosDocumentos(c) {
   const assinatura = (x) => {
     const ar = DL.ehNotificacaoComAr(x);
     return x.arquivo ? `${etiqueta(`${ar ? 'recebida (AR) em' : 'assinado em'} ${dataBr(x.assinado_em)}`, 'ok')}<br>${abrir(x)}${xAnexo('tirarArquivoDocumento', { id: x.id })}${prazos(x)}`
-      : `${etiqueta(ar ? 'aguardando o AR (carta com aviso de recebimento)' : 'aguardando a via assinada', 'aviso')}${opera() ? `<form data-form="anexarDocumentoLocacao" class="acoes" style="margin-top:4px"><input type="hidden" name="id" value="${x.id}">
+      : `${etiqueta(ar ? 'aguardando o AR (carta com aviso de recebimento)' : 'aguardando a via assinada', 'aviso')}${R.seloAguardando(x, C.hojeBrasilia(), { ar }) ? ` ${etiqueta(R.seloAguardando(x, C.hojeBrasilia(), { ar }), R.diasAguardandoAssinatura(x) > 7 ? 'perigo' : 'aviso')}` : ''}${opera() ? `<form data-form="anexarDocumentoLocacao" class="acoes" style="margin-top:4px"><input type="hidden" name="id" value="${x.id}">
       <input type="date" name="data" value="${C.hojeIso()}" style="width:auto" title="${ar ? 'Data do recebimento (a do AR)' : 'Data da assinatura'}">${F.atalhosData()}
       <label class="botao secundario pequeno enviar" title="${ar ? 'AR devolvido pelos Correios (PDF ou foto)' : 'Via assinada (PDF ou foto)'}"><span data-nome-escolhido>Anexar</span><input type="file" name="arquivo" accept="${ACEITA_DOCUMENTOS}" data-arquivo-doc></label>
       <button class="pequeno">${ar ? 'Anexar o AR' : 'Anexar assinado'}</button></form>` : ''}${prazos(x)}`;
@@ -841,7 +847,7 @@ function caixaAditivos(c) {
   return `<div class="cabecalho"><h3 id="aditivos">Termos aditivos</h3>${opera() ? `${link(`#/aditivo/novo?contrato=${c.id}`, 'Gerar termo aditivo')} ${link(`#/documento-gerar?contrato=${c.id}`, 'Outros documentos', 'botao secundario')}` : ''}</div>
     ${faltaTroca ?`<div class="alerta perigo">Obrigatório: termo aditivo da troca de titular (${esc(ant.inquilino_nome)} → ${esc(c.inquilino_nome)}). ${aguardando.some((a) => a.tipo === K.TIPO_ADITIVO_TROCA) ? 'Colha as assinaturas e anexe o arquivo assinado.' : `Gere o termo em ${opera() ? link(`#/aditivo/novo?contrato=${c.id}&tipo=troca`, '"Gerar termo aditivo"', '') : '"Gerar termo aditivo"'} ou registre o arquivo já assinado.`}</div>` : ''}
     ${aguardando.length ? `<div class="alerta aviso"><b>Aguardando assinatura:</b> imprima ou baixe o PDF, colha as assinaturas e anexe o arquivo assinado.
-      <div class="rolagem"><table>${aguardando.map((a) => `<tr><td class="nw">${dataBr(a.data)}</td><td>${esc(a.assunto)}</td>
+      <div class="rolagem"><table>${aguardando.map((a) => `<tr><td class="nw">${dataBr(a.data)}</td><td>${esc(a.assunto)}${R.seloAguardando(a) ? ` ${etiqueta(R.seloAguardando(a), R.diasAguardandoAssinatura(a) > 7 ? 'perigo' : 'aviso')}` : ''}</td>
       <td class="n nw">${a.tipo === K.TIPO_ADITIVO_VALOR ? `${botaoEmail('novo_valor', { contrato: c.id, aditivo: a.id }, '✉ E-mail: termo para assinar')} ` : ''}${ver(a)} ${opera() ? `${a.texto && a.tipo !== K.TIPO_ADITIVO_VALOR ? link(a.documento ? `#/documento-gerar?modelo=${a.modelo_doc}&contrato=${c.id}` : `#/aditivo/${a.id}`, 'Editar') : ''} ${botao('excluir', '×', { tabela: 'aditivos', id: a.id }, 'x-excluir', `Excluir o termo aditivo de ${dataBr(a.data)} (ainda não assinado)?`)}
         ${a.tipo === 'Troca de titular' || DL.ehProrrogacao(a) ? '' : botao('aditivoPerdido', 'Perdido', { id: a.id }, 'perigo pequeno', `Registrar o termo aditivo de ${dataBr(a.data)} como perdido (foi assinado, mas o papel se perdeu)? Passa a valer como assinado, sem o arquivo${a.dia_novo ? `: o vencimento muda para o dia ${a.dia_novo} a partir de ${dataBr(a.primeiro_vencimento)}` : ''}.${adm ? '' : ` O administrador vai analisar${a.dia_novo ? ' (a troca do dia só vale depois da confirmação)' : ''}.`}`)}` : ''}
       ${opera() ? `<form data-form="assinarAditivo" class="acoes" style="justify-content:flex-end;margin-top:4px"><input type="hidden" name="id" value="${a.id}">
@@ -910,7 +916,8 @@ export function telaContrato(c) {
   const outros = R.outrosContratosDaPessoa(d(), c, hoje).filter((x, k, l) => !daCadeia.has(x.id) && x.imovel_id !== c.imovel_id && l.findIndex((y) => y.imovel_id === x.imovel_id) === k);
   const car = R.periodoCarencia(c);
   const pj = c.inquilino_tipo === 'Pessoa jurídica (empresa)';
-  const pessoa = (pre) => esc([c[`${pre}_cpf`] && `CPF/CNPJ ${c[`${pre}_cpf`]}`, c[`${pre}_rg`] && `RG ${c[`${pre}_rg`]}`, c[`${pre}_telefone`], c[`${pre}_email`]].filter(Boolean).join(' · '));
+  // telefone que liga ao tocar (no celular; no computador abre o programa de ligação, se houver)
+  const pessoa = (pre) => [c[`${pre}_cpf`] && esc(`CPF/CNPJ ${c[`${pre}_cpf`]}`), c[`${pre}_rg`] && esc(`RG ${c[`${pre}_rg`]}`), c[`${pre}_telefone`] && CEL.linkTelefone(c[`${pre}_telefone`], c[`${pre}_nome`]), c[`${pre}_email`] && esc(c[`${pre}_email`])].filter(Boolean).join(' · ');
   // inquilino novo (até 2 meses da entrada): troca de titularidade e leitura dos relógios ficam acima dos boletos;
   // depois, vão para o fim da página, antes da saída. Ex.: entrada em 05/10/2026 → acima até 04/12/2026.
   const novo = !!c.data_entrada && hoje < C.somarMesesData(c.data_entrada, 2);
@@ -927,9 +934,10 @@ export function telaContrato(c) {
       ${opera() ? link(`#/novo/contratos?pessoa=${c.id}`, 'Novo contrato desta pessoa em outro imóvel', 'botao secundario') : ''}
       ${botaoDesistenciaContrato(c)}
       ${podeUsuario('admin') ? botao('excluir', 'Excluir', { tabela: 'contratos', id: c.id }, 'perigo') : ''}</div></div>
-    ${i ? `<div class="endereco">📍 ${esc(i.nome)} · ${esc(endereco(i))}</div>` : `<div class="alerta aviso">Sem imóvel vinculado. Use "Editar contrato" para escolher o imóvel.${R.dataApagarSemImovel(c) ? ` Se não for vinculado, este contrato será apagado em <b>${dataBr(R.dataApagarSemImovel(c))}</b>.` : ''}</div>`}
+    ${i ? `<div class="endereco">📍 ${esc(i.nome)} · ${CEL.linkMapa(endereco(i), endereco(i, ', '))}</div>` : `<div class="alerta aviso">Sem imóvel vinculado. Use "Editar contrato" para escolher o imóvel.${R.dataApagarSemImovel(c) ? ` Se não for vinculado, este contrato será apagado em <b>${dataBr(R.dataApagarSemImovel(c))}</b>.` : ''}</div>`}
     ${c.ativo === false ? `<div class="alerta info">Inquilino inativo: não gera boleto.</div>` : ''}
     ${alertaArquivosFaltando(c.id)}
+    ${alertaTrocaDeContato(c)}
     ${i && R.geraNf(c) && R.contratoAtivo(c, hoje) && !R.participacoesDo(d(), i.id).length ? `<div class="alerta aviso"><b>Imóvel sem empresa que emite a NF.</b> Os boletos saem normalmente, mas não dá para numerar a NF dos pagamentos até definir a empresa (e o percentual) ${link(`#/imovel/${i.id}?ir=empresas`, 'na página do imóvel')}.</div>` : ''}
     ${R.geraNf(c) ? '' : `<div class="alerta controle"><b>Boleto de controle.</b> Este inquilino ${AVISO_CONTROLE} ${opera() ? botao('alternarNf', 'Passar a emitir NF', { id: c.id }, 'secundario pequeno', 'Este inquilino passa a emitir NF e a contar nos resultados?') : ''}</div>`}
     ${selosContrato(c)}
@@ -946,10 +954,10 @@ export function telaContrato(c) {
     ${caixaAlertasDesligados(c, hoje, alertasDoContrato)}
     <div class="cartao"><h2>Identificação e contato</h2><div class="grade">
       ${item(pj ? 'Nome da empresa' : 'Nome', `<b>${esc(c.inquilino_nome || '-')}</b>`)}
-      ${item('Telefone', `${esc(c.inquilino_telefone || '-')}${c.inquilino_whatsapp && tel ? ` <a class="etiqueta ok" target="_blank" rel="noopener" href="https://wa.me/${tel.length <= 11 ? `55${tel}` : tel}">WhatsApp</a>` : ''}`)}
+      ${item('Telefone', `${CEL.linkTelefone(c.inquilino_telefone, c.inquilino_nome)}${c.inquilino_whatsapp && tel ? ` <a class="etiqueta ok" target="_blank" rel="noopener" href="https://wa.me/${tel.length <= 11 ? `55${tel}` : tel}">WhatsApp</a>` : ''}`)}
       ${item('E-mail', c.inquilino_email ? `<a href="mailto:${esc(c.inquilino_email)}">${esc(c.inquilino_email)}</a>` : '-')}
       ${item('CPF / CNPJ', esc(c.inquilino_cpf || '-'))}${item('RG', esc(c.inquilino_rg || '-'))}
-      ${c.responsavel_nome ? item('Outro contato', esc([c.responsavel_nome, c.responsavel_telefone, c.responsavel_email].filter(Boolean).join(' · '))) : ''}</div>
+      ${c.responsavel_nome ? item('Outro contato', [esc(c.responsavel_nome), c.responsavel_telefone && CEL.linkTelefone(c.responsavel_telefone, c.responsavel_nome), c.responsavel_email && esc(c.responsavel_email)].filter(Boolean).join(' · ')) : ''}</div>
       ${pj ? `<h3>Representante da empresa</h3>${c.representante_nome ? `<p><b>${esc(c.representante_nome)}</b>${c.representante_cargo ? ` (${esc(c.representante_cargo)})` : ''} · ${pessoa('representante')}</p>` : '<div class="alerta aviso">Empresa sem representante cadastrado. Use "Editar contrato".</div>'}` : ''}
       ${c.solidario_nome ? `<h3>Inquilino solidário</h3><p><b>${esc(c.solidario_nome)}</b> · ${pessoa('solidario')}</p><p class="suave">O boleto sai no nome do inquilino principal.</p>` : ''}</div>
     <div class="cartao"><h2>Contrato e valores</h2><div class="grade">
@@ -995,6 +1003,24 @@ export function telaContrato(c) {
     ${caixaDocumentos(c)}
     ${caixaArquivos('contrato', c.id, `Arquivos do inquilino · 📁 ${c.pasta || nomePastaContrato(c)}`, 'arquivos', 'Fichas cadastrais, Documentos de Identificação, Consulta Serasa, Contra Vistorias')}
     ${novo ? '' : contas}
+    ${caixaDinheiroParado(c)}
     ${caixaSaida(c)}
     ${caixaHistorico(`Histórico deste inquilino${historicoIds.size > 1 ? ' e dos contratos ligados' : ''}`, tabelaHistorico(ultimos((h) => historicoIds.has(h.contrato_id), 80)))}`;
+}
+
+/**
+ * Contato trocado pelo link do comunicado (pacote 100mil, melhoria 68): a equipe vê na página do inquilino, por 90 dias, o
+ * e-mail e o celular de antes e se o e-mail antigo foi avisado (golpe do boleto com o link encaminhado).
+ */
+function alertaTrocaDeContato(c) {
+  const trocas = CM.trocasDeContatoPeloLink(d(), c.id);
+  if (!trocas.length) return '';
+  const linha = (t) => {
+    const partes = [];
+    if (t.email_trocado) partes.push(`e-mail de <b>${esc(t.email_antes)}</b> para <b>${esc(t.email_novo)}</b>`);
+    if (t.telefone_novo && String(t.telefone_antes || '').replace(/\D/g, '').replace(/^55/, '') !== String(t.telefone_novo).replace(/\D/g, '').replace(/^55/, '')) partes.push(`celular de <b>${esc(t.telefone_antes || '(sem celular)')}</b> para <b>${esc(t.telefone_novo)}</b>`);
+    const aviso = t.email_trocado ? (t.aviso_antigo_em ? ' O e-mail antigo foi avisado da troca.' : ' O aviso ao e-mail antigo não saiu: confirme a troca com a pessoa por telefone.') : '';
+    return `<li>${esc(t.nome)}: ${partes.join(' e ') || 'contatos'} pelo link do comunicado "${esc(t.titulo)}" em ${esc(C.dataHoraBr(t.em))}.${aviso}</li>`;
+  };
+  return `<div class="alerta aviso"><b>Contato trocado pelo link de confirmação.</b> Se a pessoa disser que não pediu a troca, volte o contato no cadastro e mande os boletos e as NFs de novo para o contato certo.<ul>${trocas.map(linha).join('')}</ul></div>`;
 }

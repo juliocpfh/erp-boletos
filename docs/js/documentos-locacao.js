@@ -91,7 +91,8 @@ export function registrarDocumento(d, contratoId, { tipo, modelo, valores = {}, 
   if (!def || !modelo) throw new C.ErroUsuario('Modelo de documento não encontrado.');
   const campos = Object.fromEntries(def.campos.map(([k]) => [k, String(valores[k] ?? '').trim()]));
   const dataDoc = C.dataValida(data, C.hojeIso());
-  const base = { contrato_id: c.id, imovel_id: c.imovel_id || null, documento: tipo, data: dataDoc, campos, modelo_doc: modelo.id, texto: String(modelo.texto || ''), fim: fim || null };
+  // gerado_em (pacote 100mil, melhoria 28): o dia em que foi gerado, para o selo "aguardando a assinatura há X dias"
+  const base = { contrato_id: c.id, imovel_id: c.imovel_id || null, documento: tipo, data: dataDoc, campos, modelo_doc: modelo.id, texto: String(modelo.texto || ''), fim: fim || null, gerado_em: C.hojeBrasilia() };
   if (ehTermoAditivo(tipo)) {
     const pendente = termoAguardando(d, c.id, tipo);
     const numero = Number(campos.numero_aditivo) > 0 ? Math.trunc(Number(campos.numero_aditivo)) : (pendente && pendente.numero) || R.proximoNumeroAditivo(d, c);

@@ -41,6 +41,16 @@ function textoGarantia(tipo, valor, meses, bonificacao = true) {
   return 'sem garantia';
 }
 
+/**
+ * Algum fiador é casado ou vive em união estável (o cônjuge ou companheiro também assina a fiança)? Pacote 100mil, melhoria 24:
+ * o e-mail dizia sempre "o fiador e o cônjuge dele também assinam". Sem fiador cadastrado ainda: true (como antes, por cautela).
+ * Ex.: fiador solteiro → false ("o fiador também assina"); casado, ou com o nome do cônjuge no cadastro → true.
+ */
+export function fiadorCasado(d, c, f) {
+  const lista = c ? K.fiadoresDaTroca(d, c) : f ? R.fiadoresDaFicha(f) : [];
+  return !lista.length || lista.some((x) => ['Casado(a)', 'União estável'].includes(x.estado_civil) || !!x.nome_conjuge);
+}
+
 const condicoesDaGarantia = (tipo) => ({
   caucao: tipo === 'Caução', deposito: ['Depósito garantia', 'Fiador + depósito'].includes(tipo),
   dinheiro: ['Caução', 'Depósito garantia', 'Fiador + depósito'].includes(tipo), fiador: ['Fiador', 'Fiador + depósito'].includes(tipo),
@@ -274,6 +284,7 @@ export function dadosDoEmail(d, alvo, respostas = {}, hoje = C.hojeIso()) {
     link: !!linkDaFicha(f, 'interessado', hoje).url, link_fiador: fiadoresLink.length > 0,
     garantia_depositada: !!c && REC.reciboDisponivel(d, 'garantia', { contrato: c }).ok,
     varios_fiadores: !!f && R.fiadoresDaFicha(f).length > 1,
+    fiador_casado: fiadorCasado(d, c, f),
     devolucao: !!(f && f.devolucao_data),
     ...condicoesDoTermo(f),
   };

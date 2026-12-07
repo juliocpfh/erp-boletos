@@ -168,13 +168,55 @@ function blocosDoContrato(d, c) {
 export function clausulaCitada(d, c, chave, blocos = blocosDoContrato(d, c)) {
   const cl = CLAUSULAS[chave];
   if (!cl) return '';
-  for (const b of blocos) {
-    const t = (b.runs || []).map((r) => r.t).join('');
-    if (!cl.busca.test(t)) continue;
-    const n = cl.item ? /^\s*(\d+)\./.exec(t) : /^CLÁUSULA (\d+)ª/.exec(t);
-    if (n) return `${cl.item ? 'item' : 'cláusula'} ${n[1]}${cl.item ? '' : 'ª'} do contrato`;
+  // pacote 100mil (melhoria 26): o número guardado quando o contrato foi gerado (o modelo pode ter mudado depois da assinatura)
+  const g = clausulasGuardadas(d, c);
+  if (g && g.numeros && Number(g.numeros[chave]) > 0) return `${cl.item ? 'item' : 'cláusula'} ${g.numeros[chave]}${cl.item ? '' : 'ª'} do contrato${C.dataValida(g.data) ? ` de ${C.dataBr(g.data)}` : ''}`;
+  const n = numerosDasClausulas(blocos)[chave];
+  return n ? `${cl.item ? 'item' : 'cláusula'} ${n}${cl.item ? '' : 'ª'} do contrato` : cl.sem;
+}
+
+/**
+ * Número de cada cláusula citada pelas notificações no texto montado do contrato: { multa: 9, obra: 7, finalidade: 1, ... }
+ * (só as achadas). Guardado no contrato quando ele é gerado (`contratos.clausulas_contrato`, telas/acoes.js).
+ */
+export function numerosDasClausulas(blocos) {
+  const out = {};
+  for (const [chave, cl] of Object.entries(CLAUSULAS)) {
+    for (const b of blocos || []) {
+      const t = (b.runs || []).map((r) => r.t).join('');
+      if (!cl.busca.test(t)) continue;
+      const n = cl.item ? /^\s*(\d+)\./.exec(t) : /^CLÁUSULA (\d+)ª/.exec(t);
+      if (n) { out[chave] = Number(n[1]); break; }
+    }
   }
-  return cl.sem;
+  return out;
+}
+
+/**
+ * Cláusulas guardadas do contrato gerado: as dele ou, na troca de titular (o contrato continua o mesmo), as do anterior.
+ * { data, modelo, numeros } ou null (contrato gerado antes de 07/12/2026: vale o modelo de hoje).
+ */
+export function clausulasGuardadas(d, c) {
+  const vistos = new Set();
+  for (let x = c; x && !vistos.has(x.id); x = R.contratoHerdado(d, x)) {
+    vistos.add(x.id);
+    if (x.clausulas_contrato && x.clausulas_contrato.numeros) return x.clausulas_contrato;
+  }
+  return null;
+}
+
+/**
+ * Guarda no contrato os números das cláusulas do texto gerado (impresso, PDF ou Word), até o contrato assinado ser anexado:
+ * depois dele, o número fica o do assinado. Devolve true se gravou. ``data``: a data do contrato (a da assinatura no texto).
+ */
+export function guardarClausulas(d, contratoId, { blocos, modelo, data }, usuario) {
+  const c = R.buscar(d, 'contratos', contratoId);
+  if (!c || R.documentoEntrada(d, c, 'doc_contrato_em')) return false;
+  const numeros = numerosDasClausulas(blocos);
+  const novo = { data: C.dataValida(data) ? data : null, modelo: modelo ?? null, numeros };
+  if (JSON.stringify(c.clausulas_contrato || null) === JSON.stringify(novo)) return false;
+  R.atualizar(d, 'contratos', c.id, { clausulas_contrato: novo }, usuario, `${c.inquilino_nome}: números das cláusulas do contrato gerado guardados (citados nas notificações)`);
+  return true;
 }
 
 /**

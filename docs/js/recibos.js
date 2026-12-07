@@ -11,6 +11,7 @@
 // - Receber as chaves não dá quitação: o locatário responde pelo estado do imóvel e pelos débitos até a entrega (Lei 8.245/91,
 //   art. 23, III); a vistoria de saída e o acerto final vêm depois (revisão jurídica, B3 e B4).
 // - Documentos pessoais da ficha reprovada são apagados; os comprovantes de dinheiro ficam (LGPD, art. 16, I).
+import * as AS from './acerto-saida.js';
 import * as C from './calculos.js';
 import * as K from './contratos.js';
 import * as CR from './config-regras.js';
@@ -377,7 +378,8 @@ export function montarRecibo(d, tipo, alvo, hoje = C.hojeIso()) {
   const enc = R.encerramentoDo(d, c.id);
   const vist = K.resultadoVistoriaSaida(d, c);
   const solidario = c.solidario_nome ? pessoa(c.solidario_nome, c.solidario_cpf ? `${K.rotuloDocumento(c.solidario_cpf)} ${c.solidario_cpf}` : '') : '';
-  const tabela = linhasDoAcerto(enc, { quitacao: true });
+  // cada boleto descontado da garantia com as partes dele (aluguel, IPTU, multa…; pacote 100mil, melhoria 11, 07/12/2026)
+  const tabela = linhasDoAcerto(enc, { quitacao: true, detalhe: AS.detalheDosDescontados(d, enc) });
   const pagamento = enc.saldo > 0 ? `Em ${C.dataBr(enc.garantia_devolvida_em)}, a LOCADORA devolveu ao LOCATÁRIO o saldo de ${K.valorComExtenso(enc.saldo)}, conforme o comprovante bancário anexo.`
     : enc.saldo < 0 ? `Em ${C.dataBr(enc.garantia_devolvida_em)}, o LOCATÁRIO pagou à LOCADORA o saldo de ${K.valorComExtenso(-enc.saldo)}.`
       : 'Não há saldo a devolver nem a pagar.';
@@ -404,8 +406,10 @@ export function montarRecibo(d, tipo, alvo, hoje = C.hojeIso()) {
  * Os reparos pagos pelo FCI e o que passou dele também saem do saldo, senão a conta não fecha. Ex.: garantia corrigida
  * R$ 5.940,00, FCI R$ 1.200,00, reparos R$ 800,00, débitos R$ 1.000,00 → 5.940 + 1.200 − 800 − 1.000 = saldo R$ 5.340,00.
  * ``quitacao``: rótulos do termo (saldo já devolvido ou pago); sem ela, os do e-mail (a devolver / a pagar).
+ * ``detalhe``: partes de cada boleto descontado, pela linha dele (``AS.detalheDosDescontados``), logo abaixo da linha. Ex.:
+ * "Aluguel 11/2026 em aberto: R$ 1.808,50 (…)" e, abaixo, "Aluguel: R$ 2.000,00", "(-) Bonificação (pago em dia): -R$ 200,00"…
  */
-export function linhasDoAcerto(enc, { quitacao = false } = {}) {
+export function linhasDoAcerto(enc, { quitacao = false, detalhe = {} } = {}) {
   if (!enc) return [];
   const tabela = [];
   if (enc.garantia_valor > 0) {
@@ -417,7 +421,10 @@ export function linhasDoAcerto(enc, { quitacao = false } = {}) {
   const danosAlem = Math.max((enc.fci_danos || 0) - (enc.fci_usado || 0), 0);
   if (danosAlem > 0) tabela.push(['(-) Reparos além do FCI', C.reais(danosAlem)]);
   tabela.push([quitacao ? '(-) Débitos descontados' : '(-) Débitos', C.reais(enc.debitos || 0)]);
-  for (const l of String(enc.debitos_descricao || '').split(/\n+/).map((x) => x.trim()).filter(Boolean)) tabela.push([`   ${l}`, '']);
+  for (const l of String(enc.debitos_descricao || '').split(/\n+/).map((x) => x.trim()).filter(Boolean)) {
+    tabela.push([`   ${l}`, '']);
+    for (const [rotulo, valor] of detalhe[l] || []) tabela.push([`      ${rotulo}`, valor < 0 ? `-${C.reais(-valor)}` : C.reais(valor)]);
+  }
   linhasDosCreditos(enc, tabela);
   const saldo = quitacao ? (enc.saldo >= 0 ? '= Saldo devolvido ao locatário' : '= Saldo pago pelo locatário') : `= Saldo ${enc.saldo >= 0 ? 'a devolver' : 'a pagar'}`;
   tabela.push([saldo, C.reais(Math.abs(enc.saldo || 0))]);

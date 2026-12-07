@@ -9,6 +9,7 @@ import * as CR from './config-regras.js';
 import * as F from './formularios.js';
 import * as M from './mapa-c6.js';
 import { textoAtualizadoDoModelo } from './modelos-contrato.js';
+import { TIPOS_DOCUMENTO } from './modelos-documentos.js';
 
 export const TABELAS = {
   imoveis: 'Imóvel', contratos: 'Inquilino / contrato', correcoes: 'Correção de aluguel', seguros: 'Seguro',
@@ -365,7 +366,37 @@ export function removerDaLista(d, nome, valor, usuario) {
 // --------------------------------------------------------------------------
 // Gravação com histórico
 // --------------------------------------------------------------------------
-export const buscar = (d, tabela, id) => d[tabela].find((r) => r.id === Number(id));
+/**
+ * Registro de uma tabela pelo código. Tabela grande (10.800 boletos, 10.000 NFs): o lugar de cada código fica guardado só até
+ * o fim desta rodada do código (como ``boletosDoContrato``) e é conferido a cada uso (o registro naquele lugar tem de ter o
+ * código pedido); não achou ou o lugar mudou, procura na lista inteira como antes. Pacote de 06/12/2026, melhoria 75: gerar
+ * os boletos do mês e numerar as NFs passavam a maior parte do tempo aqui.
+ */
+const lugaresDosCodigos = new WeakMap();
+const TABELA_GRANDE = 64;
+export const buscar = (d, tabela, id) => {
+  const lista = d[tabela];
+  const n = Number(id);
+  if (lista.length < TABELA_GRANDE) return lista.find((r) => r.id === n);
+  let ix = lugaresDosCodigos.get(lista);
+  if (!ix) {
+    const m = new Map();
+    for (let i = 0; i < lista.length; i += 1) { const r = lista[i]; if (r && !m.has(r.id)) m.set(r.id, i); }
+    ix = m;
+    lugaresDosCodigos.set(lista, m);
+    queueMicrotask(() => { if (lugaresDosCodigos.get(lista) === m) lugaresDosCodigos.delete(lista); });
+  }
+  const i = ix.get(n);
+  if (i !== undefined && lista[i] && lista[i].id === n) return lista[i];
+  const r = lista.find((x) => x.id === n);
+  if (r) lugaresDosCodigos.delete(lista); // o lugar mudou (exclusão, registro posto por fora): refeito na próxima busca
+  return r;
+};
+/** Registro incluído no fim da lista (``inserir``): o lugar dele entra no guardado, se houver. */
+function lugarDoNovo(lista, r) {
+  const ix = lugaresDosCodigos.get(lista);
+  if (ix && !ix.has(r.id) && lista[lista.length - 1] === r) ix.set(r.id, lista.length - 1);
+}
 
 function vinculos(d, tabela, r) {
   if (tabela === 'imoveis') return { imovel_id: r.id };
@@ -429,9 +460,26 @@ export function destinosParaHistorico(de, para) {
  * fora, backup antigo) ou não há `seq`, o seguinte ao maior código da tabela. Laço simples: `Math.max(...lista)` estourava a
  * pilha com tabela muito grande (item 45).
  */
+// Maior código de cada lista grande, guardado só até o fim desta rodada do código e enquanto o tamanho for o mesmo (melhoria 75:
+// cada boleto ou NF incluído percorria a lista inteira). ``inserir`` acompanha; ``excluir`` o esquece.
+const maioresCodigos = new WeakMap();
+function maiorCodigo(lista) {
+  let x = maioresCodigos.get(lista);
+  if (!x || x.n !== lista.length) {
+    let maior = 0;
+    for (const r of lista) if (r && r.id > maior) maior = r.id;
+    x = { n: lista.length, maior };
+    maioresCodigos.set(lista, x);
+    const guardado = x;
+    queueMicrotask(() => { if (maioresCodigos.get(lista) === guardado) maioresCodigos.delete(lista); });
+  }
+  return x.maior;
+}
 function proximoCodigo(d, tabela) {
   const lista = d[tabela] || [];
   const seguinte = Number(d.seq[tabela]) > 0 ? Number(d.seq[tabela]) + 1 : 0;
+  // código acima do maior da lista: livre, sem percorrer a lista
+  if (seguinte && lista.length >= TABELA_GRANDE && seguinte > maiorCodigo(lista)) return seguinte;
   if (seguinte && !lista.some((r) => r.id === seguinte)) return seguinte;
   let maior = Number(d.seq[tabela]) || 0;
   for (const r of lista) if (r.id > maior) maior = r.id;
@@ -486,6 +534,13 @@ export function inserir(d, tabela, dados, usuario, descricao, { historico = true
   d.seq[tabela] = proximoCodigo(d, tabela);
   const r = { id: d.seq[tabela], ...dados };
   d[tabela].push(r);
+  lugarDoNovo(d[tabela], r);
+  const mx = maioresCodigos.get(d[tabela]);
+  if (mx && mx.n === d[tabela].length - 1) { mx.n += 1; if (r.id > mx.maior) mx.maior = r.id; }
+  if (tabela === 'faturas') {
+    const ix = origensDasFaturas.get(d.faturas);
+    if (ix && ix.n === d.faturas.length - 1) { faturaNaOrigem(ix.m, r); ix.n += 1; } else origensDasFaturas.delete(d.faturas);
+  }
   if (tabela === 'cobrancas') indiceBoletosMudou(d, r, 1);
   if (tabela === 'contratos') CR.lembrarContrato(r);
   if (historico) registrar(d, usuario, 'Inclusão', tabela, r.id, descricao, visivel(dados), vinculos(d, tabela, r));
@@ -505,6 +560,7 @@ export function atualizar(d, tabela, id, dados, usuario, descricao) {
   if (Object.keys(mudancas).length) {
     Object.assign(r, dados);
     if (tabela === 'cobrancas' && 'contrato_id' in mudancas) indiceBoletos.delete(d.cobrancas);
+    if (tabela === 'faturas' && ('origem_tipo' in mudancas || 'origem_id' in mudancas)) origensDasFaturas.delete(d.faturas);
     if (tabela === 'contratos' && 'perfil_regras_id' in mudancas) CR.lembrarContrato(r);
     const det = Object.fromEntries(Object.entries(mudancas).filter(([k]) => !OCULTOS.has(k)).map(([k, m]) => [k, (tabela === 'comunicados' || tabela === 'mensagens') && k === 'destinos'
       ? destinosParaHistorico(m.de, m.para) : { de: semPeso(tabela, k, m.de), para: semPeso(tabela, k, m.para) }]));
@@ -619,12 +675,16 @@ export function desfazerAlteracoes(d, itens, usuario) {
   const mudados = [];
   // o que pode ser desfeito é calculado uma vez; só muda para o mesmo campo do mesmo registro (desfeita a última, a anterior
   // passa a poder): refeito apenas quando o item seguinte é de um campo já desfeito nesta leva
-  let pode = alteracoesDesfaziveis(d);
+  // só as linhas a partir da mais antiga pedida (o resultado para elas é o mesmo de olhar o histórico inteiro, ``alteracoesDesfaziveis``)
+  let desde = Infinity;
+  for (const i of porIndice.keys()) if (i < desde) desde = i;
+  if (!Number.isFinite(desde) || desde < 0) desde = 0;
+  let pode = alteracoesDesfaziveis(d, desde);
   const desfeitosAgora = new Set();
   for (const i of [...porIndice.keys()].sort((a, b) => b - a)) {
     const h = d.historico[i];
     const chaveDe = (k) => `${h.tabela}:${h.registro_id}:${k}`;
-    if (h && porIndice.get(i).some((k) => desfeitosAgora.has(chaveDe(k)))) pode = alteracoesDesfaziveis(d);
+    if (h && porIndice.get(i).some((k) => desfeitosAgora.has(chaveDe(k)))) pode = alteracoesDesfaziveis(d, desde);
     const r = h ? buscar(d, h.tabela, h.registro_id) : null;
     for (const k of porIndice.get(i)) {
       const motivo = h && h.detalhes && h.detalhes[k] ? motivoNaoDesfazer(d, h.tabela, r, k, h.detalhes[k].de) : null;
@@ -656,13 +716,30 @@ const CODIGO_DE = { contrato_id: 'contratos', herdado_de: 'contratos', contrato_
 const nomeCurto = (r) => (r ? r.inquilino_nome || r.nome || r.descricao || r.seguradora || null : null);
 
 /**
+ * Cópia do banco para a prévia do Desfazer sem copiar tudo de uma vez (melhoria 77: ``structuredClone`` do banco grande levava
+ * 0,9 s a cada clique). O histórico é copiado raso (as linhas antigas nunca mudam; a prévia só acrescenta) e cada outra parte
+ * só é copiada na primeira vez em que a prévia a usa. O banco ``d`` nunca muda.
+ */
+export function copiaParaPrevia(d) {
+  const copia = {};
+  for (const k of Object.keys(d)) {
+    const v = d[k];
+    if (k === 'historico' && Array.isArray(v)) { copia[k] = v.slice(); continue; }
+    if (!v || typeof v !== 'object') { copia[k] = v; continue; }
+    const fixar = (x) => { Object.defineProperty(copia, k, { value: x, writable: true, enumerable: true, configurable: true }); return x; };
+    Object.defineProperty(copia, k, { enumerable: true, configurable: true, get: () => fixar(structuredClone(v)), set: fixar });
+  }
+  return copia;
+}
+
+/**
  * O que o Desfazer faria, em palavras, sem mudar nada (item 39): { campos, boletos }. `aplicar(copia, itens)` desfaz numa
  * cópia do banco do mesmo jeito que a tela (com o recálculo dos boletos em aberto). Ex.: campos = ["Inquilino de Ana · Aluguel
  * inicial: R$ 2.100,00 → R$ 2.000,00"], boletos = ["Boleto 12/2026 de Ana: R$ 2.100,00 → R$ 2.000,00"]. Lança os mesmos erros
  * do Desfazer (campo preso, pago pelo banco…), antes de qualquer pergunta.
  */
 export function previaDoDesfazer(d, itens, aplicar, { rotuloCampo = (k) => k, valorTexto = (k, v) => String(v) } = {}) {
-  const copia = structuredClone(d);
+  const copia = copiaParaPrevia(d);
   const antes = new Map(d.cobrancas.map((cb) => [cb.id, cb]));
   aplicar(copia, itens);
   const texto = (k, v) => {
@@ -681,6 +758,9 @@ export function previaDoDesfazer(d, itens, aplicar, { rotuloCampo = (k) => k, va
   }
   const doContrato = (cb) => nomeCurto(buscar(copia, 'contratos', cb.contrato_id)) || nomeCurto(buscar(d, 'contratos', cb.contrato_id)) || `contrato nº ${cb.contrato_id}`;
   const boletos = [];
+  // o Desfazer nem olhou os boletos (ex.: seguradora de uma apólice): nenhum mudou, e a lista não precisa ser copiada
+  const naoUsados = Object.getOwnPropertyDescriptor(copia, 'cobrancas');
+  if (naoUsados && naoUsados.get) return { campos, boletos };
   const ficaram = new Set();
   for (const cb of copia.cobrancas) {
     ficaram.add(cb.id);
@@ -697,8 +777,13 @@ export function excluir(d, tabela, id, usuario, descricao) {
   const i = d[tabela].findIndex((r) => r.id === Number(id));
   if (i < 0) return;
   const [r] = d[tabela].splice(i, 1);
+  lugaresDosCodigos.delete(d[tabela]);
+  if (tabela === 'faturas') origensDasFaturas.delete(d.faturas);
   if (tabela === 'cobrancas') indiceBoletosMudou(d, r, -1);
-  registrar(d, usuario, 'Exclusão', tabela, r.id, descricao, visivel(r), vinculos(d, tabela, r));
+  // a imagem do QR Code do Pix não vai para o histórico (melhoria 81, como em ``atualizar``): boleto não volta pelo Histórico
+  const det = visivel(r);
+  if (det.banco) det.banco = semPeso(tabela, 'banco', det.banco);
+  registrar(d, usuario, 'Exclusão', tabela, r.id, descricao, det, vinculos(d, tabela, r));
   if (tabela === 'cobrancas') soltarDoBoletoExcluido(d, r.id, usuario);
 }
 
@@ -1506,7 +1591,7 @@ export function realocarReserva(d, contrato, usuario) {
 
 /** O mesmo que ``realocarReserva``, devolvendo os ids dos boletos que mudaram. */
 function realocar(d, contrato, usuario) {
-  const abertos = d.cobrancas.filter((cb) => cb.contrato_id === contrato.id && !cb.data_pagamento && !emAcordo(cb) && !ehBoletoAvulso(cb))
+  const abertos = boletosDoContrato(d, contrato.id).filter((cb) => cb.contrato_id === contrato.id && !cb.data_pagamento && !emAcordo(cb) && !ehBoletoAvulso(cb))
     .sort((a, b) => a.competencia.localeCompare(b.competencia));
   const livres = new Set(abertos.map((cb) => cb.id));
   const mudaram = [];
@@ -1537,7 +1622,7 @@ function realocar(d, contrato, usuario) {
  * { boletos: [{ cobranca, valor, descricao, sobra, entrou }] (os que podem mudar), sobra, de (mês do boleto de onde veio a sobra) }.
  */
 function planoDosRessarcimentos(d, contrato) {
-  const boletos = d.cobrancas.filter((cb) => cb.contrato_id === contrato.id && !ehBoletoAvulso(cb))
+  const boletos = boletosDoContrato(d, contrato.id).filter((cb) => cb.contrato_id === contrato.id && !ehBoletoAvulso(cb))
     .sort((a, b) => a.competencia.localeCompare(b.competencia) || a.id - b.id);
   const plano = [];
   let sobra = 0;
@@ -2194,6 +2279,63 @@ export function gerarCobrancas(d, comp, usuario) {
 }
 
 /**
+ * Boleto que ficou em R$ 0,00 sem ser pela reserva (pacote 100mil, melhoria 6): o ressarcimento ou o ajuste do mês do tamanho do
+ * boleto. Devolve o texto do aviso, ou '' (boleto com valor, pago, em acordo, descontado da garantia, em carência ou zerado pela
+ * reserva, que já tem o aviso dela). Ex.: boleto de R$ 1.808,50 e ressarcimento de R$ 2.500,00 → "O boleto de 11/2026 de Ana
+ * ficou em R$ 0,00 por causa do ressarcimento de R$ 2.500,00: confira."
+ */
+export function motivoBoletoZerado(d, cb) {
+  if (!cb || boletoTravado(cb) || cb.situacao === 'Carência' || ehBoletoAvulso(cb)) return '';
+  const t = totais(cb);
+  if (t.a_pagar_pontual > 0 || t.total_pontual > 0) return ''; // com valor, ou zerado só pela reserva
+  const porque = [(cb.ressarcimento || 0) > 0 && `do ressarcimento de ${C.reais(cb.ressarcimento)}`, (cb.outros || 0) < 0 && `do ajuste de −${C.reais(-cb.outros)}`].filter(Boolean);
+  const c = buscar(d, 'contratos', cb.contrato_id);
+  return `O boleto de ${C.compBr(cb.competencia)}${c ? ` de ${c.inquilino_nome}` : ''} ficou em R$ 0,00${porque.length ? ` por causa ${porque.join(' e ')}` : ''}: confira.`;
+}
+
+/**
+ * Resumo dos boletos gerados (pacote 100mil, melhoria 5): só os que mudaram em relação ao boleto do mês anterior do mesmo
+ * contrato, com o porquê. [{ cobranca, nome, antes (null: primeiro boleto), depois, motivos: [texto], zerado }] em centavos.
+ * Ex.: Ana R$ 1.808,50 → R$ 1.866,00 com "aluguel de R$ 2.000,00 para R$ 2.064,00"; Diego "primeiro boleto, proporcional: 15/30 dias".
+ */
+export function resumoDosBoletosGerados(d, ids) {
+  const lista = [];
+  for (const id of ids || []) {
+    const cb = buscar(d, 'cobrancas', id);
+    if (!cb) continue;
+    const c = buscar(d, 'contratos', cb.contrato_id);
+    const ant = boletoDoMes(d, cb.contrato_id, C.somarMeses(cb.competencia, -1));
+    const depois = totais(cb).a_pagar_pontual;
+    const antes = ant ? totais(ant).a_pagar_pontual : null;
+    const motivos = [];
+    const prop = (x) => (x.dias_cobrados && x.dias_mes && x.dias_cobrados < x.dias_mes ? `${x.dias_cobrados}/${x.dias_mes} dias` : '');
+    const mudou = (k) => ant && (ant[k] || 0) !== (cb[k] || 0);
+    const de = (k, rotulo) => `${rotulo} de ${C.reais(ant[k] || 0)} para ${C.reais(cb[k] || 0)}`;
+    // sem boleto do aluguel no mês anterior: o primeiro do contrato, ou o anterior faltou (em acordo, excluído…)
+    const primeiro = !ant && !boletosDoContrato(d, cb.contrato_id).some((x) => x.competencia < cb.competencia && !ehBoletoAvulso(x));
+    if (!ant) motivos.push(`${primeiro ? 'primeiro boleto' : `sem boleto de ${C.compBr(C.somarMeses(cb.competencia, -1))} para comparar`}${prop(cb) ? `, proporcional: ${prop(cb)}` : ''}`);
+    else {
+      if (mudou('aluguel_mensal')) motivos.push(`aluguel de ${C.reais(ant.aluguel_mensal || 0)} para ${C.reais(cb.aluguel_mensal || 0)} (reajuste ou novo valor)`);
+      if (prop(cb) !== prop(ant)) motivos.push(prop(cb) ? `proporcional: ${prop(cb)}` : `mês inteiro (o anterior era proporcional: ${prop(ant)})`);
+      if (!mudou('aluguel_mensal') && !prop(cb) && !prop(ant) && mudou('desconto')) motivos.push(de('desconto', 'bonificação'));
+      if (mudou('iptu')) motivos.push(de('iptu', 'IPTU'));
+      if (mudou('seguro')) motivos.push(de('seguro', 'seguro'));
+      if (mudou('taxa_boleto')) motivos.push(de('taxa_boleto', 'tarifa do boleto'));
+      if (!mudou('aluguel_mensal') && !prop(cb) && !prop(ant) && mudou('fci')) motivos.push(de('fci', 'FCI'));
+      if (mudou('ressarcimento')) motivos.push(de('ressarcimento', 'ressarcimento do condomínio'));
+      if (mudou('outros')) motivos.push(de('outros', 'ajuste e outros'));
+      if (mudou('reserva_utilizada')) motivos.push(de('reserva_utilizada', 'reserva usada'));
+      if (!!cb.carencia !== !!ant.carencia) motivos.push(cb.carencia ? 'carência' : 'fim da carência');
+    }
+    const zerado = motivoBoletoZerado(d, cb);
+    if (ant && antes === depois && !zerado) continue;
+    if (ant && !motivos.length) motivos.push('outros valores');
+    lista.push({ cobranca: cb, nome: c ? c.inquilino_nome : '', antes, depois, motivos, zerado });
+  }
+  return lista.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+
+/**
  * Campos que o recálculo atualiza (o ajuste do mês, as observações e o vencimento alterado à mão ficam). A reserva
  * (``reserva_utilizada``) não está aqui: ela liga os meses do contrato e é redistribuída por ``realocarReserva`` no fim.
  */
@@ -2469,11 +2611,11 @@ export const diferencaPendente = (d, cb) => cb.diferenca_devida > 0 && !!cb.data
 
 /** Põe as diferenças antigas de pagamentos a menos ainda sem boleto no próximo boleto do aluguel em aberto do contrato. */
 export function aplicarDiferencasPendentes(d, contratoId, usuario) {
-  const pendentes = d.cobrancas.filter((x) => x.contrato_id === contratoId && diferencaPendente(d, x))
+  const pendentes = boletosDoContrato(d, contratoId).filter((x) => x.contrato_id === contratoId && diferencaPendente(d, x))
     .sort((a, b) => a.competencia.localeCompare(b.competencia));
   let mudou = false;
   for (const cb of pendentes) {
-    const destino = d.cobrancas.filter((x) => x.contrato_id === contratoId && x.competencia > cb.competencia && !ehBoletoAvulso(x) && aCobrar(x) && !emitidoNoBanco(x))
+    const destino = boletosDoContrato(d, contratoId).filter((x) => x.contrato_id === contratoId && x.competencia > cb.competencia && !ehBoletoAvulso(x) && aCobrar(x) && !emitidoNoBanco(x))
       .sort((a, b) => a.competencia.localeCompare(b.competencia))[0];
     if (!destino) continue;
     const descricao = [destino.outros_descricao, textoDiferenca(cb)].filter(Boolean).join('; ');
@@ -2587,9 +2729,33 @@ export function estornarPagamento(d, cobrancaId, usuario) {
 // --------------------------------------------------------------------------
 // Faturas: numeração contínua na ordem em que o dinheiro entrou
 // --------------------------------------------------------------------------
-export const faturasDe = (d, tipo, id, soValidas = true) => d.faturas
+export const faturasDe = (d, tipo, id, soValidas = true) => faturasDaOrigem(d.faturas, tipo, id)
   .filter((f) => f.origem_tipo === tipo && f.origem_id === id && (!soValidas || f.situacao === 'Emitida'))
   .sort((a, b) => a.id - b.id);
+// NFs de cada origem (todas, de qualquer situação: a situação é conferida a cada uso), guardadas só até o fim desta rodada do
+// código e enquanto a lista tiver o mesmo tamanho (melhoria 75: a baixa em lote procurava a NF de cada boleto em 10.000 NFs).
+// ``inserir`` acompanha; ``excluir`` e a troca da origem as esquecem. Lista pequena: a lista inteira, como antes.
+const origensDasFaturas = new WeakMap();
+function faturasDaOrigem(lista, tipo, id) {
+  if (lista.length < TABELA_GRANDE) return lista;
+  let ix = origensDasFaturas.get(lista);
+  if (!ix || ix.n !== lista.length) {
+    const m = new Map();
+    for (const f of lista) faturaNaOrigem(m, f);
+    const novo = { n: lista.length, m };
+    ix = novo;
+    origensDasFaturas.set(lista, novo);
+    queueMicrotask(() => { if (origensDasFaturas.get(lista) === novo) origensDasFaturas.delete(lista); });
+  }
+  return (ix.m.get(tipo) && ix.m.get(tipo).get(id)) || [];
+}
+function faturaNaOrigem(m, f) {
+  if (!f) return;
+  let t = m.get(f.origem_tipo);
+  if (!t) m.set(f.origem_tipo, (t = new Map()));
+  const l = t.get(f.origem_id);
+  if (l) l.push(f); else t.set(f.origem_id, [f]);
+}
 
 /**
  * Índice das NFs emitidas por origem, numa passada só: ``nfs(tipo, id)`` dá o mesmo que ``faturasDe(d, tipo, id)``.
@@ -2633,6 +2799,33 @@ export function avisoNumeroNfNaVolta(d, dia) {
 }
 
 /**
+ * O que some ao voltar os dados para um backup (melhoria 57, 07/12/2026): conta, pelo histórico, o que foi lançado depois do
+ * instante do backup (`desde`, ISO), e as NFS-e de verdade autorizadas depois dele. Devolve { lancamentos, nfs, nfse, emails }.
+ */
+export function perdidosNaVolta(d, desde) {
+  const t = Date.parse(desde);
+  const r = { lancamentos: 0, nfs: 0, nfse: 0, emails: 0 };
+  if (!d || !Number.isFinite(t)) return r;
+  for (const h of d.historico || []) {
+    if (!(Date.parse(h?.quando) > t)) continue;
+    r.lancamentos += 1;
+    if (h.acao === 'Inclusão' && h.tabela === 'faturas') r.nfs += 1;
+    if (h.acao === 'Inclusão' && h.tabela === 'envios_email') r.emails += 1;
+  }
+  r.nfse = (d.faturas || []).filter((f) => f?.nfse && Date.parse(f.nfse.autorizada_em || '') > t).length;
+  return r;
+}
+
+/** A frase da janela "Voltar para este dia" com a contagem (vazia quando nada foi lançado depois). */
+export function textoPerdidosNaVolta(p, dia) {
+  if (!p || !p.lancamentos) return '';
+  const n = (q, um, varios) => `${q.toLocaleString('pt-BR')} ${q === 1 ? um : varios}`;
+  const partes = [p.nfs && n(p.nfs, 'NF', 'NFs'), p.nfse && n(p.nfse, 'nota do governo (NFS-e)', 'notas do governo (NFS-e)'), p.emails && n(p.emails, 'e-mail registrado', 'e-mails registrados')].filter(Boolean);
+  const entre = partes.length ? `, entre eles ${partes.length > 1 ? `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}` : partes[0]}` : '';
+  return `Depois de ${C.dataBr(dia)} foram feitos ${n(p.lancamentos, 'lançamento', 'lançamentos')}${entre}: tudo isso some do sistema.${p.nfse ? ' As notas do governo continuam valendo no site da NFS-e: depois da volta, confira cada uma.' : ''}`;
+}
+
+/**
  * NFS-e nacional de verdade (ambiente de produção) mandada ou autorizada para a NF (decisão do dono de 06/12/2026, nfse.js):
  * a NF não pode ser cancelada, apagada nem renumerada enquanto a NFS-e vale; primeiro cancela-se a NFS-e no governo.
  * As do teste do governo (produção restrita, `nfse_teste`) não travam nada.
@@ -2661,9 +2854,12 @@ export function imovelSoControle(d, imovelId, hoje = C.hojeIso()) {
 /** Cobranças pagas e NFs avulsas que ainda não têm NF, na ordem do pagamento. ``indice``: ``indiceFaturas(d)``, se já montado. */
 export function pendentesDeFatura(d, indice = indiceFaturas(d)) {
   const lista = [];
+  // os contratos num Map, uma vez (melhoria 80: a fila depois de meses sem numerar procurava o contrato de cada boleto na lista)
+  const contratos = new Map();
+  for (const c of d.contratos) if (!contratos.has(c.id)) contratos.set(c.id, c);
   for (const cb of d.cobrancas) {
     if (!cb.data_pagamento || !(cb.valor_nf > 0) || indice.nfs('cobranca', cb.id).length) continue;
-    if (!geraNf(buscar(d, 'contratos', cb.contrato_id))) continue;
+    if (!geraNf(contratos.get(Number(cb.contrato_id)))) continue;
     lista.push({ tipo: 'cobranca', registro: cb, data: cb.data_pagamento });
   }
   for (const r of d.avulsas) {
@@ -3238,19 +3434,96 @@ export const boletosSemOcupacaoDo = (d, c) => d.cobrancas.filter((cb) => cb.cont
  * → R$ 6.000,00 × 304/912 dias = R$ 2.000,00. Novo titular (troca de titular, decisão do dono de 2026-11-24, CON-04): o prazo
  * não recomeça, a proporção é pelo prazo do contrato original (início do primeiro da cadeia, fim por `fimDoContrato`, que já
  * vale a renovação do novo titular). Ex.: mesmo contrato, troca em 01/01/2027 e saída em 01/01/2028 → R$ 6.000,00 × 182/912 =
- * R$ 1.197,37. Devolve { valor, aluguel, inicio, fim, restam, total, herdado }.
+ * R$ 1.197,37. Renovado com nova data de término (decisão do dono de 07/12/2026, regra `multa_saida_base_renovacao`): a
+ * proporção conta desde o início da renovação (`periodoDaMultaSaida`). Ex.: 30 meses de 01/07/2026 a 01/01/2029 renovados
+ * até 01/01/2031, saída em 01/01/2030 → R$ 6.000,00 × 365/730 = R$ 3.000,00 (prazo todo: × 365/1645 = R$ 1.331,31).
+ * Devolve { valor, aluguel, inicio, fim, restam, total, herdado, renovacao, regra } (`renovacao`: a que deu o início, ou null).
  */
 export function multaSaidaAntecipada(d, c) {
   if (!c || !c.data_saida || c.prazo_tipo === 'Indeterminado' || fimDeVinculo(d, c)) return null;
-  const original = (c.contrato_anterior_id && cadeiaDeContratos(d, c).antes[0]) || c;
-  const inicio = original.data_entrada || original.vigencia_inicio || c.data_entrada || c.vigencia_inicio;
   const fim = fimDoContrato(d, c);
-  if (!inicio || !fim || c.data_saida >= fim || c.data_saida < inicio) return null;
-  const total = C.diasEntre(inicio, fim);
+  const p = periodoDaMultaSaida(d, c, c.data_saida);
+  if (!p || !fim || c.data_saida >= fim || c.data_saida < p.inicio) return null;
+  const total = C.diasEntre(p.inicio, fim);
   const restam = C.diasEntre(c.data_saida, fim);
   const aluguel = aluguelAtual(d, c, c.data_saida);
   if (!(total > 0) || !(aluguel > 0)) return null;
-  return { valor: Math.round((3 * aluguel * restam) / total), aluguel, inicio, fim, restam, total, herdado: original !== c };
+  return { valor: Math.round((3 * aluguel * restam) / total), aluguel, inicio: p.inicio, fim, restam, total, herdado: p.herdado, renovacao: p.renovacao, regra: p.regra };
+}
+
+/** Fim do prazo do contrato `x` logo antes da renovação `r` (a 1ª da cadeia): o guardado na renovação; sem ele, o herdado ou o do prazo de antes. */
+function fimAntesDaPrimeiraRenovacao(d, x, r) {
+  if (r.prazo_tipo_anterior === 'Indeterminado') return null;
+  if (C.dataValida(r.vigencia_fim_anterior || '')) return r.vigencia_fim_anterior;
+  if (x.contrato_anterior_id) return fimDoPrazoHerdado(d, x);
+  const inicio = x.data_entrada || x.vigencia_inicio;
+  return inicio && r.prazo_meses_anterior > 0 ? C.fimDoPrazo(inicio, r.prazo_meses_anterior) : null;
+}
+
+/**
+ * Início do prazo sobre o qual a multa da saída antecipada é proporcional, na `data` da saída. Regra `multa_saida_base_renovacao`
+ * (decisão do dono de 07/12/2026): 'prazo_renovado' (padrão) = início da última renovação com nova data de término que já tinha
+ * começado na data; 'prazo_todo' (ou sem renovação) = início do contrato original. A troca de titular não é renovação: vale o
+ * início do primeiro contrato da cadeia, e as renovações de todos os contratos da cadeia contam (a do anterior, feita antes da
+ * troca, também). Início de cada renovação = o fim do prazo de antes dela (renovou antes de vencer: o prazo novo começa quando o
+ * antigo acaba) ou a data da renovação, a mais tarde das duas (renovou depois de vencer, ou depois de passar a prazo
+ * indeterminado: começa na data). Saída antes do início da renovação (renovou cedo e saiu ainda no prazo antigo): conta como sem
+ * ela, do início anterior até o fim novo. Ex.: 30 meses de 01/07/2026 a 01/01/2029, renovado em 10/11/2028 até 01/01/2031 →
+ * início 01/01/2029; saída em 01/01/2030 → 01/01/2029. Devolve { inicio, renovacao, herdado, regra } ou null (sem data de início).
+ */
+export function periodoDaMultaSaida(d, c, data) {
+  const cadeia = c.contrato_anterior_id ? [...cadeiaDeContratos(d, c).antes, c] : [c];
+  const original = cadeia[0];
+  const inicioOriginal = original.data_entrada || original.vigencia_inicio || c.data_entrada || c.vigencia_inicio;
+  if (!inicioOriginal) return null;
+  const regra = CR.regra('multa_saida_base_renovacao', c);
+  const semRenovacao = { inicio: inicioOriginal, renovacao: null, herdado: original !== c, regra };
+  if (regra === 'prazo_todo') return semRenovacao;
+  const porId = new Map(cadeia.map((x) => [x.id, x]));
+  const renovs = (d.renovacoes || []).filter((r) => porId.has(r.contrato_id) && C.dataValida(r.data || '')
+    && (C.dataValida(r.nova_vigencia_fim || '') || r.tipo === 'Passou a prazo indeterminado'))
+    .sort((a, b) => a.data.localeCompare(b.data) || a.id - b.id);
+  if (!renovs.length) return semRenovacao;
+  let fimAntes = fimAntesDaPrimeiraRenovacao(d, porId.get(renovs[0].contrato_id), renovs[0]);
+  let achada = null;
+  for (const r of renovs) {
+    if (r.nova_vigencia_fim) {
+      const inicio = fimAntes && fimAntes > r.data ? fimAntes : r.data;
+      if (inicio <= data) achada = { inicio, renovacao: r };
+      fimAntes = r.nova_vigencia_fim;
+    } else fimAntes = null; // passou a prazo indeterminado: a renovação seguinte com prazo começa na data dela
+  }
+  return achada ? { ...achada, herdado: false, regra } : semRenovacao;
+}
+
+/**
+ * Aviso do fiador numa renovação com prazo novo (pesquisa de 07/12/2026): o fiador não responde pelo que foi combinado sem ele
+ * (Súmula 214 do STJ). Ex.: "A renovação de 10/11/2028 (prazo até 01/01/2031) precisa ter a assinatura do fiador: …". Sem fiador: ''.
+ */
+export function avisoFiadorDaRenovacao(d, c, ren) {
+  if (!c || !temFiador(c) || !ren || !ren.nova_vigencia_fim) return '';
+  return `A renovação de ${C.dataBr(ren.data)} (prazo até ${C.dataBr(ren.nova_vigencia_fim)}) precisa ter a assinatura do fiador: sem ela, o fiador pode não responder pela multa da saída antecipada nem pelo que foi combinado na renovação (Súmula 214 do STJ). Confira no termo assinado.`;
+}
+
+/** Locação curta como a de temporada: até 90 dias (Lei 8.245/91, art. 48). */
+export const DIAS_TEMPORADA = 90;
+
+/**
+ * Avisos ao registrar uma renovação com nova data de término (pesquisa de 07/12/2026; avisam, não proíbem): o fiador precisa
+ * assinar (Súmula 214 do STJ) e o contrato curto (até 90 dias, como o de temporada) que passa de 90 dias deixa de ser temporada
+ * e vira locação comum (Lei 8.245/91, art. 48). Ex.: contrato de 01/12/2026 a 01/03/2027 renovado até 01/06/2027 → 182 dias.
+ */
+export function avisosDaRenovacao(d, c, dados) {
+  if (!c || !dados || !C.dataValida(dados.nova_vigencia_fim || '')) return [];
+  const out = [];
+  const fiador = avisoFiadorDaRenovacao(d, c, { data: dados.data || C.hojeIso(), nova_vigencia_fim: dados.nova_vigencia_fim });
+  if (fiador) out.push(fiador);
+  const inicio = c.data_entrada || c.vigencia_inicio;
+  const fimAntes = fimDoContrato(d, c);
+  if (inicio && fimAntes && C.diasEntre(inicio, fimAntes) <= DIAS_TEMPORADA && C.diasEntre(inicio, dados.nova_vigencia_fim) > DIAS_TEMPORADA) {
+    out.push(`Contrato curto (até ${DIAS_TEMPORADA} dias, como o de temporada) renovado para ${C.diasEntre(inicio, dados.nova_vigencia_fim)} dias, de ${C.dataBr(inicio)} a ${C.dataBr(dados.nova_vigencia_fim)}: passando de ${DIAS_TEMPORADA} dias, deixa de ser temporada e vira locação comum, com as regras dela (Lei 8.245/91, arts. 48 e 50). Confira com o advogado.`);
+  }
+  return out;
 }
 
 /** Aviso de saída: o contrato pede 30 dias por escrito (cláusula da rescisão; Lei 8.245/91, art. 6º). */
@@ -3312,7 +3585,8 @@ export function linhaDaMultaSaida(d, c, tipo, valor = null) {
   if (!m) return '';
   const rotulo = tipo === 'antecipada' ? 'Multa pela saída antecipada' : `Multa pela falta do aviso de ${DIAS_AVISO_SAIDA} dias`;
   if (valor !== null && valor !== m.valor) return `${rotulo} (valor ajustado à mão: ${C.reais(valor)}; sugerido ${C.reais(m.valor)})`;
-  if (tipo === 'antecipada') return `${rotulo}: ${C.reais(m.valor)} (3 aluguéis de ${C.reais(m.aluguel)}, proporcional aos ${m.restam} de ${m.total} dias que faltavam para ${C.dataBr(m.fim)})`;
+  // renovado com prazo (decisão de 07/12/2026): a linha diz que a conta é sobre o prazo da renovação
+  if (tipo === 'antecipada') return `${rotulo}: ${C.reais(m.valor)} (3 aluguéis de ${C.reais(m.aluguel)}, proporcional aos ${m.restam} de ${m.total} dias que faltavam para ${C.dataBr(m.fim)}${m.renovacao ? `, prazo da renovação, de ${C.dataBr(m.inicio)} a ${C.dataBr(m.fim)}` : ''})`;
   const conta = m.modo === 'mes_inteiro' ? `1 mês de ${C.reais(m.mes)}` : `${C.reais(m.mes)} × ${m.faltaram}/${DIAS_AVISO_SAIDA} dias que faltaram`;
   const quando = m.sem_aviso ? 'saiu sem avisar por escrito' : `avisou em ${C.dataBr(c.aviso_saida_data)}, ${m.antecedencia} dia(s) antes da saída`;
   return `${rotulo}: ${C.reais(m.valor)} (${quando}; ${conta})`;
@@ -3332,7 +3606,7 @@ export function trocarLinhaDaMulta(descricao, antiga, nova) {
 }
 
 /** Nome do boleto na lista de débitos do cálculo final ("Aluguel 10/2026","Parcela 2/3 do acordo (vence 10/12/2026)"). */
-const nomeDebitoSaida = (cb) => (ehParcelaAcordo(cb) ? `Parcela ${cb.acordo_parcela || 'única'} do acordo (vence ${C.dataBr(cb.vencimento)})` : `Aluguel ${C.compBr(cb.competencia)}`);
+export const nomeDebitoSaida = (cb) => (ehParcelaAcordo(cb) ? `Parcela ${cb.acordo_parcela || 'única'} do acordo (vence ${C.dataBr(cb.vencimento)})` : `Aluguel ${C.compBr(cb.competencia)}`);
 
 /** Valor do boleto nos débitos da saída na data: vencido = cheio + multa + juros (``C.liquidar``); não vencido = o valor em dia. */
 const valorDebitoSaida = (cb, data) => (C.vencido(cb.vencimento, data) ? C.liquidar(cb, data).valor_devido : totais(cb).a_pagar_pontual);
@@ -3970,6 +4244,9 @@ export function excluirContrato(d, contratoId, usuario, descricao) {
   if (!c) return;
   const barrado = motivoNaoExcluirHerdeiro(d, c);
   if (barrado) throw new C.ErroUsuario(barrado);
+  // a mesma barreira da tela (motivoNaoExcluirContrato): o novo titular ficaria apontando para um contrato apagado (melhoria 79)
+  const novo = continuadoPor(d, c);
+  if (novo) throw new C.ErroUsuario(`Este contrato continua com ${novo.inquilino_nome} (troca de titular): exclua antes o contrato do novo titular.`);
   // troca de titular que não vai acontecer: o anterior volta a ser cobrado (a saída na véspera da troca sai)
   soltarSaidaDoAnterior(d, c, usuario, `o contrato de ${c.inquilino_nome}, novo titular, foi excluído`);
   // apólice que veio do contrato anterior (troca de titular) volta para ele, com o arquivo: não sai junto (item 17)
@@ -4131,6 +4408,25 @@ export function encerrarContrato(d, contratoId, dados, usuario, hoje = null) {
   // a notificação de aluguel em atraso desses boletos se fecha (Resolvida), como no pagamento (pedido do dono de 25/11/2026)
   baixarNotificacoesDeAtraso(d, c.id, usuario, 'descontado(s) da garantia');
   return r;
+}
+
+/**
+ * Onde o boleto descontado da garantia entrou e por quanto (pacote 100mil, melhoria 8): { tipo: 'saida' | 'troca', registro,
+ * contrato_id, data, valor (centavos; null se a linha foi mudada à mão na descrição dos débitos), linha }; null se não foi
+ * descontado. O valor é o da linha "Aluguel 11/2026 em aberto: R$ 1.808,50 …" gravada no cálculo. Ex.: boleto de 11/2026 no
+ * cálculo final da saída de 30/11/2026 → { tipo: 'saida', data: '2026-11-30', valor: 180850 }.
+ */
+export function descontoDaGarantia(d, cb) {
+  if (!cb || !quitadoNaSaida(cb)) return null;
+  const tipo = cb.quitado_saida ? 'saida' : 'troca';
+  const registro = cb.quitado_saida ? buscar(d, 'encerramentos', cb.quitado_saida) : buscar(d, 'devolucoes_garantia', cb.quitado_devolucao);
+  if (!registro) return null;
+  const inicio = `${nomeDebitoSaida(cb)} em aberto: `;
+  const linha = String(registro.debitos_descricao || '').split('\n').map((l) => l.trim()).find((l) => l.startsWith(inicio)) || '';
+  const m = linha.slice(inicio.length).match(/^R\$\s?[\d.]+,\d{2}/);
+  let valor = null;
+  try { valor = m ? C.centavos(m[0]) : null; } catch { valor = null; }
+  return { tipo, registro, contrato_id: registro.contrato_id, data: tipo === 'saida' ? registro.data_saida : registro.data, valor, linha };
 }
 
 /** Boletos em aberto do contrato que o texto dos débitos do cálculo final desconta (linha "Aluguel 10/2026 em aberto: …" mantida). */
@@ -4413,6 +4709,27 @@ export function boletoPdfDesatualizado(cb) {
   if (cb.boleto_pdf_multa != null && (cb.multa_percentual || 0) !== cb.boleto_pdf_multa) dif.push(`a multa era ${C.pct(cb.boleto_pdf_multa)} e agora é ${C.pct(cb.multa_percentual || 0)}`);
   if (cb.boleto_pdf_juros != null && (cb.juros_mensal_percentual || 0) !== cb.boleto_pdf_juros) dif.push(`os juros eram ${C.pct(cb.boleto_pdf_juros)} ao mês e agora são ${C.pct(cb.juros_mensal_percentual || 0)}`);
   return dif.join('; ');
+}
+
+/** Pasta (contrato) em que está o comprovante do pagamento do boleto: a do contrato em que foi anexado. */
+export const pastaDoComprovantePagamento = (cb) => cb.comprovante_pagamento_contrato || cb.contrato_id;
+
+/**
+ * Comprovante do pagamento mandado pelo inquilino (melhoria 32, 07/12/2026: recebido pelo "Compartilhar" do celular), ligado ao
+ * boleto. Só anexa: o pagamento continua sendo confirmado pela pessoa no formulário do boleto. Com ``arquivo`` null, tira o
+ * anexo (o arquivo é apagado por quem chama, alterarApagandoAnexos).
+ */
+export function anexarComprovantePagamento(d, id, arquivo, usuario) {
+  const cb = buscar(d, 'cobrancas', id);
+  if (!cb) throw new C.ErroUsuario('Este boleto não existe mais (pode ter sido excluído por outra pessoa). Atualize a página.');
+  const c = buscar(d, 'contratos', cb.contrato_id);
+  const quem = `${c ? c.inquilino_nome : 'boleto'}: boleto de ${C.compBr(cb.competencia)}`;
+  if (!arquivo) {
+    if (!cb.comprovante_pagamento) throw new C.ErroUsuario('Este boleto não tem comprovante anexado.');
+    return atualizar(d, 'cobrancas', cb.id, { comprovante_pagamento: null, comprovante_pagamento_contrato: null }, usuario, `${quem}, comprovante do pagamento tirado (${cb.comprovante_pagamento})`);
+  }
+  return atualizar(d, 'cobrancas', cb.id, { comprovante_pagamento: arquivo, comprovante_pagamento_contrato: cb.contrato_id }, usuario,
+    `${quem}, comprovante do pagamento ${cb.comprovante_pagamento ? 'trocado' : 'anexado'} (${arquivo})`);
 }
 
 /** Caução e depósito de garantia: campos da data efetivamente paga e do comprovante. */
@@ -4822,7 +5139,7 @@ export function alertasContrato(d, contrato, hoje = C.hojeIso()) {
     alertaPerdaAConfirmar(d, contrato, hoje),
     alertaAditivoPerdidoAConfirmar(d, contrato),
     alertaAditivoHerdeiro(d, contrato),
-    alertaAditivoAguardando(d, contrato),
+    alertaAditivoAguardando(d, contrato, hoje),
     alertaCondominio(contrato, hoje),
     alertaSeguroSemQuemPaga(contrato),
     alertaRessarcimentoEmAcordo(d, contrato),
@@ -4907,12 +5224,17 @@ function alertaAditivoPerdidoAConfirmar(d, c) {
  * Termo aditivo gerado pelo sistema e ainda sem o arquivo assinado: alerta até anexar. Ex.: "aditivo de 20/10/2026 (troca do vencimento)".
  * O termo da troca de titular já está no alerta "Aditivo da troca de titular" (um aviso só).
  */
-function alertaAditivoAguardando(d, c) {
+function alertaAditivoAguardando(d, c, hoje = C.hojeBrasilia()) {
   const naTroca = !!alertaAditivoHerdeiro(d, c);
   const l = aditivosAguardando(d, c.id).filter((a) => !(naTroca && a.tipo === 'Troca de titular'));
-  if (!l.length) return null;
-  return { nivel: 'aviso', tipo: 'Aditivo aguardando assinatura', ancora: 'aditivos',
-    texto: `${l.length > 1 ? `${l.length} termos aditivos aguardando` : 'Termo aditivo aguardando'} assinatura: ${l.map((a) => `${C.dataBr(a.data)} (${a.assunto})`).join('; ')}. Colha as assinaturas e anexe o arquivo assinado.` };
+  // outros documentos que esperam a assinatura de outra parte ou o AR (pacote 100mil, melhoria 28): no mesmo aviso
+  const docs = documentosAguardando(d, c.id);
+  if (!l.length && !docs.length) return null;
+  const ha = (x) => (diasAguardandoAssinatura(x, hoje) ? `, há ${C.plural(diasAguardandoAssinatura(x, hoje), 'dia', 'dias')}` : '');
+  const partes = [];
+  if (l.length) partes.push(`${l.length > 1 ? `${l.length} termos aditivos aguardando` : 'Termo aditivo aguardando'} assinatura: ${l.map((a) => `${C.dataBr(a.data)} (${a.assunto}${ha(a)})`).join('; ')}. Colha as assinaturas e anexe o arquivo assinado.`);
+  if (docs.length) partes.push(`${docs.length > 1 ? `${docs.length} documentos aguardando` : 'Documento aguardando'} a via assinada ou o AR: ${docs.map((x) => `${String(x.nome || 'documento').replace(/\s*\(.*\)$/, '')} de ${C.dataBr(x.data)}${ha(x)}`).join('; ')}. Anexe em "Outros documentos da locação".`);
+  return { nivel: 'aviso', tipo: 'Aditivo aguardando assinatura', ancora: 'aditivos', texto: partes.join(' ') };
 }
 
 // --------------------------------------------------------------------------
@@ -6170,8 +6492,17 @@ const tamanhosVistos = new WeakMap();
  * (cada gravação monta outro objeto). Ex.: { bytes: 2.411.520, historico: { registros: 5.200, bytes: 1.300.000 },
  * tabelas: [{ tabela: 'faturas', nome: 'NF', registros: 1.800, bytes: 540.000 }, …], anexos: 640 }.
  */
-export function tamanhoDoBanco(d) {
+export function tamanhoDoBanco(d, { bytes = true } = {}) {
   if (tamanhosVistos.has(d)) return tamanhosVistos.get(d);
+  // sem os bytes (melhoria 76: medir o banco grande levava 0,6 s a cada abertura de Sistema): só as contagens, e
+  // ``bytes``/``historico.bytes``/``tabelas[].bytes`` ficam null até alguém pedir a medida (botão "Medir o tamanho")
+  if (!bytes) {
+    const tabelas = Object.keys(d).filter((k) => Array.isArray(d[k]) && k !== 'historico')
+      .map((k) => ({ tabela: k, nome: TABELAS[k] || k, registros: d[k].length, bytes: null }))
+      .sort((a, b) => b.registros - a.registros || a.nome.localeCompare(b.nome, 'pt-BR'));
+    return { bytes: null, historico: { registros: (d.historico || []).length, bytes: null }, tabelas,
+      registros: tabelas.reduce((s, t) => s + t.registros, 0), anexos: arquivosReferenciados(d).length };
+  }
   const medir = (x) => new TextEncoder().encode(JSON.stringify(x ?? null)).length;
   const tabelas = Object.keys(d).filter((k) => Array.isArray(d[k]) && k !== 'historico')
     .map((k) => ({ tabela: k, nome: TABELAS[k] || k, registros: d[k].length, bytes: medir(d[k]) }))
@@ -6215,6 +6546,7 @@ export function arquivosReferenciados(d) {
   for (const x of d.cobranca_registros || []) for (const nome of x.arquivos || []) usa('contrato', x.contrato_id, nome);
   // PDF do boleto emitido à mão no banco (2026-11-24): na pasta do inquilino em que foi anexado (a troca de titular muda o contrato_id)
   for (const cb of d.cobrancas || []) usa('contrato', pastaDoBoletoPdf(cb), cb.boleto_pdf);
+  for (const cb of d.cobrancas || []) usa('contrato', pastaDoComprovantePagamento(cb), cb.comprovante_pagamento); // comprovante recebido (07/12/2026)
   for (const v of d.vistorias) for (const nome of Object.values(v.fotos || {})) usa('contrato', v.contrato_id, nome);
   for (const s of d.seguros) for (const nome of [s.arquivo_apolice, ...(s.outros_arquivos || [])]) usa('seguro', s.contrato_id, nome);
   for (const f of d.fichas || []) for (const k of CAMPOS_ARQUIVO_FICHA) usa('ficha', f.id, f[k]);
@@ -6290,6 +6622,7 @@ export function rotulosDosArquivos(d) {
     poe('contrato', n.contrato_id, n.comprovante_baixa, `comprovante da baixa da notificação de ${C.dataBr(n.data)}${n.resolvida_em ? ` (resolvida em ${C.dataBr(n.resolvida_em)})` : ''}`);
   }
   for (const cb of d.cobrancas || []) poe('contrato', pastaDoBoletoPdf(cb), cb.boleto_pdf, `PDF do boleto emitido no banco (${C.compBr(cb.competencia)}, vence ${C.dataBr(cb.vencimento)})`);
+  for (const cb of d.cobrancas || []) poe('contrato', pastaDoComprovantePagamento(cb), cb.comprovante_pagamento, `comprovante do pagamento do boleto de ${C.compBr(cb.competencia)} (vence ${C.dataBr(cb.vencimento)})`);
   for (const x of d.cobranca_registros || []) for (const nome of x.arquivos || []) poe('contrato', x.contrato_id, nome, `prova da cobrança: ${String(x.tipo || '').toLowerCase()} de ${C.dataBr(x.data)}`);
   for (const x of d.cartas_reajuste || []) poe('aditivos', x.contrato_id, x.arquivo, `carta de reajuste de ${C.compBr(x.competencia)} (enviada em ${C.dataBr(x.enviada_em)})`);
   for (const v of d.vistorias) for (const nome of Object.values(v.fotos || {})) poe('contrato', v.contrato_id, nome, `foto da vistoria de ${String(v.tipo || '').toLowerCase()} (${C.dataBr(v.data)})`);
@@ -6377,6 +6710,27 @@ export const aditivoPerdido = (a) => !a.arquivo && !!a.perdido_em;
 export const aditivosValidos = (d, contratoId) => d.aditivos.filter((a) => a.contrato_id === contratoId && (a.arquivo || a.perdido_em)).sort(porDataAditivo);
 /** Termos aditivos gerados pelo sistema que aguardam a assinatura (sem arquivo e sem registro de perda). */
 export const aditivosAguardando = (d, contratoId) => d.aditivos.filter((a) => a.contrato_id === contratoId && !a.arquivo && !a.perdido_em).sort(porDataAditivo);
+
+/**
+ * Dias que um termo ou documento gerado espera a via assinada (pacote 100mil, melhoria 28): desde o dia em que foi gerado
+ * (`gerado_em`, desde 07/12/2026) ou, nos de antes, a data do documento; nunca negativo. Ex.: gerado em 25/11, hoje 07/12 → 12.
+ */
+export const diasAguardandoAssinatura = (x, hoje = C.hojeBrasilia()) => (C.dataValida(x && (x.gerado_em || x.data)) ? Math.max(0, C.diasEntre(x.gerado_em || x.data, hoje)) : 0);
+/** Selo "gerado e não assinado há X dias" (vazio no mesmo dia). Ex.: 12 → "aguardando a assinatura há 12 dias". */
+export function seloAguardando(x, hoje = C.hojeBrasilia(), { ar = false } = {}) {
+  const n = diasAguardandoAssinatura(x, hoje);
+  if (!n) return '';
+  return `${ar ? 'aguardando o AR' : 'aguardando a assinatura'} há ${C.plural(n, 'dia', 'dias')}`;
+}
+/**
+ * Outros documentos da locação que esperam a assinatura de outra parte (distrato, aviso de desocupação, autorização de obra)
+ * ou o AR (notificação para desocupação). A declaração e o aviso ao fiador, que só a empresa assina, ficam de fora.
+ */
+export const documentosAguardando = (d, contratoId) => (d.documentos_locacao || []).filter((x) => {
+  if (x.contrato_id !== contratoId || x.arquivo) return false;
+  const def = TIPOS_DOCUMENTO[x.documento];
+  return x.documento === 'notificacao_desocupacao' || !def || !def.assinam || def.assinam.some((p) => p !== 'LOCADORA');
+}).sort((a, b) => String(a.data).localeCompare(String(b.data)) || a.id - b.id);
 
 /**
  * Número do próximo termo aditivo: conta os termos de todos os contratos da cadeia (na troca de titular o contrato é o mesmo).
@@ -7820,7 +8174,7 @@ export function sincronizarMultas(d, contratoId, usuario) {
   let mudou = 0;
   const notifs = (d.notificacoes || []).filter((n) => n.contrato_id === contratoId);
   // boleto travado (pago, em acordo, descontado da garantia) fica como estava (A6)
-  for (const cb of d.cobrancas.filter((x) => x.contrato_id === contratoId && (x.multas_notificacao || []).length && !boletoTravado(x) && !emitidoNoBanco(x))) {
+  for (const cb of boletosDoContrato(d, contratoId).filter((x) => x.contrato_id === contratoId && (x.multas_notificacao || []).length && !boletoTravado(x) && !emitidoNoBanco(x))) {
     const ficam = [];
     let tira = 0;
     const textos = [];
@@ -8368,7 +8722,7 @@ export function taxasNoBoleto(d, cb) {
     .map((r) => ({ descricao: r.descricao, valor: r.valor })).sort((a, b) => String(a.descricao).localeCompare(String(b.descricao), 'pt-BR')) }));
 }
 
-function ressarcimentosNoBoleto(d, contratoId, comp) {
+export function ressarcimentosNoBoleto(d, contratoId, comp) {
   // só com o pagamento do condomínio confirmado (``ressarcimentoConfirmado``)
   const lista = (d.ressarcimentos || []).filter((r) => r.contrato_id === contratoId && r.competencia_abatimento === comp && ressarcimentoConfirmado(r));
   return { valor: lista.reduce((t, r) => t + r.valor, 0), descricao: lista.map((r) => `${r.descricao} (condomínio ${C.compBr(r.competencia_condominio)})`).join('; ') };
@@ -8619,6 +8973,26 @@ export function marcarCondominioConferido(d, contratoId, mes, usuario, hoje = C.
   return true;
 }
 
+/**
+ * "Conferido: sem taxa" para vários contratos de uma vez (o prédio inteiro, 07/12/2026): marca só quem ainda não conferiu
+ * ``mes``, não tem taxa lançada nele e não tem mês anterior por conferir (a ordem dos meses continua valendo). Devolve os
+ * marcados e os pulados. Ex.: prédio com Nina e Otávio a conferir em 11/2026 e Paula com 10/2026 por conferir → marca Nina e
+ * Otávio; Paula fica (pulados: [{ id, antes: '2026-10' }]).
+ */
+export function marcarCondominiosConferidos(d, contratoIds, mes, usuario, hoje = C.hojeIso()) {
+  const marcados = [];
+  const pulados = [];
+  for (const id of contratoIds) {
+    const c = buscar(d, 'contratos', id);
+    if (!c || (c.condominio_conferido_ate && mes <= c.condominio_conferido_ate)) continue;
+    if ((d.ressarcimentos || []).some((r) => r.contrato_id === c.id && r.competencia_condominio === mes)) continue;
+    const antes = condominioPendenteAntes(c, mes, hoje);
+    if (antes) { pulados.push({ id: c.id, antes }); continue; }
+    if (marcarCondominioConferido(d, c.id, mes, usuario, hoje)) marcados.push(c.id);
+  }
+  return { marcados, pulados };
+}
+
 // --------------------------------------------------------------------------
 // Fechamento do mês: as rotinas em ordem, com o que falta em cada uma
 // --------------------------------------------------------------------------
@@ -8717,13 +9091,13 @@ export const MESES_FECHAMENTO_ATRASADO = 12;
  * ``mes``. Ex.: em 07/11/2026, as NFs de 10/2026 e as contas de 09/2026 ainda não lançadas. Olha os meses desde a criação
  * do banco de dados (no máximo MESES_FECHAMENTO_ATRASADO), para não cobrar meses de antes do sistema.
  */
-export function etapasAtrasadas(d, mesAtual, hoje = C.hojeIso(), { pendentes = null } = {}) {
+export function etapasAtrasadas(d, mesAtual, hoje = C.hojeIso(), { pendentes = null, etapasDe = null } = {}) {
   const inicio = [String(d.criado_em || '').slice(0, 7), C.somarMeses(mesAtual, -MESES_FECHAMENTO_ATRASADO)].sort().pop();
   const out = [];
   // os pagamentos à espera de NF são os mesmos em todos os meses: procurados uma vez só
-  const pend = pendentes || pendentesDeFatura(d);
+  const pend = pendentes || (etapasDe ? null : pendentesDeFatura(d));
   for (let mes = inicio; mes < mesAtual; mes = C.somarMeses(mes, 1)) {
-    out.push(...etapasFechamento(d, mes, hoje, { pendentes: pend }).filter((e) => !e.feito && !e.prevista).map((e) => ({ ...e, mes })));
+    out.push(...(etapasDe ? etapasDe(mes) : etapasFechamento(d, mes, hoje, { pendentes: pend })).filter((e) => !e.feito && !e.prevista).map((e) => ({ ...e, mes })));
   }
   return out;
 }
@@ -8765,7 +9139,7 @@ export function situacaoNoCalendario(cb, hoje = C.hojeIso()) {
  * fim do seguro, aniversário do contrato (correção), fim do contrato e fim do vínculo do fiador.
  * Cada evento: { data, tipo, texto, imovel_id, contrato_id, situacao: 'ok' | 'aviso' | 'perigo' | 'neutra' }.
  */
-export function eventosDoMes(d, mes, hoje = C.hojeIso()) {
+export function eventosDoMes(d, mes, hoje = C.hojeIso(), { pendentes = null, etapasDe = null } = {}) {
   const [ini, fim] = C.limitesCompetencia(mes);
   const no = (data) => data && data >= ini && data <= fim;
   const nomeImovel = (id) => (d.imoveis.find((i) => i.id === id) || {}).nome || '';
@@ -8845,13 +9219,15 @@ export function eventosDoMes(d, mes, hoje = C.hojeIso()) {
   // virada); no último dia, quantas etapas faltam (as ainda previstas não contam). Sem contrato nenhum (sistema começando),
   // não há fechamento: o Painel mostra os primeiros passos em vez de "Fechamento concluído"
   if (fim >= `${hoje.slice(0, 7)}-01` && d.contratos.length) {
-    const pendentes = pendentesDeFatura(d);
-    const etapas = etapasFechamento(d, mes, hoje, { pendentes });
+    // ``etapasDe(mes)``: as etapas já calculadas no mesmo desenho (melhoria 73: o Painel calculava o fechamento do mês 3 vezes)
+    const pend = pendentes || (etapasDe ? null : pendentesDeFatura(d));
+    const etapasDoMes = etapasDe || ((m) => etapasFechamento(d, m, hoje, { pendentes: pend }));
+    const etapas = etapasDoMes(mes);
     const passo = (e, fech) => ({ situacao: e.feito ? 'ok' : e.prevista ? 'neutra' : 'aviso', estado: e.feito ? 'feito' : e.prevista ? 'previsto' : 'a fazer', fechamento: fech });
     const bol = etapas.find((e) => e.chave === 'boletos');
     ev.push({ data: bol.aPartirDe, tipo: 'Fechamento', texto: `gerar os boletos de ${C.compBr(mes)} (vencem em ${C.compBr(C.somarMeses(mes, 1))})`, ...passo(bol, mes) });
     const anterior = C.somarMeses(mes, -1);
-    const nf = etapasFechamento(d, anterior, hoje, { pendentes }).find((e) => e.chave === 'nfs');
+    const nf = etapasDoMes(anterior).find((e) => e.chave === 'nfs');
     ev.push({ data: `${mes}-01`, tipo: 'Fechamento', texto: `NFs avulsas/Airbnb e numerar as NFs de ${C.compBr(anterior)}`, ...passo(nf, anterior) });
     const faltam = etapas.filter((e) => !e.feito && !e.prevista).length;
     ev.push({ data: fim, tipo: 'Fechamento', texto: faltam ? `${faltam === 1 ? 'falta' : 'faltam'} ${faltam} de ${C.plural(etapas.length, 'etapa')}` : 'concluído',
@@ -9847,6 +10223,30 @@ function boletoNoTexto(d, cb) {
   return { c, i, nome, oQue, onde: i ? ` (${i.nome})` : '' };
 }
 
+/**
+ * Sobre quanto incidem a multa e os juros, para o texto ao inquilino (pacote 100mil, melhoria 7): a base de ``C.totaisCobranca``
+ * (sem a tarifa do boleto, o FCI e a multa da notificação), com o que ficou de fora dito. Ex.: boleto de R$ 1.808,50 (aluguel
+ * R$ 1.800,00 + tarifa R$ 8,50), 2% e 1% → { base: 180000, multa: 3600, jurosDia: 60, fora: 'o boleto sem a tarifa' }.
+ */
+export function baseDaMulta(cb) {
+  const t = totais(cb);
+  const fora = [];
+  if (t.base_multa < t.a_pagar_sem_desconto) {
+    if ((cb.taxa_boleto || 0) > 0) fora.push('a tarifa');
+    if ((cb.fci || 0) > 0) fora.push('o FCI');
+    if ((cb.multas_notificacao || []).length) fora.push('a multa da notificação');
+    if ((cb.diferencas_cobradas || []).length || (cb.encargos_cobranca || []).length) fora.push('as diferenças e encargos já cobrados');
+  }
+  const textoFora = fora.length && t.base_multa < t.a_pagar_sem_desconto ? `o boleto sem ${fora.length > 1 ? `${fora.slice(0, -1).join(', ')} e ${fora[fora.length - 1]}` : fora[0]}` : '';
+  return { base: t.base_multa, multa: C.arred((t.base_multa * (cb.multa_percentual || 0)) / 100), jurosDia: C.jurosAoDia(t.base_multa, cb.juros_mensal_percentual), fora: textoFora };
+}
+
+/** "multa de 2% sobre R$ 1.800,00 (o boleto sem a tarifa) = R$ 36,00 e juros de 1% ao mês sobre o mesmo valor (R$ 0,60 por dia)". */
+function textoDaMulta(cb) {
+  const b = baseDaMulta(cb);
+  return `multa de ${C.pct(cb.multa_percentual)} sobre ${C.reais(b.base)}${b.fora ? ` (${b.fora})` : ''} = ${C.reais(b.multa)} e juros de ${C.pct(cb.juros_mensal_percentual)} ao mês sobre o mesmo valor (${C.reais(b.jurosDia)} por dia)`;
+}
+
 export function textoLembrete(d, cb, hoje = C.hojeIso()) {
   const { c, nome, oQue, onde } = boletoNoTexto(d, cb);
   const t = totais(cb);
@@ -9860,15 +10260,15 @@ export function textoLembrete(d, cb, hoje = C.hojeIso()) {
   if (fase === 'antes') {
     const quando = cb.vencimento > hoje ? `vence em ${C.dataBr(cb.vencimento)}` : cb.vencimento === hoje ? `vence hoje, ${C.dataBr(cb.vencimento)}` : `venceu em ${C.dataBr(cb.vencimento)}`;
     linhas.push(`Lembrete: o boleto ${oQue}${onde} ${quando}${naoUtil}, no valor de ${C.reais(t.a_pagar_pontual)}${bonificacao}.`);
-    if (!semMultaJuros(cb)) linhas.push(`${adiado ? `Depois de ${C.dataBr(limite)}` : 'Após o vencimento'}: ${C.reais(t.a_pagar_sem_desconto)} mais multa de ${C.pct(cb.multa_percentual)} e juros de ${C.pct(cb.juros_mensal_percentual)} ao mês.`);
+    if (!semMultaJuros(cb)) linhas.push(`${adiado ? `Depois de ${C.dataBr(limite)}` : 'Após o vencimento'}: ${C.reais(t.a_pagar_sem_desconto)} mais ${textoDaMulta(cb)}.`);
   } else if (fase === 'dia') {
     linhas.push(adiado ? `Lembrete: o boleto ${oQue}${onde} venceu em ${C.dataBr(cb.vencimento)}, que não é dia útil, e pode ser pago sem multa até hoje, ${C.dataBr(limite)}, no valor de ${C.reais(t.a_pagar_pontual)}${bonificacao}.`
       : `Lembrete: o boleto ${oQue}${onde} vence hoje, ${C.dataBr(cb.vencimento)}, no valor de ${C.reais(t.a_pagar_pontual)}${bonificacao}.`);
-    if (!semMultaJuros(cb)) linhas.push(`A partir de amanhã: ${C.reais(t.a_pagar_sem_desconto)} mais multa de ${C.pct(cb.multa_percentual)} e juros de ${C.pct(cb.juros_mensal_percentual)} ao mês.`);
+    if (!semMultaJuros(cb)) linhas.push(`A partir de amanhã: ${C.reais(t.a_pagar_sem_desconto)} mais ${textoDaMulta(cb)}.`);
   } else {
     const r = C.liquidar(cb, hoje);
     linhas.push(`O boleto ${oQue}${onde}, com vencimento em ${C.dataBr(cb.vencimento)}, consta em aberto (${C.plural(r.dias_atraso, 'dia')} de atraso).`);
-    linhas.push(semMultaJuros(cb) ? `Valor: ${C.reais(r.valor_devido)}.` : `Valor para pagamento hoje (${C.dataBr(hoje)}): ${C.reais(r.valor_devido)} (${C.reais(t.a_pagar_sem_desconto)} + multa ${C.reais(r.multa)} + juros ${C.reais(r.juros)}). Em outro dia o valor muda: se precisar, pedimos que nos avise para atualizarmos.`);
+    linhas.push(semMultaJuros(cb) ? `Valor: ${C.reais(r.valor_devido)}.` : `Valor para pagamento hoje (${C.dataBr(hoje)}): ${C.reais(r.valor_devido)} (${C.reais(t.a_pagar_sem_desconto)} + multa ${C.reais(r.multa)} + juros ${C.reais(r.juros)}; multa de ${C.pct(cb.multa_percentual)} e juros de ${C.pct(cb.juros_mensal_percentual)} ao mês sobre ${C.reais(baseDaMulta(cb).base)}${baseDaMulta(cb).fora ? `, ${baseDaMulta(cb).fora}` : ''}). Em outro dia o valor muda: se precisar, pedimos que nos avise para atualizarmos.`);
     linhas.push('Se o pagamento já foi feito, por favor desconsidere esta mensagem e, se possível, nos envie o comprovante.');
   }
   const b = cb.banco || null;
@@ -9893,9 +10293,11 @@ export function segundaVia(d, cb, hoje = C.hojeIso()) {
   const r = C.liquidar(cb, hoje);
   const original = r.valor_devido - r.multa - r.juros;
   const linhas = [`Olá, ${nome}!`, '', `Segue a 2ª via do boleto ${oQue}${onde}, que venceu em ${C.dataBr(cb.vencimento)} (${C.plural(r.dias_atraso, 'dia')} de atraso), com o valor atualizado para pagamento hoje, ${C.dataBr(hoje)}:`, ''];
+  // a conta da multa e dos juros com a base (sem a tarifa: pacote 100mil, melhoria 7): o inquilino não calcula sobre o boleto inteiro
+  const base = baseDaMulta(cb);
   linhas.push(`Valor do boleto: ${C.reais(original)}`);
-  if (r.multa) linhas.push(`Multa (${C.pct(cb.multa_percentual)}): ${C.reais(r.multa)}`);
-  if (r.juros) linhas.push(`Juros (${C.pct(cb.juros_mensal_percentual)} ao mês, ${C.plural(r.dias_atraso, 'dia')}): ${C.reais(r.juros)}`);
+  if (r.multa) linhas.push(`Multa (${C.pct(cb.multa_percentual)} sobre ${C.reais(base.base)}${base.fora ? `, ${base.fora}` : ''}): ${C.reais(r.multa)}`);
+  if (r.juros) linhas.push(`Juros (${C.pct(cb.juros_mensal_percentual)} ao mês sobre ${C.reais(base.base)}, ${C.plural(r.dias_atraso, 'dia')}): ${C.reais(r.juros)}`);
   linhas.push(`Total para pagar hoje: ${C.reais(r.valor_devido)}`, '', 'Este valor vale para pagamento hoje. Em outro dia ele muda: se for pagar depois, nos avise para atualizarmos.',
     'Se o pagamento já foi feito, por favor desconsidere esta mensagem e, se possível, nos envie o comprovante.');
   const b = cb.banco || null;
@@ -9903,7 +10305,7 @@ export function segundaVia(d, cb, hoje = C.hojeIso()) {
   if (b && b.linha_digitavel) linhas.push('', `Linha digitável do boleto: ${b.linha_digitavel}`);
   const assinatura = assinaturaLembrete(d, c);
   linhas.push('', 'Qualquer dúvida, estamos à disposição.', ...(assinatura ? ['', assinatura] : []));
-  return { dias: r.dias_atraso, original, multa: r.multa, juros: r.juros, valor: r.valor_devido,
+  return { dias: r.dias_atraso, original, multa: r.multa, juros: r.juros, valor: r.valor_devido, base: base.base, fora: base.fora,
     assunto: `2ª via: boleto ${oQue}${onde} com o valor de ${C.dataBr(hoje)}`, texto: linhas.join('\n'),
     email: (c && c.inquilino_email) || '', telefone: ((c && c.inquilino_telefone) || '').replace(/\D/g, '') };
 }

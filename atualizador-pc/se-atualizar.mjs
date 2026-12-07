@@ -4,10 +4,13 @@
 // troca o programa instalado. O Windows deixa renomear um .exe em uso: o atual vira .velho.exe e o novo toma o lugar; vale a
 // partir da próxima rodada (a de agora termina com o programa antigo). O .velho.exe sai na rodada seguinte.
 // Só no .exe instalado (%LOCALAPPDATA%\Administracao de Imoveis\programa): rodando pelo Node ou de Downloads, não mexe em nada.
+// Com a chave pública preenchida (chave-atualizacao.mjs, melhoria 59), o aviso também precisa vir assinado pela chave privada,
+// que só o GitHub Actions tem (segredo PROGRAMA_PC_CHAVE); sem ela preenchida, continua como antes.
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { CHAVE_PUBLICA_ATUALIZACAO } from './chave-atualizacao.mjs';
 
 /** A release fixa que o GitHub atualiza a cada mudança do programa (.github/workflows/programa-pc.yml; repositório público). */
 export const URL_RELEASE = 'https://github.com/juliocpfh/erp-boletos/releases/download/programa-pc/';
@@ -34,14 +37,35 @@ export function eMaisNova(publicada, atual) {
   return !da || dp >= da;
 }
 
-/** Confere o programa-pc.json; devolve { versao, sha256, tamanho } ou lança com o motivo. */
-export function lerManifesto(texto) {
+/**
+ * O texto que a assinatura do aviso cobre (igual em tools/gerar-exe.mjs): versão, SHA-256 e tamanho do .exe. Quem não tem a
+ * chave privada não consegue anunciar outro arquivo.
+ */
+export const textoAssinado = ({ versao, sha256, tamanho }) => `imoveis-programa-pc\n${versao}\n${sha256}\n${tamanho}`;
+
+/**
+ * Confere a assinatura Ed25519 do aviso com a chave pública (base64 do SPKI). Sem chave pública no programa (ainda não ligada):
+ * true, como antes (melhoria 59). Com chave: só passa assinatura certa.
+ */
+export function assinaturaConfere(m, chavePublica = CHAVE_PUBLICA_ATUALIZACAO) {
+  if (!chavePublica) return true;
+  const assinatura = String(m?.assinatura || '');
+  if (!/^[A-Za-z0-9+/]{80,100}={0,2}$/.test(assinatura)) return false;
+  try {
+    const chave = crypto.createPublicKey({ key: Buffer.from(chavePublica, 'base64'), format: 'der', type: 'spki' });
+    return crypto.verify(null, Buffer.from(textoAssinado(m)), chave, Buffer.from(assinatura, 'base64'));
+  } catch { return false; }
+}
+
+/** Confere o programa-pc.json; devolve { versao, sha256, tamanho } ou lança com o motivo. `chavePublica`: só nos testes. */
+export function lerManifesto(texto, chavePublica = CHAVE_PUBLICA_ATUALIZACAO) {
   let m;
   try { m = JSON.parse(texto); } catch { throw new Error('o aviso de versão nova não veio legível'); }
   const versao = String(m?.versao || '').trim(); const sha256 = String(m?.sha256 || '').toLowerCase(); const tamanho = Number(m?.tamanho);
   if (!diaDaVersao(versao)) throw new Error('o aviso de versão nova não traz uma versão válida');
   if (!/^[0-9a-f]{64}$/.test(sha256)) throw new Error('o aviso de versão nova não traz a conferência do arquivo');
   if (!Number.isSafeInteger(tamanho) || tamanho < TAMANHO_MIN || tamanho > TAMANHO_MAX) throw new Error('o aviso de versão nova traz um tamanho estranho');
+  if (!assinaturaConfere({ versao, sha256, tamanho, assinatura: m?.assinatura }, chavePublica)) throw new Error('o aviso de versão nova não tem a assinatura da empresa (pode ter sido trocado): o programa não foi trocado');
   return { versao, sha256, tamanho };
 }
 

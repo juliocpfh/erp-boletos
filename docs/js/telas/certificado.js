@@ -6,6 +6,7 @@ import * as C from '../calculos.js';
 import * as CP from '../certificado-pc.js';
 import { esc } from '../formularios.js';
 import * as R from '../regras.js';
+import * as AS from '../assinatura.js';
 
 const DEMORA_AJUDA = 8000; // ms sem resposta até mostrar o que fazer
 const INTERVALO = 1000;
@@ -163,4 +164,35 @@ export const ACOES_CERTIFICADO = {
   },
   anexarCertificado() { acordarPrograma('anexar'); },
   removerCertificado() { acordarPrograma('remover'); },
+  /** Autoriza (liga = '1') ou tira (liga = '0') um computador da lista dos que assinam (pacote 100mil, melhoria 65). */
+  async autorizarComputador({ aparelho, liga }) {
+    if (!podeUsuario('admin')) throw new C.ErroUsuario('Só o administrador autoriza os computadores que assinam.');
+    await AS.autorizarComputador(aparelho, liga === '1');
+    aviso(liga === '1' ? 'Computador autorizado: ele passa a assinar e a emitir as notas da fila.' : 'Autorização tirada: este computador não assina mais.', 'ok');
+    await mostrar();
+  },
+  /** Aprova um documento que não é do sistema (melhoria 70). */
+  async aprovarAssinaturaFila({ id }) {
+    if (!podeUsuario('admin')) throw new C.ErroUsuario('Só o administrador aprova.');
+    await AS.aprovarAssinatura(id);
+    aviso('Aprovado: o PC com o certificado assina em cerca de 1 minuto (se estiver ligado).', 'ok');
+    await mostrar();
+  },
+  /** Confirma o certificado que assinou o último documento (melhoria 66): passa a ser o único aceito para aquele CNPJ. */
+  async confirmarCertificadoAssinatura({ pedido }) {
+    if (!podeUsuario('admin')) throw new C.ErroUsuario('Só o administrador confirma o certificado da empresa.');
+    const f = await AS.fila({ fresca: true });
+    const ultimo = await AS.certificadoDoUltimoAssinado({ pedidos: (f.pedidos || []).filter((x) => x.id === pedido) });
+    if (!ultimo || !ultimo.resultado.ok) throw new C.ErroUsuario(`Não consegui conferir a assinatura deste documento${ultimo ? `: ${ultimo.resultado.motivo}` : ''}.`);
+    const r = ultimo.resultado;
+    await alterar((db) => {
+      const antes = db.certificados_assinatura || [];
+      if (antes.some((x) => x.impressao === r.impressao)) return;
+      const novo = [...antes, { cnpj: r.cnpj, nome: r.nome, validade: r.validade, impressao: r.impressao, emissor: r.emissor || '', confirmado_em: new Date().toISOString(), confirmado_por: login() }];
+      R.registrar(db, login(), 'Alteração', null, null, `Certificado digital confirmado: ${r.nome} (CNPJ ${r.cnpj}), válido até ${C.dataBr(r.validade)}`, { certificados_assinatura: { de: antes, para: novo } });
+      db.certificados_assinatura = novo;
+    });
+    aviso('Certificado confirmado: só os documentos assinados com ele vão aos inquilinos.', 'ok');
+    await mostrar();
+  },
 };

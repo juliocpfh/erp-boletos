@@ -116,11 +116,11 @@ export function telaContas(rota) {
     const ja = doMes.filter((x) => x.tipo === tipo).reduce((t, x) => t + x.valor, 0);
     const doInquilino = permitidas.motivo !== 'vago' && permitidas.motivo !== 'alugou' && !permitidas.tipos.includes(tipo);
     return `<tr><td><b>${esc(tipo)}</b><input type="hidden" name="tipo_${n}" value="${esc(tipo)}">${doInquilino ? '<br><span class="suave">pelo contrato, do inquilino</span>' : ''}</td>
-      <td><input name="valor_${n}" data-dinheiro inputmode="decimal" placeholder="${u ? F.dinheiroTexto(u.valor) : '0,00'}" style="width:130px"></td>
+      <td><input name="valor_${n}" data-dinheiro inputmode="decimal" placeholder="0,00"${u ? ` data-ultimo="${F.dinheiroTexto(u.valor)}"` : ''} style="width:130px"></td>
       <td><input type="date" name="venc_${n}" style="width:auto"></td>
       <td class="nw"><input type="date" name="data_${n}" value="${hoje}" style="width:auto">${F.atalhosData()}</td>
       <td><input name="obs_${n}" placeholder="${tipo === 'Outra' ? 'qual conta? (ex.: taxa de lixo)' : 'opcional'}"></td>
-      <td class="suave nw">${u ? `último: ${reais(u.valor)} (${compBr(u.competencia)})` : ''}${ja ? `<br><b>já lançado neste mês: ${reais(ja)}</b>` : ''}</td></tr>`;
+      <td class="suave nw">${u ? `último: ${reais(u.valor)} (${compBr(u.competencia)})${u.valor ? ` ${botao('usarValorConta', `usar ${reais(u.valor)}`, { n }, 'secundario mini')}` : ''}` : ''}${ja ? `<br><b>já lançado neste mês: ${reais(ja)}</b>` : ''}</td></tr>`;
   };
   return `<p class="suave"><a href="#/resultados">← Financeiro</a> · <a href="#/imovel/${i.id}">${esc(i.nome)}</a></p>
     <h1>Contas pagas por nós · ${esc(i.nome)}</h1>

@@ -12,7 +12,7 @@ import * as R from '../regras.js';
 import { pdfDoRecibo } from './documentos.js';
 import { botaoEmail } from './emails.js';
 import { caixaTermoReserva, ligarTermoReserva } from './termo-reserva.js';
-import { avisoForaDoHorario } from './horario.js';
+import { avisoForaDoHorario, linkWhatsapp } from './horario.js';
 import { botao, buscar, caixaArquivos, copiarDocumentosParaFicha, d, encerrarLinksDaFicha, etiqueta, item as itemGrade, link, naoEncontrado, nomePastaFicha, opera, PASTA_FICHAS, pastaDoEscopo, pastaFichaLivre } from './comum.js';
 
 const COR_SITUACAO = { 'Em análise': 'aviso', Aprovada: 'ok', Reprovada: 'neutra', Desistiu: 'neutra' };
@@ -631,7 +631,7 @@ async function janelaDoLink(f, pessoa, link, { lembrete = false, faltando = [] }
       <p class="texto-aviso"><b>Copie agora:</b> por segurança, este link não fica guardado no sistema. Para mandar de novo depois, o sistema gera outro endereço com a mesma validade (e este continua valendo).</p>
       <p><textarea rows="5" readonly data-texto-link style="width:100%">${esc(texto)}</textarea></p>
       <p class="acoes"><button type="button" class="secundario pequeno" data-copiar-link>Copiar a mensagem</button>
-      ${tel ? `<a class="botao pequeno" target="_blank" rel="noopener noreferrer" href="https://wa.me/${tel}" data-abrir-zap>Copiar e abrir o WhatsApp</a>` : '<span class="suave">Sem telefone cadastrado para o WhatsApp.</span>'}</p>
+      ${tel ? linkWhatsapp(tel, { dado: 'data-abrir-zap' }) : '<span class="suave">Sem telefone cadastrado para o WhatsApp.</span>'}</p>
       ${tel ? '<p class="suave">O WhatsApp abre a conversa com a pessoa: é só colar a mensagem lá (o link não vai no endereço da página, que fica no histórico do navegador).</p>' : ''}
       ${pessoa === 'interessado' && !lembrete ? '<p class="suave">O e-mail "Envio de ficha cadastral", mandado agora, já leva este link (e o do fiador, se houver).</p>' : ''}`,
     ligar: (dlg) => {

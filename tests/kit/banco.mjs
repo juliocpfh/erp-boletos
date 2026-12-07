@@ -4,6 +4,8 @@
 // Caso novo: acrescente em montarBanco() e devolva o código em `ids`; o roteiro da tela lê `kit.ids.<nome>`.
 import { camposDeSenha } from '../../docs/js/auth.js';
 import * as C from '../../docs/js/calculos.js';
+import * as K from '../../docs/js/contratos.js';
+import * as DL from '../../docs/js/documentos-locacao.js';
 import * as NT from '../../docs/js/notificacoes.js';
 import * as R from '../../docs/js/regras.js';
 
@@ -176,6 +178,16 @@ export function montarBanco() {
     R.informarSaida(d, mario.id, HOJE, u, HOJE, { data: '2026-11-10' });
     Object.assign(ids, { mario: mario.id });
 
+    // 11b. Saída antes do fim depois de renovação com prazo (decisão do dono de 07/12/2026): Paulo entrou em 01/01/2026 por 6 meses
+    // (até 01/07/2026), renovou em 20/06/2026 até 01/07/2027 e sai hoje, avisado em 20/10: multa sugerida pelo prazo da renovação,
+    // R$ 6.000,00 × 218/365 dias = R$ 3.583,56 (o prazo todo daria × 218/546 = R$ 2.395,60), e o aviso do fiador (Súmula 214)
+    const paulo = contrato(imovel('Kit Renovação'), { inquilino_nome: 'Paulo Renovação Teste', aluguel_inicial: 200000, data_entrada: '2026-01-01', vigencia_inicio: '2026-01-01',
+      vigencia_fim: '2026-07-01', prazo_meses: 6 });
+    for (const m of ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10']) pagar(boleto(paulo, m));
+    R.registrarRenovacao(d, paulo.id, { tipo: 'Renovado com nova data de término', data: '2026-06-20', nova_vigencia_fim: '2027-07-01' }, u);
+    R.informarSaida(d, paulo.id, HOJE, u, HOJE, { data: '2026-10-20' });
+    Object.assign(ids, { paulo: paulo.id });
+
     // 12. Condomínio pago pelos inquilinos, dois apartamentos no mesmo prédio (tela Ressarcimentos, 27/11/2026): Nina com o
     // fundo de obras de R$ 150,00 do condomínio de 10/2026 lançado; Otávio ainda a conferir
     const predio = (nome, compl) => { const i = imovel(nome); R.atualizar(d, 'imoveis', i.id, { endereco: 'Rua do Prédio do Kit, 500', complemento: compl, administradora_nome: 'Administradora Teste' }, u); return i; };
@@ -184,7 +196,9 @@ export function montarBanco() {
     const otavio = contrato(predio('Kit Prédio Ap 2', 'Ap 2'), { inquilino_nome: 'Otávio Condomínio Teste', ...condo });
     R.inserir(d, 'ressarcimentos', { contrato_id: nina.id, competencia_condominio: '2026-10', descricao: 'Fundo de obras', valor: 15000, data_pagamento: '2026-11-05', competencia_abatimento: '2026-11' }, u);
     R.marcarCondominioConferido(d, nina.id, '2026-10', u);
-    Object.assign(ids, { nina: nina.id, otavio: otavio.id });
+    // terceiro apartamento (07/12/2026, "Conferido: sem taxa" do prédio inteiro): Quitéria, como Otávio, a conferir desde 10/2026
+    const quiteria = contrato(predio('Kit Prédio Ap 3', 'Ap 3'), { inquilino_nome: 'Quitéria Condomínio Teste', ...condo });
+    Object.assign(ids, { nina: nina.id, otavio: otavio.id, quiteria: quiteria.id, imovelQuiteria: quiteria.imovel_id });
 
     // 13. NFS-e nacional (06/12/2026, desligada): a NF do aluguel de 09/2026 de Bruno, para a prévia da nota; a empresa e o
     // imóvel com o código IBGE de Curitiba (só esta NF: numerar tudo mudaria as outras telas)
@@ -209,6 +223,13 @@ export function montarBanco() {
     R.informarSaida(d, olga.id, HOJE, u, HOJE);
     R.recalcularCobrancas(d, (cb) => cb.contrato_id === olga.id, u);
     Object.assign(ids, { olga: olga.id });
+
+    // 15. Documento gerado e esquecido (pacote 100mil, melhoria 28): distrato de Nina gerado em 13/11/2026, ainda sem a via
+    // assinada: na página dela, o selo "aguardando a assinatura há 12 dias" e o aviso no Painel
+    const distrato = K.modelosDe(d, 'distrato')[0];
+    const { registro: docNina } = DL.registrarDocumento(d, nina.id, { tipo: 'distrato', modelo: distrato, valores: { data_saida: '2026-12-31' }, data: '2026-11-13' }, u);
+    docNina.gerado_em = '2026-11-13';
+    Object.assign(ids, { distratoNina: docNina.id });
 
     R.normalizar(d);
     d.revisao = (d.revisao || 0) + 1;

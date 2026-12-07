@@ -1,10 +1,37 @@
 # O que ainda falta no sistema (e como fazer)
 
-## ONDE PARAMOS (07/12/2026: para o Claude retomar depois do /clear)
+## ONDE PARAMOS (07/12/2026, noite: para o Claude retomar depois do /clear)
+
+**Melhorias do Pacote 100mil feitas (82 das 83; lista marcada em `MELHORIAS_100MIL.md`)**, em 11 PRs que esperam o aceite **nesta ordem** (cada uma testada com o kit e sem conflito com as outras):
+1. **#464** segurança (65–72)
+2. **#465** boletos e pagamentos (1–8)
+3. **#466** saída (9–11, 14)
+4. **#467** telas (15–21)
+5. **#468** contratos e documentos (22–29)
+6. **#469** celular 1 (30, 34–38)
+7. **#470** celular 2 (31–33, 39, 40)
+8. **#471** nuvem e e-mails (56–64)
+9. **#472** rapidez e dados (73–77, 79–83; a **78 não foi feita**)
+10. **#473** multa da saída depois da renovação (item 12, decisão do dono de 07/12; pesquisa em `MULTA_SAIDA_RENOVACAO.md`)
+11. a da **NFS-e** (41–55, branch `claude/melhorias-nfse`; abre depois das outras)
+12. por último, a **PR de documentação** destas melhorias (`claude/docs-melhorias-100mil`).
+
+Decisões de 07/12 (noite) em `DECISOES.md`: multa da saída depois da renovação (item 12), honorários do acordo continuam sobre a dívida (item 13), e-mails automáticos da régua só com "2% e 1%".
+
+**O que espera o dono:**
+- [ ] Depois de aceitar a #464 (segurança): em **Empresas → Certificado**, conferir se o computador do certificado aparece **autorizado** (o 1º que avisa entra sozinho; outro computador precisa do botão "Autorizar").
+- [ ] **Melhoria 59 (atualização do programa do PC assinada):** no computador do dono, rodar `node tools/chave-programa-pc.mjs` (o Claude acompanha). Ele gera o par de chaves e guarda a **chave privada** como segredo `PROGRAMA_PC_CHAVE` no GitHub: a privada **nunca** vai ao repositório nem ao chat. Depois, uma PR pequena só com a chave pública em `atualizador-pc/chave-atualizacao.mjs`. Enquanto a chave pública estiver vazia, tudo funciona como hoje.
+- [ ] **Celular de verdade:** o "Compartilhar" no Android (comprovante vindo do WhatsApp ou do banco, e "Compartilhar PDF" do boleto), a tela **Hoje** e os anexos abrindo **sem internet**.
+- [ ] Pendências → Cadastros incompletos: contratos com multa ou juros em 0% (corrigir ou Justificar).
+- [ ] **Contador (16/12):** as perguntas abaixo (bloco de 07/12) e a lista de `NFSE_NACIONAL.md`.
+- [ ] **C6:** o boleto que vence em 31/12 pode ser pago no 1º dia útil de janeiro sem acréscimo? Se sim, pôr "31/12" na regra nova "Dias sem atendimento nos bancos" (Sistema → Regras do sistema; começa vazia).
+- [ ] **Decidir se quer a 78** (histórico com mais de 2 anos guardado à parte; hoje é 63% do banco). Plano de 4 passos em `MELHORIAS_100MIL.md`.
+
+## ONDE PARAMOS (07/12/2026, tarde; histórico)
 
 **Pacote melhorias 100mil:** busca de 06/12 em 8 frentes (`PACOTE_100MIL.md`: 54 erros com prova); 50 corrigidos nas PRs **#456 a #462**, todas na `main` em 07/12 (kit dos 7 juntos: passou nos 4 lugares, 6 min 54 s). Decisões do dono de 07/12 em `DECISOES.md` (NF que nunca volta, multa e juros em branco 2%/1%, baixa em lote com "Pago em dia", fiador que sai assina o termo).
 
-**Próximo passo:** o dono escolhe as melhorias em `MELHORIAS_100MIL.md` (83, com as 15 recomendadas ★; os itens 12 e 13 são perguntas).
+**Próximo passo:** o dono escolhe as melhorias em `MELHORIAS_100MIL.md` (83, com as 15 recomendadas ★; os itens 12 e 13 são perguntas). [x] Feito na mesma noite: o dono respondeu as perguntas 12 e 13 e as melhorias viraram as PRs #464–#473 e a da NFS-e (bloco acima).
 
 **O que espera o dono:**
 - [ ] Pendências → Cadastros incompletos: contratos com multa ou juros em 0% (corrigir ou Justificar).

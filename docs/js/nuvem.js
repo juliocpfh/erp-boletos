@@ -16,6 +16,26 @@ const RESERVA_MINIMA = 200; // abaixo disso, pede uma faixa nova quando tiver in
 /** Maior faixa que a nuvem entrega de uma vez (MAX_FAIXA de nuvem/cofre.mjs; tests/sincronia.test.mjs confere). */
 export const MAX_FAIXA = 20000;
 
+/** Mudança esperando há menos que isso não ganha o "desde" na faixa do topo (é só a sincronia normal, de segundos). */
+export const ESPERA_PARA_AVISAR = 10 * 60 * 1000;
+const FMT_ESPERA = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+const partesBrasilia = (t) => Object.fromEntries(FMT_ESPERA.formatToParts(new Date(t)).map((x) => [x.type, x.value]));
+/**
+ * Desde quando a mudança mais velha da fila espera, para a faixa do topo (melhoria 61), em horário de Brasília: "desde hoje 14h05",
+ * "desde ontem 18h00", "desde 03/12 18h00". '' se espera há menos de ESPERA_PARA_AVISAR (ou sem data).
+ */
+export function esperaDesde(em, agora = Date.now()) {
+  const t = Date.parse(em || '');
+  if (!Number.isFinite(t) || agora - t < ESPERA_PARA_AVISAR) return '';
+  const p = partesBrasilia(t); const h = partesBrasilia(agora);
+  const dia = (x) => `${x.year}-${x.month}-${x.day}`;
+  const ontem = partesBrasilia(Date.parse(`${dia(h)}T12:00:00-03:00`) - 86400000);
+  const hora = `${p.hour}h${p.minute}`;
+  if (dia(p) === dia(h)) return `desde hoje ${hora}`;
+  if (dia(p) === dia(ontem)) return `desde ontem ${hora}`;
+  return `desde ${p.day}/${p.month}${p.year !== h.year ? `/${p.year}` : ''} ${hora}`;
+}
+
 /** Erro que o usuário entende (aparece na tela, não vai ao console), como C.ErroUsuario. */
 export class ErroNuvem extends Error {
   constructor(mensagem, status = 0, extra = {}) { super(mensagem); this.esperado = true; this.status = status; this.extra = extra; }
@@ -202,18 +222,30 @@ export function aplicarMudanca(d, m, tabelas = null) {
  * (antes, isso baixava o banco inteiro na conferência de 30 s).
  */
 export function faltaRegistro(d, mudancas) {
+  return registrosQueFaltam(d, mudancas).length > 0;
+}
+
+/**
+ * Os registros ("tabela:código") que a página altera (`campos`) e a cópia `d` não tem, na mesma conta de `faltaRegistro`.
+ * Com a lista, o aparelho pede só eles à nuvem (rota `registros`, melhoria 63) em vez de baixar o banco inteiro.
+ */
+export function registrosQueFaltam(d, mudancas) {
   const naPagina = new Map(); // "tabela:id" → existe depois das mudanças já vistas desta página
+  const faltam = new Set();
   for (const m of mudancas) {
     const k = `${m.tabela}:${m.id}`;
     if (m.tipo === 'registro') naPagina.set(k, true);
     else if (m.tipo === 'exclusao') naPagina.set(k, false);
     else if (m.tipo === 'campos') {
       const existe = naPagina.has(k) ? naPagina.get(k) : (d[m.tabela] || []).some((x) => x.id === m.id);
-      if (!existe) return true;
+      if (!existe) faltam.add(k);
     }
   }
-  return false;
+  return [...faltam];
 }
+
+/** Máximo de registros pedidos de uma vez (MAX_REGISTROS_AVULSOS de nuvem/cofre.mjs); mais que isso, baixa tudo. */
+export const MAX_REGISTROS_AVULSOS = 200;
 
 const ehContador = (o) => o.op === 'raiz' && CONTADORES.includes(o.campo);
 
@@ -911,6 +943,18 @@ export class Sincronia {
     });
   }
 
+  /**
+   * Relê a lista de recusas guardada no aparelho (melhoria 62): a recusa recebida por outra aba do mesmo navegador aparece em
+   * Conflitos e na faixa do topo sem recarregar. Devolve true se a lista mudou.
+   */
+  async releRecusas() {
+    let lista = null;
+    try { lista = await this.guardar.ler('recusas'); } catch { return false; }
+    if (!Array.isArray(lista) || canon(lista) === canon(this.recusas)) return false;
+    this.recusas = lista;
+    return true;
+  }
+
   /** As mudanças de uma recusa (null se não estão mais no aparelho, ou se foi recusada antes de esta versão guardá-las). */
   async lerRecusa(id) {
     if (!this.recusas.some((r) => (r.id || r.lote) === id)) return null;
@@ -957,10 +1001,22 @@ export class Sincronia {
       // (aplicar de novo repetiria o histórico); pede outra vez a partir dela
       if (seqDe(this.base) !== desde) continue;
       if (r.refazer) { await this.baixarTudoAgora(); externo = true; mudou = false; break; } // baixarTudo já gravou a cópia
+      // alteração de um registro que esta cópia não tem (cópia antiga sem ele): pede à nuvem só esses (melhoria 63); nuvem de
+      // antes desta versão, muitos registros ou erro: baixa tudo de novo, como antes
+      const faltam = registrosQueFaltam(this.base, r.mudancas);
+      let avulsos = null;
+      if (faltam.length && faltam.length <= MAX_REGISTROS_AVULSOS) {
+        try { avulsos = (await this.api('GET', `registros?ids=${encodeURIComponent(faltam.join(','))}`))?.registros; } catch { avulsos = null; }
+        if (seqDe(this.base) !== desde) continue; // outra aba trocou a base no meio: pede de novo a partir da nova
+      }
+      if (faltam.length && !Array.isArray(avulsos)) { await this.baixarTudoAgora(); externo = true; mudou = false; break; }
       // a base muda aqui: a vista deixa de valer já (uma gravação no meio deste puxar não pode virar a vista)
       if (r.mudancas.length || Number(r.seq) !== desde) { mudou = true; this.invalidar(); }
-      // alteração de um registro que esta cópia não tem (não deveria acontecer: a fila vem em ordem): baixa tudo de novo
-      if (faltaRegistro(this.base, r.mudancas)) { await this.baixarTudoAgora(); externo = true; mudou = false; break; }
+      // o registro como está agora na nuvem; as alterações desta página e das seguintes chegam a ele (o que mudou depois vem na fila)
+      for (const x of avulsos || []) {
+        const t = (this.base[x.tabela] ||= []);
+        if (x?.dados && !t.some((y) => y.id === x.id)) t.push(x.dados);
+      }
       for (const m of r.mudancas) {
         aplicarMudanca(this.base, m, tabelas);
         if (m.tipo === 'historico') { if (historicoMeu > 0) historicoMeu -= 1; else externo = true; }

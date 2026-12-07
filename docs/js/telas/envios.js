@@ -32,6 +32,14 @@ const REGISTRO_EXCLUIDO = 'Este registro foi excluído por outra pessoa; nada fo
  * passando por sanearParametros (parâmetro fora do formato fica de fora e a tela usa o padrão). Campo vazio fica de fora.
  * Ex.: ('cobrancas', [['comp', '2026-11'], ['busca', ' Maria ']]) → '#/cobrancas?comp=2026-11&busca=Maria'.
  */
+/** Busca do topo: o endereço do único resultado (ex.: "ana" acha só a Ana → '#/contrato/3'), ou null se houver 0 ou mais de 1. */
+export function resultadoUnico(texto, banco = d()) {
+  const t = String(texto || '').trim();
+  if (!t) return null;
+  const itens = R.buscarGlobal(banco, t).flatMap((g) => g.itens);
+  return itens.length === 1 && /^#\//.test(itens[0].link) ? itens[0].link : null;
+}
+
 export function enderecoDoFormulario(rota, campos) {
   if (!/^[a-z-]+$/.test(String(rota || ''))) throw new Error('Formulário sem a tela de destino (data-ir).');
   // navegador sem campo de mês (Safari do Mac, Firefox): "08/2026" vira "2026-08"; mês que não dá para entender avisa (antes sumia)
@@ -470,6 +478,11 @@ export const FORMULARIOS = {
     // troca de garantia (pacote de 06/12/2026): só com a troca registrada na data do termo (garantia nova, fiador novo e cônjuge)
     const semTroca = tipo === 'aditivo_garantia' ? DL.faltaTrocaDeGarantia(d(), c, valores.data_troca) : '';
     if (semTroca) throw new C.ErroUsuario(semTroca);
+    // o que vai sair como linha em branco (pacote 100mil, melhoria 22): avisa antes e deixa gerar assim mesmo (preenche à mão)
+    const dataDoc = String(f.get('data') || '');
+    const emBranco = K.camposEmBranco(m.texto, K.dadosDoDocumento(d(), c, tipo, valores, { data: C.dataValida(dataDoc) ? dataDoc : C.hojeIso(), fim: fimParaDocumento(c) }), tipo);
+    if (emBranco.length && !(await confirmar(`Vão sair em branco, com uma linha para preencher à mão:\n\n${emBranco.map((x) => `• ${x}`).join('\n')}\n\nGerar assim mesmo?`,
+      { titulo: 'Falta preencher', sim: 'Gerar assim mesmo', nao: 'Voltar e preencher' }))) return;
     let reg = null;
     await alterar((db) => { reg = DL.registrarDocumento(db, c.id, { tipo, modelo: m, valores, data: String(f.get('data') || ''), fim: fimParaDocumento(c) }, login()); });
     const prazos = DL.ehNotificacaoComAr(reg.registro) ? DL.prazosDaNotificacao(reg.registro) : null;
@@ -703,6 +716,9 @@ export const FORMULARIOS = {
     // cada ajuste entra na lista do boleto (pode ter vários); ressarcimento maior que o boleto é recusado na regra
     await alterar((db) => R.adicionarAjuste(db, Number(form.dataset.id), ressarcimento ? -valor : valor, motivo, login()));
     aviso('Ajuste salvo e registrado no histórico.');
+    // ajuste do tamanho do boleto: ficou em R$ 0,00 (pacote 100mil, melhoria 6)
+    const zerado = R.motivoBoletoZerado(d(), buscar('cobrancas', Number(form.dataset.id)));
+    if (zerado) aviso(zerado, 'aviso');
     await mostrar();
   },
 
@@ -784,7 +800,15 @@ export const FORMULARIOS = {
    * Formulário que só leva a outra tela (mês, período, filtro, busca): <form data-form="ir" data-ir="cobrancas">.
    * Os campos preenchidos viram os parâmetros do endereço (enderecoDoFormulario).
    */
-  ir: (form) => ir(enderecoDoFormulario(form.dataset.ir, new FormData(form))),
+  ir(form) {
+    const destino = enderecoDoFormulario(form.dataset.ir, new FormData(form));
+    // busca com um resultado só abre direto (07/12/2026); a busca fica no histórico: o "voltar" do navegador mostra a lista
+    const unico = form.dataset.ir === 'buscar' ? resultadoUnico(new FormData(form).get('q')) : null;
+    if (!unico) return ir(destino);
+    if (location.hash !== destino) history.pushState(null, '', destino);
+    aviso(`Um resultado só para "${String(new FormData(form).get('q')).trim()}": aberto direto. Para ver a busca, use o "voltar" do navegador.`);
+    return ir(unico);
+  },
 
   async logo(form) {
     const arquivo = new FormData(form).get('arquivo');
@@ -920,6 +944,8 @@ export function pagamentoNaoFuturo(data, dataPagou = null) {
 /**
  * Confirma o pagamento de um boleto (linha da tabela, página do boleto ou janela "Confirmar pagamento"). ``f``: FormData com
  * data (contábil), pagou (se atrasou), valor (opcional) e em_dia. Valor diferente do previsto abre a justificativa e segue na página do boleto.
+ * Com ``pergunta_quando`` (boleto vencido, pacote 100mil, melhoria 3, como a baixa em lote de 07/12/2026): o dia em que pagou ou
+ * "Pago em dia" é obrigatório (um só). Devolve true quando o pagamento foi gravado.
  */
 export async function confirmarPagamentoBoleto(id, f) {
   const data = String(f.get('data') || '');
@@ -927,6 +953,12 @@ export async function confirmarPagamentoBoleto(id, f) {
   const valor = String(f.get('valor') || '').trim() ? C.centavos(f.get('valor')) : null;
   const pagouEmDia = f.get('em_dia') === '1';
   const dataPagou = String(f.get('pagou') || '') || null;
+  if (f.get('pergunta_quando') === '1') {
+    if (!pagouEmDia && !dataPagou) throw new C.ErroUsuario('Boleto vencido: informe o dia em que o inquilino pagou, ou marque "Pago em dia" se pagou até o vencimento. Nada foi salvo.');
+    if (pagouEmDia && dataPagou) throw new C.ErroUsuario('Escolha um só: o dia em que pagou (com multa e juros até esse dia) ou "Pago em dia". Nada foi salvo.');
+  }
+  if (dataPagou && !/^\d{4}-\d{2}-\d{2}$/.test(dataPagou)) throw new C.ErroUsuario('Informe o dia em que o inquilino pagou.');
+  if (dataPagou && dataPagou > data) throw new C.ErroUsuario(`O dia em que pagou (${dataBr(dataPagou)}) não pode ser depois do dia em que o dinheiro entrou na conta (${dataBr(data)}). Nada foi salvo.`);
   const cb = buscar('cobrancas', id);
   pagamentoNaoFuturo(data, dataPagou);
   await confirmarAvisos([
@@ -969,4 +1001,5 @@ export async function confirmarPagamentoBoleto(id, f) {
   // pago à mão com o boleto ainda aberto no C6: o inquilino pode pagar de novo (ou ser negativado já tendo pago)
   if (pago && pago.banco && pago.banco.situacao === 'emitido' && !pago.pagamento_c6) aviso('Atenção: este boleto continua em aberto no C6. Se o pagamento foi por fora do boleto (Pix direto, dinheiro), cancele no banco na página do boleto ("Cancelar no banco"); se foi pelo boleto, use "Consultar situação no banco".', 'aviso');
   await mostrar();
+  return true;
 }

@@ -5,6 +5,7 @@
 // O vendedor nunca vê dados dos clientes (inquilinos, contratos): só empresa, plano, datas e situação.
 
 import * as L from './licencas.mjs';
+import { lerJsonLimitado } from './corpo.mjs';
 
 /** Papéis do painel. Gerentes vêm do segredo GERENTES_VENDAS (no começo, só o dono); vendedores, da tabela `equipe`. */
 export const PAPEIS = { vendedor: 1, gerente: 2 };
@@ -283,9 +284,7 @@ CREATE TABLE IF NOT EXISTS historico (id INTEGER PRIMARY KEY AUTOINCREMENT, em T
       if (!email) throw new L.ErroLicenca(401, 'Pedido sem login.');
       let corpo = {};
       if (m === 'POST') {
-        const t = await request.text();
-        if (t.length > MAX_CORPO) throw new L.ErroLicenca(413, 'Pedido grande demais.');
-        try { corpo = t ? JSON.parse(t) : {}; } catch { throw new L.ErroLicenca(400, 'Pedido inválido.'); }
+        corpo = await lerJsonLimitado(request, MAX_CORPO, (status, msg) => new L.ErroLicenca(status, msg)); // corpo.mjs: lido com limite
         if (!corpo || typeof corpo !== 'object' || Array.isArray(corpo)) throw new L.ErroLicenca(400, 'Pedido inválido.');
       }
       if (rota.startsWith('cliente/')) {
