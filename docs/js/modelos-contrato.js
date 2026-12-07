@@ -91,7 +91,7 @@ export const EXTRAORDINARIAS = '[se condominio]**Parágrafo** – As despesas ex
  */
 const ATRASO_ANTIGO = (honorarios) => `**Parágrafo segundo** – O aluguel não pago no seu vencimento, além de não fazer jus à bonificação de pagamento com pontualidade, estará sujeito a cobrança pelo departamento jurídico, judicial ou extrajudicial, arcando o LOCATÁRIO com as despesas dela decorrentes, multa de {multa}, juros de {juros} ao mês e ${honorarios}.`;
 const MARCA_HONORARIOS = 'Passados 30 (trinta) dias de atraso e depois de aviso por escrito ao LOCATÁRIO';
-export const ATRASO_E_COBRANCA = `**Parágrafo segundo** – O aluguel não pago no vencimento, além de não fazer jus à bonificação de pontualidade, ficará sujeito a multa de {multa} e juros de {juros} ao mês, contados por dia de atraso.
+export const ATRASO_E_COBRANCA = `**Parágrafo segundo** – O aluguel não pago no vencimento[se bonificacao], além de não fazer jus à bonificação de pontualidade,[fim] ficará sujeito a multa de {multa} e juros de {juros} ao mês, contados por dia de atraso.
 
 **Parágrafo terceiro** – Os valores pagos com atraso serão atualizados monetariamente pela variação do IPCA (IBGE), do vencimento até o pagamento, além da multa e dos juros previstos neste contrato.
 
@@ -118,7 +118,7 @@ ${PRAZO_PARAGRAFO}[fim]
 
 ${ATRASO_E_COBRANCA}
 
-**CLÁUSULA #** – As despesas de {encargos_inquilino}, assim como suas respectivas majorações, ficam a cargo do LOCATÁRIO.[se tem_incluso] O valor do aluguel contempla {encargos_inclusos}, que ficam a cargo {l:da LOCADORA|das LOCADORAS}.[fim]
+**CLÁUSULA #** – As despesas de {encargos_inquilino}, assim como suas respectivas majorações, ficam a cargo do LOCATÁRIO.[se tem_incluso] O valor do aluguel contempla {encargos_inclusos}, que {i:fica|ficam} a cargo {l:da LOCADORA|das LOCADORAS}.[fim]
 
 [se tem_incluso]**Parágrafo** – Tarifas e taxas adicionais além das contas incluídas, como contratações adicionais, serviços solicitados unilateralmente, multas aplicadas pelo condomínio e pelo poder público e a responsabilidade civil e criminal perante o condomínio e terceiros, são de responsabilidade do LOCATÁRIO, que se obriga a ter consumo responsável de energia elétrica, água e gás e a comunicar imediatamente qualquer vazamento.[fim]
 
@@ -331,7 +331,7 @@ Pode. É preciso avisar por escrito, por e-mail, com 30 (trinta) dias de anteced
 
 **6. Quem paga as contas e os impostos do imóvel?**
 
-Ficam com o LOCATÁRIO: {encargos_inquilino}.[se tem_incluso] Já estão incluídos no aluguel, por conta {l:da LOCADORA|das LOCADORAS}: {encargos_inclusos}.[fim][se seguro_incluso] O seguro contra incêndio é contratado {l:pela LOCADORA|pelas LOCADORAS} e já está no aluguel.[fim][se condominio] As despesas extraordinárias do condomínio (obras na estrutura do prédio, pintura das fachadas, fundo de reserva e outras da mesma natureza) são {l:da LOCADORA|das LOCADORAS}.[fim] Contas e impostos do período da locação que chegarem depois da saída continuam sendo do LOCATÁRIO.
+Ficam com o LOCATÁRIO: {encargos_inquilino}.[se outros_inclusos] Já estão incluídos no aluguel, por conta {l:da LOCADORA|das LOCADORAS}: {outros_inclusos}.[fim][se seguro_incluso] O seguro contra incêndio é contratado {l:pela LOCADORA|pelas LOCADORAS} e já está no aluguel.[fim][se condominio] As despesas extraordinárias do condomínio (obras na estrutura do prédio, pintura das fachadas, fundo de reserva e outras da mesma natureza) são {l:da LOCADORA|das LOCADORAS}.[fim] Contas e impostos do período da locação que chegarem depois da saída continuam sendo do LOCATÁRIO.
 
 **7. Quem cuida dos consertos do imóvel?**
 
@@ -711,6 +711,13 @@ export const ATUALIZACOES_MODELO = [
   [RESUMO_FIM_COM_ANIMAIS, RESUMO_FIM],
   // resumo: a transferência pelo empregador só para pessoa física (item 5.2 do advogado, 24/11/2026)
   [`${TRANSFERIDO}[fim]`, `${TRANSFERIDO_PF}[fim]`, '[se não pj] A lei dispensa essa multa'],
+  // pacote de 06/12/2026, sem mudar o texto aprovado pelo advogado: a perda da bonificação só no contrato que tem bonificação;
+  // a concordância dos encargos incluídos ("seguro incêndio, que fica"); no resumo, o seguro incluso só na frase própria dele
+  ['O aluguel não pago no vencimento, além de não fazer jus à bonificação de pontualidade, ficará sujeito',
+    'O aluguel não pago no vencimento[se bonificacao], além de não fazer jus à bonificação de pontualidade,[fim] ficará sujeito', '[se bonificacao], além de não fazer jus'],
+  [' O valor do aluguel contempla {encargos_inclusos}, que ficam a cargo', ' O valor do aluguel contempla {encargos_inclusos}, que {i:fica|ficam} a cargo'],
+  ['[se tem_incluso] Já estão incluídos no aluguel, por conta {l:da LOCADORA|das LOCADORAS}: {encargos_inclusos}.[fim]',
+    '[se outros_inclusos] Já estão incluídos no aluguel, por conta {l:da LOCADORA|das LOCADORAS}: {outros_inclusos}.[fim]'],
 ];
 
 /** Aplica ATUALIZACOES_MODELO num texto de contrato (o 3º item, quando há, é o sinal de que a troca já foi feita). */

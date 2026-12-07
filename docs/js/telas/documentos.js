@@ -604,7 +604,11 @@ function valoresSugeridos(tipo, c) {
     Object.assign(v, { novo_prazo_meses: String(c.prazo_meses || 30), nova_data_inicio: ini });
     v.nova_data_fim = C.somarDias(C.fimDoPrazo(ini, Number(v.novo_prazo_meses)), -1);
   }
-  if (tipo === 'aditivo_garantia') v.data_troca = hoje;
+  if (tipo === 'aditivo_garantia') {
+    // a troca registrada mais recente (pacote de 06/12/2026): a data e as garantias vêm dela; o termo sai com a garantia nova
+    const t = R.trocasGarantiaDo(db, c.id)[0];
+    Object.assign(v, t ? DL.camposDaTrocaDeGarantia(db, c, t) : { data_troca: hoje });
+  }
   if (tipo === 'distrato') v.data_saida = C.somarDias(hoje, 30);
   if (tipo === 'declaracao_pagamentos') Object.assign(v, { periodo_inicio: c.data_entrada || c.vigencia_inicio || '', periodo_fim: hoje });
   if (tipo === 'aviso_fiador') {
@@ -624,6 +628,7 @@ function avisosDoDocumento(tipo, c) {
   const out = [];
   const fiadores = d().fiadores.filter((f) => f.contrato_id === c.id && !f.substituido_por_id && (!f.data_saida || f.data_saida >= hoje));
   if (tipo === 'aviso_fiador' && !fiadores.length) out.push('Este contrato não tem fiador: o aviso sai sem o nome do fiador.');
+  if (tipo === 'aditivo_garantia' && !R.trocasGarantiaDo(d(), c.id).length) out.push('Este contrato ainda não tem troca de garantia registrada. Registre antes a troca na página do inquilino ("Trocar garantia ou fiador"): o termo sai com as cláusulas e as assinaturas da garantia nova.');
   if (tipo === 'notificacao_desocupacao' && c.vigencia_fim && c.vigencia_fim >= hoje) out.push(`O prazo do contrato vai até ${dataBr(c.vigencia_fim)}: antes disso, a empresa não pode pedir o imóvel de volta sem motivo (Lei 8.245/91, art. 4º).`);
   if (tipo === 'declaracao_pagamentos' && d().cobrancas.some((cb) => cb.contrato_id === c.id && R.aCobrar(cb) && C.vencido(cb.vencimento, hoje))) out.push('Há boleto vencido em aberto deste inquilino: a declaração diz que não há débito vencido.');
   return out;
@@ -1054,7 +1059,7 @@ const AJUDA_MODELO = `<details class="cartao"><summary><b>Como escrever um model
       <code>garantia_anterior_dinheiro</code> (caução ou depósito de quem sai, a devolver), <code>garantia_anterior_fianca</code> (fiança ou seguro fiança de quem sai)
       e o campo <code>{garantia_anterior}</code> (ex.: "caução de R$ 5.670,00 (...)"). Com o valor da poupança informado ao gerar o termo: a condição <code>garantia_corrigida</code>
       e os campos <code>{garantia_depositada}</code> e <code>{garantia_corrigida}</code> (o depositado e o depositado com os rendimentos da poupança até a troca). Nas outras condições de garantia (caucao, fiador...), vale a de quem entra.</li>
-    <li>Singular ou plural: <code>{l:a LOCADORA|as LOCADORAS}</code> (locadoras), <code>{f:o FIADOR|os FIADORES}</code> (fiadores), <code>{s:...|...}</code> (locatários).</li>
+    <li>Singular ou plural: <code>{l:a LOCADORA|as LOCADORAS}</code> (locadoras), <code>{f:o FIADOR|os FIADORES}</code> (fiadores), <code>{s:...|...}</code> (locatários), <code>{i:fica|ficam}</code> (encargos incluídos no aluguel).</li>
     <li><code>CLÁUSULA #</code> numera sozinha. <code>CLÁUSULA #multa</code> dá um nome à cláusula, e <code>{cl:multa}</code> escreve o número dela ("18ª (décima oitava)").
       <code>#i.</code> numera os itens do início. <code>**Parágrafo** –</code> (sem número) numera sozinho dentro da cláusula: "Parágrafo único" quando é um só; senão primeiro, segundo...</li>
     <li>Só nos termos aditivos de novo valor: <code>{numero_aditivo} {data_contrato} {data_novo_valor} {mes_novo_valor} {aluguel_anterior} {aluguel_novo} {bonificacao_novo} {aluguel_bonificado_novo}</code>.</li>

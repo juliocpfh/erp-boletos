@@ -67,7 +67,9 @@ test('variações: fiador, depósito, seguro fiança, sem garantia, prazo indete
     [{ prazo_tipo: 'Indeterminado' }, [/prazo indeterminado, a partir de 01 de dezembro de 2026/], [/multa de 3 \(três\) meses de aluguel, proporcional/]],
     [{ finalidade: 'Não residencial', atividade: 'escritório' }, [/48 \(quarenta e oito\) horas úteis/], [/72 \(setenta/]],
     [{ desconto_pontualidade_percentual: 0 }, [/O aluguel é de R\$ 1\.900,00 \(mil e novecentos reais\)\. Ele vence/, /Paga-se o valor com multa/], [/bonificação/]],
-    [{ conta_agua: 'Incluso no aluguel', conta_seguro: 'Incluso no aluguel' }, [/Já estão incluídos no aluguel, por conta da LOCADORA: água e esgoto e seguro incêndio/, /O seguro contra incêndio é contratado pela LOCADORA/], []],
+    [{ conta_agua: 'Incluso no aluguel', conta_seguro: 'Incluso no aluguel' }, [/Já estão incluídos no aluguel, por conta da LOCADORA: água e esgoto\. O seguro contra incêndio é contratado pela LOCADORA/], [/seguro incêndio\./]],
+    // pacote de 06/12/2026: só o seguro incluso sai uma vez, na frase dele (antes também na lista dos inclusos)
+    [{ conta_seguro: 'Incluso no aluguel' }, [/O seguro contra incêndio é contratado pela LOCADORA/], [/Já estão incluídos no aluguel/]],
     [{ conta_condominio: 'Por conta do inquilino' }, [/despesas extraordinárias do condomínio/], []],
     [{ fci_percentual: 5, fci_indice: 'Poupança' }, [/Fundo de Conservação do Imóvel \(FCI\) paga primeiro os reparos/], []],
   ];

@@ -92,7 +92,7 @@ A seguradora analisa junto e pode pedir algum documento a mais.[fim]
 
 [se prazo_documentos]Prazo para mandar a ficha e os documentos: {prazo_documentos} (sem eles, a reserva é cancelada).
 
-[fim]Depois: análise em até 2 dias úteis, contrato para assinar[se dinheiro], depósito da {tipo_deposito}[fim] e entrega das chaves com a vistoria.
+[fim]Depois: análise em até 2 dias úteis, contrato para assinar[se dinheiro], {deposito_garantia}[fim] e entrega das chaves com a vistoria.
 
 Seus dados são tratados conforme a LGPD (Lei 13.709/2018).`,
   },
@@ -122,7 +122,7 @@ Sua ficha para o imóvel da {imovel} foi aprovada. Confira os dados do contrato:
 - Prazo: {prazo}
 Se algo estiver errado, responda antes de prepararmos o contrato.
 
-Próximos passos: contrato para assinar em até 2 dias úteis[se fiador] (o fiador e o cônjuge dele também assinam)[fim][se dinheiro], depósito[se valor_deposito] de {valor_deposito}[fim] da {tipo_deposito}[fim][se seguro_fianca], apólice do seguro fiança[fim], nossa assinatura e entrega das chaves com a vistoria.
+Próximos passos: contrato para assinar em até 2 dias úteis[se fiador] (o fiador e o cônjuge dele também assinam)[fim][se dinheiro], {deposito_garantia}[se valor_deposito] de {valor_deposito}[fim][fim][se seguro_fianca], apólice do seguro fiança[fim], nossa assinatura e entrega das chaves com a vistoria.
 
 [se reserva]A reserva de {reserva} será descontada do primeiro boleto. [fim]O imóvel só pode ser ocupado depois do contrato assinado por todos e da entrega das chaves.`,
   },
@@ -174,7 +174,7 @@ Segue o contrato de locação do imóvel da {imovel}. Pontos principais:
 
 COMO SEGUIR
 1. Assine e devolva por este e-mail até {prazo_assinatura}[se fiador] (o fiador e o cônjuge dele também assinam)[fim]
-[se dinheiro]2. Deposite a {tipo_deposito} de {valor_deposito} e mande o comprovante:
+[se dinheiro]2. [se caucao]Deposite a caução[senão]Faça o depósito de garantia[fim] de {valor_deposito} e mande o comprovante:
 {conta_deposito}
 [se caucao]A caução fica na poupança e volta corrigida no fim, descontados os débitos (Lei 8.245/91, art. 38).
 [fim]3. Assinamos em até 2 dias úteis, mandamos a via de todos e combinamos as chaves[senão]2. Assinamos em até 2 dias úteis, mandamos a via de todos e combinamos as chaves[fim]
@@ -188,7 +188,7 @@ Dúvida em alguma cláusula? Pergunte antes de assinar.`,
     perguntas: [['opcoes_entrega', 'Opções de data e horário da entrega das chaves', 'texto']],
     texto: `Olá, {nome},
 
-O contrato foi assinado por todos: segue a via final, para guardar.[se dinheiro][se garantia_depositada] Recebemos também a {tipo_deposito} de {valor_deposito} (recibo e comprovante anexos).[senão] Falta o depósito da {tipo_deposito} de {valor_deposito}: mande o comprovante por este e-mail.[fim][fim]
+O contrato foi assinado por todos: segue a via final, para guardar.[se dinheiro][se garantia_depositada] Recebemos também {a_garantia} de {valor_deposito} (recibo e comprovante anexos).[senão] Falta o {deposito_garantia} de {valor_deposito}: mande o comprovante por este e-mail.[fim][fim]
 
 ENTREGA DAS CHAVES
 Opções: {opcoes_entrega}, no imóvel. Responda com a melhor.
@@ -243,14 +243,14 @@ O termo aditivo de {aditivo_data} ({aditivo_assunto}) foi assinado por todos: se
 
 Recebemos em {data_aviso} o seu aviso de saída. A data fica {data_saida}: responda confirmando, por favor.
 [se saida_antecipada]
-Saída antes do fim do contrato ({fim}): multa de 3 aluguéis, proporcional ao tempo que falta, no acerto final. Se for transferência pelo seu empregador, avise: a lei dispensa a multa (Lei 8.245/91, art. 4º).
+Saída antes do fim do contrato ({fim}): multa de 3 aluguéis, proporcional ao tempo que falta, no acerto final.[se não pj] Se for transferência pelo seu empregador, avise: a lei dispensa a multa (Lei 8.245/91, art. 4º).[fim]
 [fim]
 COMO VAI SER
 - O aluguel corre até a devolução das chaves (o último é proporcional)
 - Devolva o imóvel como na vistoria de entrada: vazio, limpo e com os danos reparados (o desgaste natural não conta)
 - Quer trazer outro orçamento para algum reparo? Mande antes da devolução das chaves: depois dela valem os nossos orçamentos
 - Vistoria de saída logo depois das chaves, com fotos e vídeo; você pode acompanhar. Sem você, mandamos o relatório para responder em 5 dias úteis
-- Acerto final: [se dinheiro]{tipo_deposito} corrigida menos o que estiver em aberto[senão]o que estiver em aberto[fim], para você conferir
+- Acerto final: [se dinheiro]{garantia_acerto} menos o que estiver em aberto[senão]o que estiver em aberto[fim], para você conferir
 [se contas]
 CONTAS ({CONTAS_CONCESSIONARIAS})
 No dia da entrega das chaves, fotografe cada relógio e peça a cada companhia a leitura final e a suspensão (site, aplicativo ou agência). Traga os comprovantes pagos e os protocolos. A conta final que chegar depois também é sua: pague e mande o comprovante.
@@ -270,7 +270,7 @@ Você pode acompanhar (ou mandar alguém com autorização por escrito) e anotar
 
 Deixe pronto: imóvel vazio e limpo, danos reparados e todas as chaves e controles[se contas]; as contas de {contas_texto} pagas, com os protocolos do encerramento e as fotos dos relógios[fim].
 
-Reparo que faltar: você faz antes, com a mesma qualidade, ou [se dinheiro]o valor do orçamento é descontado da {tipo_deposito}[senão]paga o valor do orçamento[fim]. Se quiser apresentar outro orçamento, mande antes da devolução das chaves: depois dela valem os nossos. O aluguel corre até a devolução das chaves.`,
+Reparo que faltar: você faz antes, com a mesma qualidade, ou [se dinheiro]o valor do orçamento é descontado {da_garantia}[senão]paga o valor do orçamento[fim]. Se quiser apresentar outro orçamento, mande antes da devolução das chaves: depois dela valem os nossos. O aluguel corre até a devolução das chaves.`,
   },
   {
     chave: 'saida_chaves', nome: 'Devolução das chaves e vistoria de saída', etapa: 'Devolução das chaves',
@@ -284,7 +284,7 @@ Recebemos as chaves em {data_saida}. Seguem a vistoria de saída e o termo de de
 PENDÊNCIAS (comparadas com a vistoria de entrada)
 {pendencias}
 
-Cada reparo, pelo orçamento ou pela nota, é [se dinheiro]descontado da {tipo_deposito}[senão]cobrado[fim] no acerto final. Discorda da vistoria? Responda em até 5 dias úteis, com fotos ou documentos. Outro orçamento só podia ser apresentado até a devolução das chaves: os valores acima são os dos nossos orçamentos.
+Cada reparo, pelo orçamento ou pela nota, é [se dinheiro]descontado {da_garantia}[senão]cobrado[fim] no acerto final. Discorda da vistoria? Responda em até 5 dias úteis, com fotos ou documentos. Outro orçamento só podia ser apresentado até a devolução das chaves: os valores acima são os dos nossos orçamentos.
 
 Receber as chaves não dá quitação: o acerto final vem em seguida.`,
   },
@@ -442,7 +442,8 @@ O prazo da notificação de {notificacao_data}, sobre {notificacao_assunto_minus
 
 /**
  * Trechos dos textos padrão que mudaram (mutirão de 19/11) e também precisam mudar nos modelos já editados e gravados:
- * [chave, texto antigo exato, texto novo]. O trecho só é trocado se ainda estiver igual ao antigo (o resto do texto editado fica).
+ * [chave, texto antigo exato, texto novo, sinal de feito]. O trecho só é trocado se ainda estiver igual ao antigo (o resto do texto editado
+ * fica). O sinal de feito (opcional) é para o antigo que continua dentro do novo: com ele no texto, não troca de novo.
  */
 export const ATUALIZACOES_EMAIL = [
   // ajustes do advogado no termo da reserva (24/11/2026, itens 1.2 e 1.4): contato antes do fim do prazo; reprovação por escrito
@@ -455,7 +456,9 @@ export const ATUALIZACOES_EMAIL = [
   ['ficha_reprovada', 'não foi possível aprovar a ficha neste momento.\n\n[se reserva]', 'não foi possível aprovar a ficha neste momento.\n[se motivo_reprovacao]\nMotivo: {motivo_reprovacao}\n[fim][se pode_reapresentar]\nSe tiver documentos que fortaleçam a análise (por exemplo, outro comprovante de renda), responda este e-mail com eles: a ficha é analisada de novo.\n[fim]\n[se reserva]'],
   // termo de aceite da reserva (decisões do dono de 2026-11-24): desistência, prazo dos documentos e devolução em dias úteis
   ['ficha_envio', 'Aprovada a ficha, ela é descontada do primeiro aluguel; não aprovada, ou se você desistir antes de assinar, devolvemos tudo.[senão]', 'Aprovada a ficha, ela é descontada do primeiro aluguel[se termo_aceito], como no termo da reserva que você aceitou em {aceite_data}: não aprovada, devolvemos tudo. {desistencia}[senão]; não aprovada, ou se você desistir antes de assinar, devolvemos tudo.[fim][senão]'],
-  ['ficha_envio', 'Depois: análise em até 2 dias úteis,', '[se prazo_documentos]Prazo para mandar a ficha e os documentos: {prazo_documentos} (sem eles, a reserva é cancelada).\n\n[fim]Depois: análise em até 2 dias úteis,'],
+  ['ficha_envio', 'Depois: análise em até 2 dias úteis,', '[se prazo_documentos]Prazo para mandar a ficha e os documentos: {prazo_documentos} (sem eles, a reserva é cancelada).\n\n[fim]Depois: análise em até 2 dias úteis,',
+    // pacote de 06/12/2026: o antigo continua dentro do novo; sem o sinal, o parágrafo do prazo se repetia a cada abertura
+    '[se prazo_documentos]Prazo para mandar a ficha'],
   ['ficha_reprovada', '[senão]A reserva de {reserva} será devolvida em até 24 horas úteis, na conta de onde veio o depósito.[fim]', '[senão][se retencao_aplicada]Na conferência, informações ou documentos enviados não corresponderam à realidade, o que conta como desistência no termo da reserva aceito em {aceite_data}: [se devolve_algo]devolvemos {devolver_reserva} e ficamos com {reter_reserva}, em até {dias_devolucao} dias úteis, na conta de onde veio o depósito.[senão]a reserva de {reserva} fica com a empresa, como no termo.[fim][senão]A reserva de {reserva} será devolvida em até {dias_devolucao} dias úteis, na conta de onde veio o depósito.[fim][fim]'],
   ['ficha_devolucao', 'Da reserva, {devolucao_parcial} não foi devolvido: qualquer dúvida, responda este e-mail', 'Da reserva, {devolucao_parcial} não foi devolvido[se termo_aceito], como no termo da reserva aceito em {aceite_data}[fim]: qualquer dúvida, responda este e-mail'],
   ['ficha_envio', 'Link do fiador (encaminhe para ele): {link_fiador}', '{links_fiadores}'],
@@ -476,12 +479,24 @@ export const ATUALIZACOES_EMAIL = [
     '[se saldo_pendente]Encerramos o contrato do imóvel da {imovel}. Segue o acerto final:\n\n{acerto}[senão][se devolver]Devolvemos {saldo} em {data_devolucao} e encerramos[senão][se cobrar]Recebemos em {data_devolucao} o pagamento do saldo de {saldo} e encerramos[senão]Encerramos[fim][fim] o contrato do imóvel da {imovel}. Segue o termo de entrega, acerto final e quitação[se devolver], com o comprovante[fim]: responda com ele assinado, por favor (pode ser pelo gov.br).[fim]'],
   ['saida_encerramento', 'Não há valores pendentes, salvo contas de consumo e tributos do período que ainda cheguem: mandaremos com a conta ou a guia.',
     '[se saldo_pendente][se cobrar]Fica pendente o saldo a pagar de {saldo}.[se boleto_saldo] Segue o boleto, com vencimento em {boleto_saldo_vencimento}.[se boleto_saldo_linha]\nLinha digitável: {boleto_saldo_linha}[fim][se boleto_saldo_pix]\nPix copia e cola: {boleto_saldo_pix}[fim][senão] Deposite ou faça o Pix na conta abaixo e responda com o comprovante.\n{conta_deposito}[fim]\nCom o pagamento, mandamos o termo de quitação para assinar.[senão]Temos a devolver a você o saldo de {saldo}: informe a chave Pix ou a conta em seu nome, se ainda não informou; devolvemos em até 5 dias úteis da sua resposta. Com a devolução, mandamos o termo de quitação para assinar.[fim]\n\nFora isso, não há valores pendentes, salvo as contas de consumo e os tributos do período que ainda cheguem: mandaremos com a conta ou a guia.[senão]Não há valores pendentes, salvo as contas de consumo e os tributos do período que ainda cheguem: mandaremos com a conta ou a guia.[fim]'],
+  // pacote de 06/12/2026: o artigo certo da garantia ({a_garantia}, {da_garantia}, {deposito_garantia}: saía "a depósito de garantia") e a dispensa da
+  // multa por transferência do empregador só para pessoa física (Lei 8.245/91, art. 4º, parágrafo único; advogado, item 5.2)
+  ['ficha_envio', 'depósito da {tipo_deposito}[fim]', '{deposito_garantia}[fim]'],
+  ['ficha_aprovada', 'depósito[se valor_deposito] de {valor_deposito}[fim] da {tipo_deposito}[fim]', '{deposito_garantia}[se valor_deposito] de {valor_deposito}[fim][fim]'],
+  ['contrato_assinar', 'Deposite a {tipo_deposito} de', '[se caucao]Deposite a caução[senão]Faça o depósito de garantia[fim] de'],
+  ['contrato_assinado', 'Recebemos também a {tipo_deposito}', 'Recebemos também {a_garantia}'],
+  ['contrato_assinado', 'Falta o depósito da {tipo_deposito}', 'Falta o {deposito_garantia}'],
+  ['saida_aviso', '{tipo_deposito} corrigida menos', '{garantia_acerto} menos'],
+  ['saida_aviso', 'no acerto final. Se for transferência pelo seu empregador, avise: a lei dispensa a multa (Lei 8.245/91, art. 4º).',
+    'no acerto final.[se não pj] Se for transferência pelo seu empregador, avise: a lei dispensa a multa (Lei 8.245/91, art. 4º).[fim]'],
+  ['saida_vistoria', 'descontado da {tipo_deposito}', 'descontado {da_garantia}'],
+  ['saida_chaves', 'descontado da {tipo_deposito}', 'descontado {da_garantia}'],
 ];
 
 /** Aplica ATUALIZACOES_EMAIL num texto gravado do modelo ``chave``. */
 export function atualizarTextoEmail(chave, texto) {
   let t = String(texto ?? '');
-  for (const [k, antigo, novo] of ATUALIZACOES_EMAIL) if (k === chave && t.includes(antigo)) t = t.split(antigo).join(novo);
+  for (const [k, antigo, novo, feito] of ATUALIZACOES_EMAIL) if (k === chave && t.includes(antigo) && !(feito && t.includes(feito))) t = t.split(antigo).join(novo);
   return t;
 }
 
