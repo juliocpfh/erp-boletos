@@ -612,7 +612,8 @@ export const CADASTROS = {
       }
       if (!herdado) percentualDoBonificado(dados, erros, form);
       if (r && R.trocaAguardaAditivo(d(), r) && dados.aluguel_inicial !== r.aluguel_inicial) erros.aluguel_inicial = `O contrato ainda é de ${R.contratoHerdado(d(), r).inquilino_nome}: o aluguel só muda depois do termo aditivo assinado`;
-      for (const k of ['desconto_pontualidade_percentual', 'taxa_boleto', 'multa_percentual', 'juros_mensal_percentual', 'reserva_valor', 'carencia_meses']) if (dados[k] === null) dados[k] = 0;
+      // multa e juros em branco ficam em branco: valem as regras `multa_padrao`/`juros_padrao` (2% e 1%, decisão do dono de 07/12/2026)
+      for (const k of ['desconto_pontualidade_percentual', 'taxa_boleto', 'reserva_valor', 'carencia_meses']) if (dados[k] === null) dados[k] = 0;
       if (dados.desconto_pontualidade_percentual < 0 || dados.desconto_pontualidade_percentual > 100) erros.desconto_pontualidade_percentual = 'Informe um percentual entre 0 e 100';
       // FCI: em branco (ou zero) não cobra; com o %, precisa do índice de correção
       if (dados.fci_percentual !== null && (dados.fci_percentual < 0 || dados.fci_percentual > 100)) erros.fci_percentual = 'Informe um percentual entre 0 e 100, ou deixe em branco';

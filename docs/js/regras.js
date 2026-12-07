@@ -2109,7 +2109,7 @@ export function montarCobranca(d, contrato, comp) {
     seguro_parcela: seguroParcela, taxa_boleto: r.taxa_boleto, fci: fciDoMes(contrato, aluguelReal, descontoReal), outros: 0, outros_descricao: '',
     reserva_utilizada: 0, carencia,
     ressarcimento: ressarc.valor, ressarcimento_descricao: ressarc.descricao, ressarcimento_na_nf: CR.regra('ressarcimento_na_nf') && ressarc.valor > 0,
-    multa_percentual: contrato.multa_percentual || 0, juros_mensal_percentual: contrato.juros_mensal_percentual || 0,
+    multa_percentual: C.multaDoContrato(contrato), juros_mensal_percentual: C.jurosDoContrato(contrato),
     // carência sem nada a cobrar (a reserva não conta: ela nunca entra no boleto da carência)
     situacao: carencia && r.total_pontual <= 0 ? 'Carência' : 'Em aberto', data_pagamento: null, valor_pago: null, dias_atraso: null, multa: null, juros: null,
     valor_nf: null, banco: null,
@@ -4172,7 +4172,7 @@ export function gerarBoletoDoSaldo(d, encerramentoId, vencimento, usuario, hoje 
     dias_cobrados: C.diasNoMes(mes), dias_mes: C.diasNoMes(mes), aluguel_mensal: 0, aluguel: 0, desconto: 0,
     iptu: 0, iptu_parcela: '', seguro: 0, seguro_parcela: '', taxa_boleto: 0, fci: 0, outros: valor, outros_descricao: 'Saldo do cálculo final da saída',
     reserva_utilizada: 0, carencia: false, ressarcimento: 0, ressarcimento_descricao: '', ressarcimento_na_nf: false,
-    multa_percentual: c.multa_percentual || 0, juros_mensal_percentual: c.juros_mensal_percentual || 0, saldo_saida_de: e.id,
+    multa_percentual: C.multaDoContrato(c), juros_mensal_percentual: C.jurosDoContrato(c), saldo_saida_de: e.id,
     situacao: 'Em aberto', data_pagamento: null, valor_pago: null, dias_atraso: null, multa: null, juros: null, valor_nf: null, banco: null,
   }, usuario, `Boleto do saldo da saída de ${c.inquilino_nome}: ${C.reais(valor)}, vence em ${C.dataBr(vencimento)}`);
 }
@@ -9245,7 +9245,7 @@ export function fazerAcordo(d, dados, usuario, hoje = C.hojeIso()) {
     iptu: 0, iptu_parcela: '', seguro: 0, seguro_parcela: '', taxa_boleto: 0, fci: b.fci || 0, outros: b.outros, encargos_cobranca: b.encargos,
     outros_descricao: [b.outros - somaValores(b.encargos) > 0 ? 'Encargos do acordo' : b.outros - somaValores(b.encargos) < 0 ? 'Reserva ou ressarcimento já abatido (entra na NF)' : '', ...b.encargos.map((x) => x.texto)].filter(Boolean).join('; '),
     reserva_utilizada: 0, carencia: false, ressarcimento: 0, ressarcimento_descricao: '', ressarcimento_na_nf: false,
-    multa_percentual: c.multa_percentual || 0, juros_mensal_percentual: c.juros_mensal_percentual || 0,
+    multa_percentual: C.multaDoContrato(c), juros_mensal_percentual: C.jurosDoContrato(c),
     acordo_parcela_de: a.id, acordo_parcela: b.parcela, acordo_referente: p.referente, acordo_periodo: p.periodo,
     situacao: 'Em aberto', data_pagamento: null, valor_pago: null, dias_atraso: null, multa: null, juros: null, valor_nf: null, banco: null,
   }, usuario, `Boleto do acordo${b.parcela ? ` ${b.parcela}` : ''} de ${c.inquilino_nome}: ${C.reais(b.valor)}, vence em ${C.dataBr(b.vencimento)}`));

@@ -349,8 +349,8 @@ export function dadosDoContrato(d, c, extra = {}) {
     bonificacao_percentual: percentualComExtenso(pctBonif),
     dia_vencimento: numeroComExtenso(c.dia_vencimento || 10),
     indice: textoIndice(c.indice_correcao),
-    multa: percentualComExtenso(c.multa_percentual ?? 2),
-    juros: percentualComExtenso(c.juros_mensal_percentual ?? 1),
+    multa: percentualComExtenso(C.multaDoContrato(c)),
+    juros: percentualComExtenso(C.jurosDoContrato(c)),
     // tarifa do boleto (cláusula de volta em 24/11/2026; tirada em 2026-10-20): o valor de hoje, do cadastro do contrato
     tarifa_boleto: tarifaDoTexto(c) > 0 ? valorComExtenso(tarifaDoTexto(c)) : '',
     fci_percentual: percentualComExtenso(c.fci_percentual || 0),
@@ -366,7 +366,7 @@ export function dadosDoContrato(d, c, extra = {}) {
     cidade: imovel.cidade || dadoDaEmpresa(d, c, 'cidade_documentos'),
     data_assinatura: dataPorExtenso(extra.data || C.hojeIso()),
     // resumo em perguntas e respostas (RESUMO_CONTRATO): exemplos com os valores do contrato
-    exemplo_atraso: exemploAtraso(aluguel, c.multa_percentual ?? 2, c.juros_mensal_percentual ?? 1),
+    exemplo_atraso: exemploAtraso(aluguel, C.multaDoContrato(c), C.jurosDoContrato(c)),
     exemplo_saida: exemploSaida(aluguel, Number(c.prazo_meses) || C.mesesDoPrazo(c.data_entrada || c.vigencia_inicio, c.vigencia_fim) || 0),
     // pintura na entrega do imóvel (cláusula de 24/11/2026, PINTURA_SAIDA): vida útil da regra do contrato, ex.: "48 (quarenta e oito) meses"
     pintura_vida: `${numeroComExtenso(Number(regra('pintura_vida_meses', c)))} meses`,

@@ -426,6 +426,16 @@ export function aluguelVigente(inicial, correcoes, dataRef) {
 // --------------------------------------------------------------------------
 // Composição da cobrança
 // --------------------------------------------------------------------------
+/** Campo de percentual do contrato preenchido (0 digitado conta; vazio ou ausente não). */
+const preenchido = (v) => v !== null && v !== undefined && v !== '';
+/**
+ * Multa e juros por atraso do contrato. Em branco no cadastro valem as regras `multa_padrao` e `juros_padrao` (padrão 2% e 1% ao
+ * mês), como o contrato impresso já diz (decisão do dono de 07/12/2026); 0 digitado de propósito continua 0. Ex.: aluguel de
+ * R$ 1.800,00 pago 10 dias atrasado, campos em branco → multa R$ 36,00 + juros R$ 6,00 = R$ 42,00.
+ */
+export const multaDoContrato = (c) => (c && preenchido(c.multa_percentual) ? Number(c.multa_percentual) || 0 : Number(regra('multa_padrao', c)) || 0);
+export const jurosDoContrato = (c) => (c && preenchido(c.juros_mensal_percentual) ? Number(c.juros_mensal_percentual) || 0 : Number(regra('juros_padrao', c)) || 0);
+
 // ``ctx``: o boleto (com contrato_id) ou o contrato, para valer a regra especial do contrato (`regra(chave, ctx)`, config-regras.js)
 export function totaisCobranca(cobranca, reservaDisponivel = 0, ctx = cobranca) {
   const { aluguel, desconto, iptu = 0, seguro = 0, taxa_boleto = 0, outros = 0, ressarcimento = 0, fci = 0, multas_notificacao = [], diferencas_cobradas = [], encargos_cobranca = [] } = cobranca;

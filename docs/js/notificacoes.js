@@ -194,7 +194,7 @@ export function camposDaNotificacao(d, c, n, modelo) {
   };
   if (modelo && modelo.atraso) {
     const a = atrasoDaNotificacao(d, c, n);
-    Object.assign(campos, { lista_atraso: a.lista, total_atraso: C.reais(a.total), multa_atraso: pct(c.multa_percentual), juros_atraso: pct(c.juros_mensal_percentual) });
+    Object.assign(campos, { lista_atraso: a.lista, total_atraso: C.reais(a.total), multa_atraso: pct(C.multaDoContrato(c)), juros_atraso: pct(C.jurosDoContrato(c)) });
   }
   return { campos, condicoes: { anterior_envio: !!campos.anterior_envio } };
 }

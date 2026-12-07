@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as C from '../docs/js/calculos.js';
+import * as K from '../docs/js/contratos.js';
+import * as NT from '../docs/js/notificacoes.js';
 import * as R from '../docs/js/regras.js';
 
 // Pacote melhorias de 06/12/2026, lote 2 (dinheiro): erros A1 a A6 e A9. Dados fictícios (CPF e CNPJ de teste).
@@ -168,4 +171,25 @@ test('A6: multa da notificação não sai do boleto em acordo nem do descontado 
   assert.equal(outB.situacao, 'Descontado da garantia');
   assert.throws(() => R.retirarMultaNotificacao(b.d, nB.id, 'j'), /descontado da garantia no cálculo final.*Desfaça o cálculo final/);
   assert.equal(outB.outros, 200000);
+});
+
+test('multa e juros em branco no contrato valem 2% e 1% ao mês em todo lugar; 0 digitado continua 0 (dono, 07/12/2026)', () => {
+  const semTaxas = { aluguel_inicial: 180000, desconto_pontualidade_percentual: 0, taxa_boleto: 0, nao_cobrar_tarifa: true };
+  const { d, c } = base({ ...semTaxas, multa_percentual: null });
+  delete c.juros_mensal_percentual;
+  assert.deepEqual([C.multaDoContrato(c), C.jurosDoContrato(c)], [2, 1]);
+  R.gerarCobrancas(d, '2026-11', 'j');
+  const cb = R.boletoDoMes(d, c.id, '2026-11');
+  assert.deepEqual([cb.multa_percentual, cb.juros_mensal_percentual], [2, 1]);
+  // R$ 1.800,00 que vence em 10/12/2026 pago em 20/12 (10 dias): R$ 36,00 + R$ 6,00 = R$ 42,00
+  const l = C.liquidar(cb, '2026-12-20');
+  assert.deepEqual([l.multa, l.juros, l.valor_devido], [3600, 600, 184200]);
+  // a notificação de atraso e o contrato dizem o mesmo
+  assert.match(NT.textoDoModelo(d, c, { data: '2026-12-15', prazo_dias: 10 }, 'atraso').texto, /multa de 2% e aos juros de 1% ao mês/);
+  assert.match(K.dadosDoContrato(d, c).campos.multa, /^2%/);
+  // 0 digitado de propósito: sem multa nem juros
+  const z = base({ ...semTaxas, multa_percentual: 0, juros_mensal_percentual: 0 });
+  R.gerarCobrancas(z.d, '2026-11', 'j');
+  const cbz = R.boletoDoMes(z.d, z.c.id, '2026-11');
+  assert.deepEqual([cbz.multa_percentual, cbz.juros_mensal_percentual, C.liquidar(cbz, '2026-12-20').valor_devido], [0, 0, 180000]);
 });
