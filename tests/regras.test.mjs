@@ -738,9 +738,10 @@ test('fechamento: etapas atrasadas dos meses anteriores no Painel, desde a cria�
   for (const m of ['2026-07', '2026-08']) R.marcarEtapaFechamento(d, m, 'contas', true, 'julio');
   R.baixarEmLote(d, d.cobrancas.map((x) => x.id), '2026-10-10', 'julio');
   R.gerarCobrancas(d, '2026-10', 'julio');
-  assert.deepEqual(R.etapasAtrasadas(d, '2026-11', '2026-11-07').map((e) => `${e.mes} ${e.chave}`), ['2026-10 avulsas', '2026-10 nfs'], 'pagos em 10/10/2026: só falta a NF avulsa (se houver) e numerar as NFs de 10/2026 (depois da virada)');
+  assert.deepEqual(R.etapasAtrasadas(d, '2026-11', '2026-11-07').map((e) => `${e.mes} ${e.chave}`), ['2026-10 avulsas', '2026-10 nfs', '2026-10 imprimir'], 'pagos em 10/10/2026: só falta a NF avulsa (se houver), numerar e imprimir as NFs de 10/2026 (depois da virada)');
   R.marcarEtapaFechamento(d, '2026-10', 'avulsas', true, 'julio');
   R.marcarEtapaFechamento(d, '2026-10', 'nfs', true, 'julio');
+  R.marcarEtapaFechamento(d, '2026-10', 'imprimir', true, 'julio');
   assert.deepEqual(R.etapasAtrasadas(d, '2026-11', '2026-11-07'), [], 'tudo resolvido: nada atrasado');
   // limite de 12 meses para trás, mesmo com o banco criado antes
   d.criado_em = '2024-01-01T00:00:00.000Z';

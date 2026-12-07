@@ -436,6 +436,8 @@ textarea.texto-modelo { min-height: 60vh; font-family: Consolas, 'Courier New', 
 }
 .destaque-contas { font-weight: 700; }
 /* Financeiro: lançar custo / Airbnb (campos que se ajeitam na largura) e colunas da tabela de resultados */
+ol.sem-marcador { list-style: none; padding-left: 0; }
+.etapa-config label { display: block; margin-top: 6px; }
 .grade-lancar { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px 10px; align-items: end; margin-bottom: 12px; }
 .grade-lancar label { margin: 0; font-size: 13px; }
 .grade-lancar input, .grade-lancar select { width: 100%; margin-top: 2px; }

@@ -9033,6 +9033,18 @@ export function marcarCondominioConferido(d, contratoId, mes, usuario, hoje = C.
 }
 
 /**
+ * Desfaz o "Conferido: sem taxa" do condomínio de ``mes`` (pedido do dono, 07/12/2026): o "conferido até" volta para o mês
+ * anterior, então os meses seguintes sem taxa lançada também voltam a conferir (os com taxa continuam conferidos pela taxa).
+ * Mês com taxa lançada não se desfaz aqui: exclua a taxa. Ex.: conferido até 11/2026, desfazer 10/2026 → conferido até 09/2026.
+ */
+export function desfazerCondominioConferido(d, contratoId, mes, usuario) {
+  const c = buscar(d, 'contratos', contratoId);
+  if (!c || !c.condominio_conferido_ate || mes > c.condominio_conferido_ate) throw new C.ErroUsuario(`O condomínio de ${C.compBr(mes)} não está marcado como conferido.`);
+  if ((d.ressarcimentos || []).some((r) => r.contrato_id === c.id && r.competencia_condominio === mes)) throw new C.ErroUsuario(`O condomínio de ${C.compBr(mes)} tem taxa lançada: para desfazer, exclua a taxa.`);
+  atualizar(d, 'contratos', c.id, { condominio_conferido_ate: C.somarMeses(mes, -1) }, usuario, `${c.inquilino_nome}: "conferido" do condomínio de ${C.compBr(mes)} desfeito`);
+}
+
+/**
  * "Conferido: sem taxa" para vários contratos de uma vez (o prédio inteiro, 07/12/2026): marca só quem ainda não conferiu
  * ``mes``, não tem taxa lançada nele e não tem mês anterior por conferir (a ordem dos meses continua valendo). Devolve os
  * marcados e os pulados. Ex.: prédio com Nina e Otávio a conferir em 11/2026 e Paula com 10/2026 por conferir → marca Nina e
@@ -9225,12 +9237,27 @@ export function etapasFechamento(d, mes, hoje = C.hojeIso(), { pendentes = null,
         detalhe: conferir.length ? `a conferir: ${conferir.map((c) => c.inquilino_nome).join(', ')}` : pagam.length ? 'nada a conferir' : 'nenhum inquilino paga o condomínio',
         link: pagam.length || conferir.length ? `#/ressarcimentos?mes=${comp}` : null };
     })(),
-    { chave: 'contas', titulo: `Lançar as contas pagas por nós de ${C.compBr(mes)}`, pendentes: contas.length,
+    // contas: só depois da virada (pedido do dono, 07/12/2026: marcada em 10/11 não dava para saber se tudo de 11/2026 foi pago)
+    { chave: 'contas', titulo: `Lançar as contas pagas por nós de ${C.compBr(mes)}`, pendentes: contas.length, aPartirDe: `${seguinte}-01`,
       detalhe: contas.length ? `sem lançamento: ${contas.map((i) => i.nome).join(', ')}` : comConta.length ? `${comConta.length} imóvel(is) com conta lançada` : 'nenhum imóvel com conta nossa', link: '#/resultados', imoveis: contas.map((i) => i.id) },
   ];
+  // imprimir as NFs emitidas e arquivar (pedido do dono, 07/12/2026), logo depois de numerar: marcada à mão; só o fechamento
+  // do mês que acabou de virar pede (os antigos não voltam a cobrar). Sem NF do mês nem pagamento esperando número, fica feita.
+  const recente = mes >= C.somarMeses(C.competenciaDe(hoje), -1);
+  const emitidas = new Set(d.faturas.filter((f) => f.situacao === 'Emitida' && String(f.emissao || '').slice(0, 7) === mes).map((f) => f.numero)).size;
+  etapas.splice(etapas.findIndex((e) => e.chave === 'nfs') + 1, 0, { chave: 'imprimir', titulo: `Imprimir as NFs emitidas de ${C.compBr(mes)} e arquivar`,
+    pendentes: recente && (emitidas || nfs) ? 1 : 0, aPartirDe: `${seguinte}-01`, link: `#/faturas?mes=${mes}`,
+    detalhe: emitidas ? `${C.plural(emitidas, 'NF emitida', 'NFs emitidas')}: imprima, arquive na pasta e marque como feito` : nfs ? 'numere as NFs antes' : 'nenhuma NF emitida no mês' });
   const lista = semPersonalizar ? etapas : aplicarEtapasPersonalizadas(d, mes, hoje, etapas);
   for (const e of lista) {
     e.marcado = marcado(e.chave);
+    // etapa de depois da virada marcada antes de o mês acabar não vale (ex.: contas de 11/2026 marcadas em 10/11/2026): volta a
+    // pedir, com o aviso; só no fechamento recente (os meses antigos ficam como estão)
+    if (e.marcado && recente && e.aPartirDe && e.aPartirDe >= `${seguinte}-01` && e.marcado.feito_em < e.aPartirDe && e.pendentes) {
+      e.detalhe = `${e.detalhe} · marcada em ${C.dataBr(e.marcado.feito_em)}, antes de o mês acabar: confira e marque de novo`;
+      e.marcadoCedo = e.marcado;
+      e.marcado = null;
+    }
     e.feito = !!e.marcado || !e.pendentes;
     e.prevista = !e.feito && !!e.aPartirDe && hoje < e.aPartirDe;
   }

@@ -54,7 +54,8 @@ export function telaRessarcimentos(q) {
     : x.faltaAntes ? link(aqui({ mes: x.faltaAntes }), `Falta conferir ${compBr(x.faltaAntes)} antes`, 'botao secundario pequeno')
       : botao('condominioConferido', 'Conferido: sem taxa', { id: x.c.id, mes }, 'secundario pequeno'));
   const situacao = (x) => (x.antesDaEntrada ? etiqueta('antes da entrada', 'neutra') : x.lancados.length ? etiqueta(`${C.plural(x.lancados.length, 'taxa lançada', 'taxas lançadas')}`, 'ok')
-    : x.conferido ? etiqueta('conferido: sem taxa', 'ok') : etiqueta('a conferir', 'aviso'));
+    : x.conferido ? `${etiqueta('conferido: sem taxa', 'ok')}${opera() && x.c.condominio_conferido_ate >= mes ? ` ${botao('desfazerCondominioConferido', 'Desfazer', { id: x.c.id, mes }, 'link-botao',
+      `Desfazer o "conferido" do condomínio de ${compBr(mes)} de ${x.c.inquilino_nome}?${x.c.condominio_conferido_ate > mes ? ` Os meses seguintes até ${compBr(x.c.condominio_conferido_ate)} sem taxa lançada também voltam a conferir.` : ''}`)}` : ''}` : etiqueta('a conferir', 'aviso'));
   const taxas = (x) => x.lancados.map((r) => `<div>${esc(r.descricao)} <b>${reais(r.valor)}</b> · ${r.data_pagamento ? `pago ${dataBr(r.data_pagamento)}` : etiqueta('falta o comprovante', 'aviso')}
     · boleto ${compBr(r.competencia_abatimento)} ${situacaoNoBoleto(x.c, r)}${opera() ? ` ${link(`#/editar/ressarcimentos/${r.id}?de=ressarcimentos&mes=${mes}`, 'Editar', '')}` : ''}</div>`).join('');
   const linhaInquilino = (x, comImovel) => `<tr class="${x.conferido ? '' : 'amarelo'}"><td>${comImovel ? `${esc(x.i ? x.i.nome : '')}<br>` : ''}<a href="#/contrato/${x.c.id}?ir=ressarcimentos"><b>${esc(x.c.inquilino_nome)}</b></a></td>

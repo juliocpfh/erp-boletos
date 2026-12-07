@@ -17,16 +17,18 @@ export function telaFechamento(mes) {
   const hoje = C.hojeIso();
   const etapas = etapasDaTela(mes, hoje);
   const faltam = etapas.filter((e) => !e.feito && !e.prevista).length;
+  const emFech = C.mesEmFechamento(hoje);
   return `<div class="cabecalho"><h1>${esc(C.tituloFechamento(mes))}</h1>
       <div class="acoes">${link(`#/fechamento?mes=${C.somarMeses(mes, -1)}`, `← ${compBr(C.somarMeses(mes, -1))}`, 'botao secundario')}
       ${link(`#/fechamento?mes=${C.somarMeses(mes, 1)}`, `${compBr(C.somarMeses(mes, 1))} →`, 'botao secundario')}</div></div>
+    ${mes > emFech ? `<div class="alerta info"><b>${compBr(mes)} ainda não acabou:</b> este fechamento se faz depois da virada; o que vale desde já (boletos, pagamentos que vencem no mês) aparece aqui e no Painel. ${link(`#/fechamento?mes=${emFech}`, `Ir para o fechamento de agora (${C.tituloFechamento(emFech)})`, 'botao pequeno')}</div>` : ''}
     <div class="alerta ${faltam ? 'aviso' : 'ok'}">${faltam ? `${faltam === 1 ? 'Falta' : 'Faltam'} <b>${faltam}</b> de ${C.plural(etapas.length, 'etapa')}.` : etapas.some((e) => e.prevista) ? 'O que já está liberado foi feito; falta o que é previsto para depois.' : 'Fechamento concluído.'} As etapas ficam feitas sozinhas quando não há pendência; dá para marcar à mão quando já resolveu de outro jeito.</div>
     <div class="cartao"><ol class="fechamento">${etapas.map((e) => `<li class="${e.feito ? 'feito' : ''}">
       <div class="cabecalho"><div><b>${esc(e.titulo)}</b> ${e.feito ? etiqueta(e.marcado ? `marcado em ${dataBr(e.marcado.feito_em)}` : 'feito', 'ok') : e.prevista ? etiqueta(String(e.titulo).includes(dataBr(e.aPartirDe)) ? 'previsto' : `previsto a partir de ${dataBr(e.aPartirDe)}`, 'neutra') : etiqueta(C.plural(e.pendentes, 'pendente', 'pendentes'), 'aviso')}
         ${e.explicacao ? `<div>${esc(e.explicacao)}</div>` : ''}<div class="suave">${esc(e.detalhe)}</div>
         ${e.chave === 'contas' && e.imoveis && e.imoveis.length ? `<div class="acoes" style="margin-top:4px">${e.imoveis.map((id) => link(`#/contas/${id}?comp=${esc(mes)}`, `Lançar: ${esc(buscar('imoveis', id).nome)}`, 'botao secundario pequeno')).join(' ')}</div>` : ''}</div>
         <div class="acoes">${e.link ? link(e.link, 'Abrir', 'botao pequeno') : ''}
-          ${opera() ? (e.marcado ? botao('etapaFechamento', 'Desmarcar', { mes, etapa: e.chave, feito: '' }, 'link-botao') : !e.feito ? botao('etapaFechamento', 'Marcar como feito', { mes, etapa: e.chave, feito: '1' }, 'secundario pequeno') : '') : ''}</div></div></li>`).join('')}</ol>
+          ${opera() ? (e.marcado ? botao('etapaFechamento', 'Desmarcar', { mes, etapa: e.chave, feito: '' }, 'link-botao') : !e.feito && !e.prevista ? botao('etapaFechamento', 'Marcar como feito', { mes, etapa: e.chave, feito: '1' }, 'secundario pequeno') : '') : ''}</div></div></li>`).join('')}</ol>
     ${podeUsuario('admin') ? `<p>${link('#/sistema-fechamento', 'Personalizar as etapas (nome, explicação, atalho, dia e ordem)', 'botao secundario pequeno')}</p>` : ''}
     <p class="suave">A partir do dia ${R.regra('dia_gerar_boletos')} geram-se os boletos de ${compBr(mes)} (mês de referência), que vencem em ${compBr(C.somarMeses(mes, 1))}; os que vencem em ${compBr(mes)} são os de ${compBr(C.somarMeses(mes, -1))}. As NFs de ${compBr(mes)} se numeram depois da virada do mês, com as avulsas e as do Airbnb já lançadas. No calendário do Painel: dia ${R.regra('dia_gerar_boletos')} (boletos), dia 1º (NFs do mês anterior) e o último dia com o que falta.</p></div>`;
 }
