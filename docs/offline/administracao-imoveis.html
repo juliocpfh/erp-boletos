@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-0DtrLdUT4mm4SlQ+I4NbYx2RUxvxsPD/705r/M/Gj+0=' 'sha256-oT19GfPt1Q3NIgo7xWfakvenYOua3sofoKdwehJHLqo='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-0DtrLdUT4mm4SlQ+I4NbYx2RUxvxsPD/705r/M/Gj+0=' 'sha256-jMlAoCzRXuyglLKvjEaElQsWdPRO5xfshlTBqb7BSoE='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="referrer" content="no-referrer">
-<meta name="fontes" content="c8dfdb0606ee7e8c">
+<meta name="fontes" content="bb08548148492587">
 <title>Administração de Imóveis</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>">
 <style>:root {
@@ -4794,7 +4794,7 @@ ${RESUMO_CONTRATO}`, "RESUMO DO CONTRATO EM PERGUNTAS E RESPOSTAS"],
       cidade: imovel.cidade || dadoDaEmpresa(d2, c, "cidade_documentos"),
       data_assinatura: dataPorExtenso(extra.data || hojeIso()),
       // resumo em perguntas e respostas (RESUMO_CONTRATO): exemplos com os valores do contrato
-      exemplo_atraso: exemploAtraso(aluguel, c.multa_percentual ?? 2, c.juros_mensal_percentual ?? 1, regra("base_multa", c) === "aluguel"),
+      exemplo_atraso: exemploAtraso(aluguel, multaDoContrato(c), jurosDoContrato(c), regra("base_multa", c) === "aluguel"),
       exemplo_saida: exemploSaida(aluguel, Number(c.prazo_meses) || mesesDoPrazo(c.data_entrada || c.vigencia_inicio, c.vigencia_fim) || 0),
       // pintura na entrega do imóvel (cláusula de 24/11/2026, PINTURA_SAIDA): vida útil da regra do contrato, ex.: "48 (quarenta e oito) meses"
       pintura_vida: `${numeroComExtenso(Number(regra("pintura_vida_meses", c)))} meses`
@@ -36383,7 +36383,7 @@ ${texto3}` : texto3;
     ${caixaAlertasDesligados(c, hoje3, alertasDoContrato)}
     <div class="cartao"><h2>Identificação e contato</h2><div class="grade">
       ${item(pj ? "Nome da empresa" : "Nome", `<b>${esc(c.inquilino_nome || "-")}</b>`)}
-      ${item("Telefone", `${linkTelefone(c.inquilino_telefone, c.inquilino_nome)}${c.inquilino_whatsapp && tel ? ` <a class="etiqueta ok" target="_blank" rel="noopener" href="https://wa.me/${tel.length <= 11 ? `55${tel}` : tel}">WhatsApp</a>` : ""}`)}
+      ${item("Telefone", `${linkTelefone(c.inquilino_telefone, c.inquilino_nome)}${c.inquilino_whatsapp && tel ? ` ${linkWhatsapp(tel.length <= 11 ? `55${tel}` : tel, { rotulo: "WhatsApp", classe: "etiqueta ok" })}` : ""}`)}
       ${item("E-mail", c.inquilino_email ? `<a href="mailto:${esc(c.inquilino_email)}">${esc(c.inquilino_email)}</a>` : "-")}
       ${item("CPF / CNPJ", esc(c.inquilino_cpf || "-"))}${item("RG", esc(c.inquilino_rg || "-"))}
       ${c.responsavel_nome ? item("Outro contato", [esc(c.responsavel_nome), c.responsavel_telefone && linkTelefone(c.responsavel_telefone, c.responsavel_nome), c.responsavel_email && esc(c.responsavel_email)].filter(Boolean).join(" · ")) : ""}</div>
@@ -36462,6 +36462,7 @@ ${texto3}` : texto3;
     "docs/js/telas/contrato.js"() {
       init_arquivo_impresso2();
       init_emails();
+      init_horario();
       init_faturas();
       init_fichas();
       init_notificacoes2();
