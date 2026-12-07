@@ -10,6 +10,8 @@
 // O assinado só é aceito se começar com o original, byte a byte (a assinatura acrescenta no fim e não troca o documento) e
 // tiver a assinatura digital (/ByteRange e adbe.pkcs7.detached) no que foi acrescentado.
 import { lerAteLimite } from './ficha-publica.mjs';
+import { respostaDeArquivo } from './resposta-arquivo.mjs';
+import { PC_ANTIGO, chavePc, situacaoDosPcs } from './computadores-certificado.mjs';
 
 export class ErroAssinatura extends Error {
   constructor(status, mensagem) { super(mensagem); this.status = status; }
@@ -19,7 +21,12 @@ const PASTA = 'sistema/assinaturas';
 export const MAX_PDF = 15 * 1024 * 1024; // o mesmo limite dos anexos
 const MAX_ACRESCIMO = 2 * 1024 * 1024; // o que a assinatura acrescenta (página final e assinatura: ~70 KB)
 export const DIAS_GUARDA = 90; // pedidos assinados ou cancelados somem da fila depois disso (o PDF assinado vai para a pasta do inquilino)
-const SITUACOES = ['pendente', 'assinado', 'erro'];
+// 'aprovacao': documento que não é do sistema (chave fora de CHAVES_DO_SISTEMA), pedido por quem não é administrador: o PC só
+// vê depois que o administrador aprova (pacote 100mil, melhoria 70: o e-CNPJ assina em nome da empresa)
+const SITUACOES = ['pendente', 'assinado', 'erro', 'aprovacao'];
+/** Começo das chaves dos documentos que o próprio sistema monta (docs/js/assinatura.js: chaveDoRecibo, chaveDoDocumento). */
+export const CHAVES_DO_SISTEMA = /^(recibo|doc):[a-z_]+:/;
+export const documentoDoSistema = (chave) => CHAVES_DO_SISTEMA.test(String(chave || ''));
 
 const json = (status, dados) => new Response(JSON.stringify(dados), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
 const idValido = (id) => { if (!/^[a-z0-9]{8,40}$/.test(String(id || ''))) throw new ErroAssinatura(404, 'Pedido de assinatura não encontrado.'); return id; };
@@ -86,8 +93,9 @@ export function lerResumoCertificado(cabecalho) {
   return { computador, certificado: c, outros };
 }
 
-async function pcVisto(env) {
-  const o = await env.DADOS.get(`${PASTA}/_pc.json`);
+/** A situação que este PC gravou da última vez (cada computador tem a sua, computadores-certificado.mjs; sem o número, a antiga). */
+async function pcVisto(env, aparelho) {
+  const o = await env.DADOS.get(aparelho ? chavePc(aparelho) : PC_ANTIGO);
   return o ? JSON.parse(await o.text()) : null;
 }
 
@@ -97,18 +105,22 @@ export async function atenderEquipeAssinaturas(request, env, rota, email, { exig
   const url = new URL(request.url);
   if (rota === '' && m === 'GET') {
     await exigir('consulta');
-    return json(200, { pedidos: await todos(env), pc: await pcVisto(env) });
+    // `pc`: a do computador autorizado com o certificado; `computadores`: todos, para Empresas (computadores-certificado.mjs)
+    const { pc, computadores, autorizados } = await situacaoDosPcs(env);
+    return json(200, { pedidos: await todos(env), pc, computadores, autorizados });
   }
   if (rota === '' && m === 'POST') {
     conferirGravacao(); await exigir('operador');
     const pdf = await lerPdf(request, MAX_PDF);
     const q = url.searchParams;
     const chave = texto(q.get('chave'), 120);
+    // documento que o sistema não monta: só vai ao PC com o administrador (ele mesmo pedindo, ou aprovando depois)
+    const admin = documentoDoSistema(chave) ? null : await exigir('admin').then(() => true, () => false);
     // o mesmo documento já na fila esperando: troca pelo novo (conferido de novo), sem duplicar
     const antes = chave ? (await todos(env)).find((p) => p.chave === chave && p.situacao !== 'assinado') : null;
     const agora = new Date().toISOString();
     const p = { id: antes ? antes.id : novoId(), chave, titulo: texto(q.get('titulo'), 200) || 'Documento', nome: texto(q.get('nome'), 160) || 'documento.pdf',
-      contrato_id: /^\d{1,12}$/.test(q.get('contrato') || '') ? Number(q.get('contrato')) : null, situacao: 'pendente', pedido_em: agora, pedido_por: email,
+      contrato_id: /^\d{1,12}$/.test(q.get('contrato') || '') ? Number(q.get('contrato')) : null, situacao: admin === false ? 'aprovacao' : 'pendente', pedido_em: agora, pedido_por: email,
       atualizado_em: agora, tamanho: pdf.length, sha256: await resumo(pdf), assinado_em: null, assinado_por: null, certificado: null, erro: null };
     await env.DADOS.put(`${PASTA}/${p.id}.pdf`, pdf, { httpMetadata: { contentType: 'application/pdf' } });
     await env.DADOS.delete(`${PASTA}/${p.id}-assinado.pdf`);
@@ -123,7 +135,16 @@ export async function atenderEquipeAssinaturas(request, env, rota, email, { exig
     if (assinado && p.situacao !== 'assinado') throw new ErroAssinatura(409, 'O documento ainda não foi assinado.');
     const o = await env.DADOS.get(`${PASTA}/${p.id}${assinado ? '-assinado' : ''}.pdf`);
     if (!o) throw new ErroAssinatura(404, 'Arquivo não encontrado.');
-    return new Response(o.body, { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${p.nome.replace(/[^\w .-]/g, '_')}"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
+    return respostaDeArquivo(o.body, { tipo: 'application/pdf', nome: p.nome });
+  }
+  const aprovar = rota.match(/^([a-z0-9]+)\/aprovar$/);
+  if (aprovar && m === 'POST') {
+    conferirGravacao(); await exigir('admin');
+    const p = await lerPedido(env, aprovar[1]);
+    if (p.situacao !== 'aprovacao') throw new ErroAssinatura(409, 'Este documento não está esperando aprovação.');
+    Object.assign(p, { situacao: 'pendente', aprovado_por: email, aprovado_em: new Date().toISOString(), atualizado_em: new Date().toISOString() });
+    await gravarPedido(env, p);
+    return json(200, { ok: true, pedido: p });
   }
   const um = rota.match(/^([a-z0-9]+)$/);
   if (um && m === 'DELETE') {
@@ -136,15 +157,15 @@ export async function atenderEquipeAssinaturas(request, env, rota, email, { exig
 }
 
 /** Rotas do programa do PC (crachá já conferido; \`\`email\`\`: de quem ligou o computador). */
-export async function atenderAparelhoAssinaturas(request, env, rota, email, { computador = '' } = {}) {
+export async function atenderAparelhoAssinaturas(request, env, rota, email, { computador = '', aparelho = null } = {}) {
   const m = request.method;
   if (rota === '' && m === 'GET') {
     const resumo = lerResumoCertificado(request.headers.get('X-Certificado-Resumo'));
-    const antes = await pcVisto(env);
+    const antes = await pcVisto(env, aparelho);
     // sem o resumo (programa antigo): fica o certificado que já se sabia
     const certificado = resumo === undefined ? antes?.certificado : resumo.certificado;
     const outros = resumo === undefined ? antes?.outros : resumo.outros;
-    await env.DADOS.put(`${PASTA}/_pc.json`, JSON.stringify({ visto_em: new Date().toISOString(), por: email, computador: resumo?.computador || texto(computador, 60) || antes?.computador || '',
+    await env.DADOS.put(aparelho ? chavePc(aparelho) : PC_ANTIGO, JSON.stringify({ aparelho: aparelho || null, visto_em: new Date().toISOString(), por: email, computador: resumo?.computador || texto(computador, 60) || antes?.computador || '',
       ...(certificado !== undefined ? { certificado } : {}), ...(outros !== undefined ? { outros } : {}) }), { httpMetadata: { contentType: 'application/json' } });
     return json(200, { pendentes: (await todos(env)).filter((p) => p.situacao === 'pendente').map(({ id, titulo, nome, pedido_em, tamanho }) => ({ id, titulo, nome, pedido_em, tamanho })) });
   }
@@ -154,7 +175,7 @@ export async function atenderAparelhoAssinaturas(request, env, rota, email, { co
     if (p.situacao !== 'pendente') throw new ErroAssinatura(409, 'Este documento não está mais esperando assinatura.');
     const o = await env.DADOS.get(`${PASTA}/${p.id}.pdf`);
     if (!o) throw new ErroAssinatura(404, 'Arquivo não encontrado.');
-    return new Response(o.body, { headers: { 'Content-Type': 'application/pdf', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
+    return respostaDeArquivo(o.body, { tipo: 'application/pdf', nome: p.nome });
   }
   const volta = rota.match(/^([a-z0-9]+)\/(assinado|erro)$/);
   if (!volta) throw new ErroAssinatura(404, 'Não encontrado.');

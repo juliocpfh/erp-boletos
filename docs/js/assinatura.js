@@ -5,6 +5,7 @@
 // Não importe nada de telas/.
 import * as C from './calculos.js';
 import { limiteDeTempo } from './nuvem.js';
+import { aceitarAssinatura, conferirPdfAssinado } from './conferir-assinatura.js';
 
 const cfg = { base: 'api/', buscar: (...a) => fetch(...a) };
 /** Só para os testes: troca o fetch / o endereço da API. */
@@ -128,11 +129,78 @@ export async function pedirAssinatura(blob, meta) {
   return d.pedido;
 }
 
-/** O PDF assinado (Blob). */
+/**
+ * De onde vêm as empresas do cadastro e os certificados confirmados pelo administrador, para conferir a assinatura (ligada pelas
+ * telas, telas/comum.js; sem ela, nos testes desta parte, o PDF passa sem conferência): () => { cnpjs, certificados }.
+ */
+let cadastroDaConferencia = null;
+export function ligarConferencia(fn) { cadastroDaConferencia = fn; }
+
+/**
+ * Confere a assinatura do PDF devolvido pelo PC (melhoria 66, conferir-assinatura.js): só passa assinatura válida, do arquivo
+ * inteiro, de certificado de uma empresa do cadastro e confirmado em Empresas. Devolve o resultado da conferência
+ * ({ ok, nome, cnpj, impressao, validade, novo }) ou lança o motivo.
+ */
+export async function conferirAssinado(bytes) {
+  const r = await conferirPdfAssinado(bytes);
+  const regra = aceitarAssinatura(r, cadastroDaConferencia ? cadastroDaConferencia() : {});
+  if (!regra.ok) throw new C.ErroUsuario(`${regra.motivo} O documento não foi usado.`);
+  return { ...r, novo: regra.novo };
+}
+
+/** O PDF assinado (Blob), conferido (conferirAssinado) antes de ir para o inquilino. */
 export async function baixarAssinado(id) {
   const r = await pedir(`assinaturas/${encodeURIComponent(id)}.pdf?assinado=1`, {}, 60000);
   if (!r.ok) { const d = ehJson(r) ? await r.json().catch(() => ({})) : {}; throw new C.ErroUsuario(d.erro || `Não consegui baixar o PDF assinado (erro ${r.status}).`); }
-  return new Blob([await r.arrayBuffer()], { type: 'application/pdf' });
+  const bytes = new Uint8Array(await r.arrayBuffer());
+  if (cadastroDaConferencia) await conferirAssinado(bytes);
+  return new Blob([bytes], { type: 'application/pdf' });
+}
+
+/**
+ * O certificado que assinou o último documento da fila, conferido (para a caixa do certificado em Empresas: o administrador
+ * confirma que é o da empresa). null sem documento assinado. Nunca lança.
+ * Ex.: { pedido, resultado: { ok: true, nome: 'ANK…', cnpj, impressao, validade }, regra: { ok: true, novo: true } }.
+ */
+export async function certificadoDoUltimoAssinado(dados) {
+  const p = (dados?.pedidos || []).filter((x) => x.situacao === 'assinado').sort((a, b) => String(b.assinado_em).localeCompare(String(a.assinado_em)))[0];
+  if (!p) return null;
+  try {
+    const r = await pedir(`assinaturas/${encodeURIComponent(p.id)}.pdf?assinado=1`, {}, 60000);
+    if (!r.ok) return null;
+    const resultado = await conferirPdfAssinado(new Uint8Array(await r.arrayBuffer()));
+    return { pedido: p, resultado, regra: aceitarAssinatura(resultado, cadastroDaConferencia ? cadastroDaConferencia() : {}) };
+  } catch { return null; }
+}
+
+/** Aprova um documento que esperava o administrador (melhoria 70): vai para o PC assinar. */
+export async function aprovarAssinatura(id) {
+  const r = await pedir(`assinaturas/${encodeURIComponent(id)}/aprovar`, { method: 'POST', headers: { 'X-Sistema': 'imoveis' } });
+  const d = ehJson(r) ? await r.json().catch(() => ({})) : {};
+  if (!r.ok) throw new C.ErroUsuario(d.erro || `Não consegui aprovar (erro ${r.status}).`);
+  filaGuardada = null;
+}
+
+/** Autoriza (ou tira) um computador para assinar e emitir notas (melhoria 65). */
+export async function autorizarComputador(aparelho, autorizar) {
+  const r = await pedir('assinaturas/computadores', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Sistema': 'imoveis' }, body: JSON.stringify({ aparelho: Number(aparelho), autorizar: !!autorizar }) });
+  const d = ehJson(r) ? await r.json().catch(() => ({})) : {};
+  if (!r.ok) throw new C.ErroUsuario(d.erro || `Não consegui mudar a autorização (erro ${r.status}).`);
+  filaGuardada = null;
+}
+
+/**
+ * Os computadores que olham a fila, para a caixa do certificado (melhoria 65). Ex.: PC-B não autorizado que avisa ter o
+ * certificado → { computador: 'PC-B', autorizado: false, texto: 'diz ter o certificado e ainda não pode assinar…', acao: 'autorizar' }.
+ */
+export function computadoresDaFila(dados) {
+  return (dados?.computadores || []).filter((p) => p.aparelho).map((p) => {
+    const quem = `${p.computador || 'Computador sem nome'}${p.por ? ` (ligado por ${p.por})` : ''}`;
+    const visto = p.visto_em ? `, olhou a fila em ${C.dataHoraBr(p.visto_em)}` : '';
+    if (p.autorizado) return { aparelho: p.aparelho, autorizado: true, texto: `${quem}: autorizado a assinar${visto}.`, acao: 'tirar' };
+    if (p.diz_ter_certificado) return { aparelho: p.aparelho, autorizado: false, texto: `${quem}: diz ter o certificado e ainda não pode assinar nem emitir notas${visto}. Autorize só se for um computador da empresa que você conhece.`, acao: 'autorizar' };
+    return { aparelho: p.aparelho, autorizado: false, texto: `${quem}: sem certificado${visto}.`, acao: '' };
+  });
 }
 
 /** Cancela o pedido (tira da fila). */
@@ -150,6 +218,7 @@ export function situacaoDoPedido(p, pc, agora = Date.now()) {
   if (!p) return { texto: 'Ainda não enviado para assinar.', cor: 'neutra' };
   if (p.situacao === 'assinado') return { texto: `Assinado digitalmente em ${C.dataHoraBr(p.assinado_em)}.`, cor: 'ok' };
   if (p.situacao === 'erro') return { texto: `O PC não conseguiu assinar: ${p.erro}`, cor: 'perigo' };
+  if (p.situacao === 'aprovacao') return { texto: 'Esperando o administrador aprovar (não é um recibo nem termo montado pelo sistema): ele aprova em Sistema → Empresas → Certificado digital.', cor: 'aviso' };
   const parado = !pc || agora - Date.parse(pc.visto_em) > PC_PARADO_MS;
   return { texto: `Aguardando a assinatura do PC (enviado em ${C.dataHoraBr(p.pedido_em)})${parado ? `. O PC com o certificado não olha a fila ${pc ? `desde ${C.dataHoraBr(pc.visto_em)}` : 'ainda'}: ligue o computador.` : '.'}`, cor: 'aviso' };
 }

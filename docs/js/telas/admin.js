@@ -122,6 +122,7 @@ function caixaCertificado() {
   return `<div class="cartao" id="certificado-digital"><h2>Certificado digital da empresa</h2>
     <p>Anexe o certificado A1 (.pfx ou .p12) e digite a senha: o programa do PC guarda os dois cifrados e passa a assinar os recibos e termos sozinho. Para a nota fiscal nacional (NFS-e), anexe também o certificado de cada outra empresa (outro CNPJ): ele fica junto do principal e só emite as notas dela.</p>
     <div class="alerta neutra" data-situacao-certificado role="status">Conferindo o certificado anexado…</div>
+    <div data-computadores-certificado></div>
     ${aqui ? `<div class="acoes">${botao('anexarCertificado', 'Anexar ou trocar o certificado', {}, '')} ${botao('removerCertificado', 'Remover o certificado', {}, 'perigo pequeno')}</div>
       <p class="suave">Faça no computador que vai assinar, com o programa do PC instalado. O navegador pergunta se pode abrir o programa e falar com este computador: responda Abrir e Permitir. O arquivo e a senha não vão para a nuvem nem para os backups.</p>`
     : '<p class="suave">Para anexar, trocar ou remover, abra esta tela no computador com Windows que assina (o certificado fica guardado só nele).</p>'}
@@ -141,6 +142,43 @@ function preencherSituacaoCertificado() {
     };
     colocar();
   });
+  preencherComputadoresECertificado();
+}
+
+/**
+ * Pacote 100mil (07/12/2026): quais computadores podem assinar (melhoria 65), documentos esperando a aprovação do administrador
+ * (70) e o certificado que assinou o último documento, para o administrador confirmar (66). Só na nuvem e para o administrador.
+ */
+async function preencherComputadoresECertificado() {
+  let f;
+  try { f = await AS.fila({ fresca: true }); } catch { return; }
+  const partes = [];
+  const pcs = AS.computadoresDaFila(f);
+  if (pcs.length) {
+    partes.push(`<h3>Computadores que assinam e emitem notas</h3>
+      <p class="suave">Só os autorizados recebem os documentos e as notas da fila. Computador ligado por um administrador e com o certificado entra sozinho.</p>
+      <ul>${pcs.map((x) => `<li>${esc(x.texto)} ${x.acao === 'autorizar' ? botao('autorizarComputador', 'Autorizar', { aparelho: x.aparelho, liga: '1' }, 'secundario mini', 'Autorizar este computador a assinar os documentos da empresa e a emitir as notas? Só autorize um computador da empresa que você conhece.')
+        : x.acao === 'tirar' ? botao('autorizarComputador', 'Tirar a autorização', { aparelho: x.aparelho, liga: '0' }, 'secundario mini', 'Tirar a autorização deste computador? Ele para de assinar e de emitir notas na hora. Para voltar, autorize de novo aqui.') : ''}</li>`).join('')}</ul>`);
+  }
+  const esperando = (f.pedidos || []).filter((x) => x.situacao === 'aprovacao');
+  if (esperando.length) {
+    partes.push(`<h3>Esperando a sua aprovação para assinar</h3>
+      <p class="suave">Documentos que não são recibos nem termos montados pelo sistema: o certificado assina em nome da empresa, por isso só vão ao PC com a sua aprovação.</p>
+      <ul>${esperando.map((x) => `<li>${esc(x.titulo)} <span class="suave">(pedido por ${esc(x.pedido_por || '')} em ${esc(dataHoraBr(x.pedido_em))})</span> ${botao('aprovarAssinaturaFila', 'Aprovar', { id: x.id }, 'secundario mini', `Aprovar a assinatura de "${x.titulo}" com o certificado da empresa?`)}</li>`).join('')}</ul>`);
+  }
+  const ultimo = await AS.certificadoDoUltimoAssinado(f);
+  if (ultimo && ultimo.resultado.ok) {
+    const r = ultimo.resultado;
+    const quem = `${r.nome}${r.cnpj ? `, CNPJ ${r.cnpj}` : ''}, válido até ${dataBr(r.validade)} (impressão digital ${r.impressao.slice(0, 16)}…)`;
+    partes.push(ultimo.regra.ok && !ultimo.regra.novo
+      ? `<p class="suave">Último documento assinado com o certificado confirmado: ${esc(quem)}.</p>`
+      : `<div class="alerta aviso">O último documento foi assinado com: <b>${esc(quem)}</b>. ${ultimo.regra.novo ? 'Este certificado ainda não foi confirmado' : 'Este certificado é diferente do confirmado'}: confirme se é o certificado da empresa (o sistema passa a recusar documento assinado com outro certificado do mesmo CNPJ).
+        ${botao('confirmarCertificadoAssinatura', 'Confirmar: este é o certificado da empresa', { pedido: ultimo.pedido.id }, 'secundario mini', `Confirmar que ${r.nome} (válido até ${dataBr(r.validade)}) é o certificado da empresa? Documento assinado com outro certificado deste CNPJ deixa de ir aos inquilinos até você confirmar.`)}</div>`);
+  } else if (ultimo && !ultimo.resultado.ok) {
+    partes.push(`<div class="alerta perigo">O último documento assinado pelo PC não passou na conferência: ${esc(ultimo.resultado.motivo)}. Ele não vai aos inquilinos.</div>`);
+  }
+  const el = document.querySelector('[data-computadores-certificado]');
+  if (el) el.innerHTML = partes.join('');
 }
 
 /**

@@ -10,6 +10,7 @@ import * as P from '../poupanca.js';
 import * as R from '../regras.js';
 import * as AI from '../arquivo-impresso.js';
 import * as FO from '../ficha-online.js';
+import * as AS from '../assinatura.js';
 
 /**
  * Tela de "não encontrado" com caminho de volta (ex.: endereço antigo ou registro excluído). `explica`: a frase de baixo
@@ -70,7 +71,7 @@ export const PARTES_ADIADAS = {
   nuvem: { importar: () => import('./nuvem.js'), acoes: ['ACOES_NUVEM', ['desligarAparelho', 'levarParaNuvem', 'resolverConflito', 'acertarPastaConflito', 'esquecerRecusas', 'baixarRecusa', 'esquecerRecusa',
     'baixarNaoEnviado', 'baixarBackupNuvem', 'restaurarBackupNuvem', 'esquecerNaoEnviado']] },
   nfse: { importar: () => import('./nfse.js'), acoes: ['ACOES_NFSE', ['pedirNfse', 'conferirNfse', 'tirarNfseDaFila', 'baixarNfse', 'completarIbge']], formularios: ['FORMULARIOS_NFSE', ['cancelarNfse']] },
-  certificado: { importar: () => import('./certificado.js'), acoes: ['ACOES_CERTIFICADO', ['anexarCertificado', 'removerCertificado', 'assinaturaDigital']] },
+  certificado: { importar: () => import('./certificado.js'), acoes: ['ACOES_CERTIFICADO', ['anexarCertificado', 'removerCertificado', 'assinaturaDigital', 'autorizarComputador', 'aprovarAssinaturaFila', 'confirmarCertificadoAssinatura']] },
   // TEMPORÁRIA (20/11/2026): teste de todos os PDFs pelo dono; apagar depois do teste
   testePdfs: { importar: () => import('./teste-pdfs.js'), acoes: ['ACOES_TESTE_PDFS', ['testePdfRecibo', 'testePdfCarta']] },
 };
@@ -93,6 +94,10 @@ export function adiados(tipo) {
 export const SO_ADMIN_NUMERACAO = 'Só o administrador desfaz a numeração das NFs (as NFs desfeitas são apagadas da lista).';
 
 export const d = () => E.d;
+
+// a conferência da assinatura digital (assinatura.js, melhoria 66) usa as empresas do cadastro e os certificados confirmados
+// pelo administrador em Empresas (raiz `certificados_assinatura`, só ele grava: SO_ADMIN do cofre)
+AS.ligarConferencia(() => ({ cnpjs: ((E.d && E.d.emitentes) || []).map((e) => e.cnpj), certificados: (E.d && E.d.certificados_assinatura) || [] }));
 
 // Registro pelo código nas telas: um Map por tabela, montado na 1ª busca e usado enquanto a lista for a mesma (o banco da tela
 // não muda por dentro: cada gravação monta outro). Antes cada busca percorria a tabela inteira (Boletos: 23 ms; NF: 13 ms).

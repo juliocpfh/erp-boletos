@@ -15,7 +15,8 @@
 //   MAX_CODIGOS por link, um por minuto, texto fixo (quem tem o link não consegue usar o Gmail da empresa para escrever outra coisa).
 import { contaGuardada, emailValido, enviarEmail, estadoEmail } from './gmail.mjs';
 import { avisarAparelhos } from './push.mjs';
-import { HSTS, SO_SE_NOVO, hashDaChave, lerAteLimite } from './ficha-publica.mjs';
+import { HSTS, SO_SE_NOVO, hashDaChave } from './ficha-publica.mjs';
+import { lerJsonLimitado } from './corpo.mjs';
 
 /** Guarda do registro: a prova do aceite precisa durar (o sistema copia a resposta para o banco ao atualizar a lista). */
 export const DIAS_GUARDA_CONTATOS = 730;
@@ -68,12 +69,8 @@ export const foneBr = (v) => {
   return String(v || '');
 };
 
-/** Corpo lido aos pedaços até o máximo (lerAteLimite, como a ficha): pedido grande demais para de ser lido na hora. */
-async function lerJson(request, maximo = MAX_PEDIDO) {
-  const corpo = await lerAteLimite(request, maximo);
-  if (!corpo) throw new ErroContatos(413, 'Pedido grande demais.');
-  try { return JSON.parse(new TextDecoder().decode(corpo) || '{}'); } catch { throw new ErroContatos(400, 'Pedido inválido.'); }
-}
+/** Corpo lido aos pedaços até o máximo (corpo.mjs, como todos os módulos): pedido grande demais para de ser lido na hora. */
+const lerJson = (request, maximo = MAX_PEDIDO) => lerJsonLimitado(request, maximo, (status, msg) => new ErroContatos(status, msg));
 
 async function lerRegistro(env, com, dest) {
   const obj = await env.DADOS.get(chaveRegistro(com, dest));
@@ -312,6 +309,37 @@ export async function enviarCodigoContatos(request, env, { buscar = fetch } = {}
   return json(200, { ok: true, para });
 }
 
+/** E-mail para mostrar sem entregar: "maria.souza@gmail.com" → "m***@g***.com". */
+export function emailMascarado(e) {
+  const [local, dominio = ''] = String(e || '').split('@');
+  const partes = dominio.split('.');
+  const fim = partes.length > 1 ? partes.slice(1).join('.') : '';
+  return `${local.slice(0, 1)}***@${dominio.slice(0, 1)}***${fim ? `.${fim}` : ''}`;
+}
+/** Celular sem entregar: "41988887777" → "(41) 9****-7777". */
+export const telefoneMascarado = (t) => { const n = String(t || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, ''); return n.length >= 10 ? `(${n.slice(0, 2)}) ${n.slice(2, 3)}****-${n.slice(-4)}` : ''; };
+
+/**
+ * Aviso ao e-mail antigo quando o link troca o e-mail do cadastro (pacote 100mil, melhoria 68: golpe do boleto com o link
+ * encaminhado, alguém confirma o próprio e-mail e passa a receber boletos e NFs da pessoa). Só quando o e-mail muda: se o
+ * e-mail é o mesmo, quem confirmou é o dono dele. { assunto, texto } ou null. `quando`: ISO.
+ */
+export function avisoAoEmailAntigo(c, { email, telefone, quando }) {
+  const antigo = String(c.email || '').trim().toLowerCase();
+  if (!emailValido(antigo) || antigo === email) return null;
+  const empresa = c.empresas.join(' e ') || 'Administração';
+  const hora = new Date(quando).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' }).replace(', ', ' às ');
+  const mudouTelefone = telefone && String(c.telefone || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '') !== telefone.replace(/^55(?=\d{10,11}$)/, '');
+  const texto = `Olá${c.nome ? `, ${c.nome.split(/\s+/)[0]}` : ''}.\n\n`
+    + `Pelo link de confirmação de contatos que enviamos, o e-mail do seu cadastro${c.imovel ? ` (${c.imovel})` : ''} foi trocado para ${emailMascarado(email)} em ${hora} (horário de Brasília).`
+    + `${mudouTelefone ? ` O celular também foi trocado para ${telefoneMascarado(telefone)}.` : ''}\n\n`
+    + 'A partir de agora, os boletos, as notas fiscais e os avisos vão para o e-mail novo.\n\n'
+    + 'Se foi você, não precisa fazer nada.\n\n'
+    + `Se NÃO foi você, fale com a administração o quanto antes${c.telefone_empresa ? ` pelo ${c.telefone_empresa}` : ''}${c.email_empresa ? ` ou pelo ${c.email_empresa}` : ''}: alguém pode ter usado o link que mandamos para você.\n\n`
+    + `${empresa}`;
+  return { para: antigo, assunto: `Aviso: o e-mail do seu cadastro foi trocado (${empresa})`.slice(0, 190), texto };
+}
+
 /** Texto do aceite (o que a pessoa leu): entra inteiro na resposta, com o resumo SHA-256. */
 export function textoDoAceite(c) {
   return [c.titulo, c.aviso, `Declaração: ${c.ciencia}`].filter(Boolean).join('\n\n');
@@ -347,6 +375,12 @@ export async function confirmarContatos(request, env, { buscar = fetch, avisar =
       email_confirmado: true, canal: canalDe(request), ip: ipDe(request), aparelho: aparelhoDe(request),
       texto_aceito: textoAceito, texto_sha256: await sha(textoAceito), anteriores: r.resposta ? [...(r.resposta.anteriores || []), { em: r.resposta.em, email: r.resposta.email, telefone: r.resposta.telefone }].slice(-5) : [],
     };
+    // o contato que tínhamos (o que a equipe mandou no link) e o novo: a tela do inquilino mostra a troca (melhoria 68)
+    const emailAntes = String(r.contexto.email || '').trim().toLowerCase();
+    const telAntes = String(r.contexto.telefone || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
+    if ((emailAntes && emailAntes !== email) || (telAntes && telAntes !== telefone.replace(/^55(?=\d{10,11}$)/, ''))) {
+      r.resposta.troca = { email_antes: r.contexto.email || '', telefone_antes: r.contexto.telefone || '', email_trocado: !!emailAntes && emailAntes !== email };
+    }
     r.codigo = null;
     r.eventos.push({ em, texto: `contatos confirmados (${email}, ${telefone})` });
     return r;
@@ -367,16 +401,31 @@ export async function confirmarContatos(request, env, { buscar = fetch, avisar =
       comprovanteSaiu = true;
     }
   } catch (e) { console.warn('comprovante dos contatos', e.message); }
+  // e-mail trocado: o e-mail antigo é avisado (melhoria 68); se o envio falhar, fica anotado para a equipe ver
+  const aviso = avisoAoEmailAntigo(c, { email, telefone, quando: em });
+  let avisoSaiu = false;
+  if (aviso) {
+    try {
+      const conta = simular ? null : await contaGuardada(env);
+      if (estadoEmail(env, { simular, conta }).ligado) { await enviarEmail(env, { para: aviso.para, assunto: aviso.assunto, texto: aviso.texto }, { buscar, simular, conta }); avisoSaiu = true; }
+    } catch (e) { console.warn('aviso ao e-mail antigo (contatos)', e.message); }
+  }
   // anotado na resposta: quem reabre o link vê se o comprovante saiu
   try {
     await mudarRegistro(env, com, dest, (r) => {
-      if (r.resposta && r.resposta.em === em) r.resposta.comprovante_em = comprovanteSaiu ? new Date().toISOString() : null;
+      if (r.resposta && r.resposta.em === em) {
+        r.resposta.comprovante_em = comprovanteSaiu ? new Date().toISOString() : null;
+        if (aviso && r.resposta.troca) {
+          r.resposta.troca.aviso_antigo_em = avisoSaiu ? new Date().toISOString() : null;
+          r.eventos.push({ em: new Date().toISOString(), texto: avisoSaiu ? `aviso da troca enviado ao e-mail antigo (${aviso.para})` : `aviso da troca ao e-mail antigo (${aviso.para}) não saiu` });
+        }
+      }
       return r;
     });
   } catch (e) { console.warn('anotar o comprovante dos contatos', e.message); }
   if (avisar) {
     const quem = { f: 'Um fiador', s: 'Um inquilino solidário', r: 'Um representante de empresa' }[dest[0]] || 'Um inquilino';
-    try { await avisarAparelhos(env, { titulo: 'Contatos confirmados', texto: `${quem} confirmou os contatos. Toque para abrir.`, url: './#/comunicacoes', tag: `contatos-${com}` }, { buscar }); } catch (e) { console.warn('aviso no celular (contatos)', e.message); }
+    try { await avisarAparelhos(env, { titulo: aviso ? 'Contatos trocados pelo link' : 'Contatos confirmados', texto: `${quem} ${aviso ? 'trocou o e-mail pelo link (o e-mail antigo foi avisado)' : 'confirmou os contatos'}. Toque para abrir.`, url: './#/comunicacoes', tag: `contatos-${com}` }, { buscar }); } catch (e) { console.warn('aviso no celular (contatos)', e.message); }
   }
   return json(200, { ok: true, em, comprovante: comprovanteSaiu });
 }

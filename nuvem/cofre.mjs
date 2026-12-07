@@ -69,7 +69,8 @@ const NIVEL = { consulta: 1, operador: 2, admin: 3 };
  * `raiz`: campos da raiz; `excluir`: tabelas cujos registros só ele apaga; `tabela`: tabelas que só ele mexe (além de `usuarios`, acima).
  */
 export const SO_ADMIN = {
-  raiz: ['config_banco', 'logo', 'ordem_caixas', 'ressarcimento_abate_nf', 'estilos_alertas'],
+  // certificados_assinatura: os certificados que o administrador confirmou para a assinatura digital (docs/js/conferir-assinatura.js)
+  raiz: ['config_banco', 'logo', 'ordem_caixas', 'ressarcimento_abate_nf', 'estilos_alertas', 'certificados_assinatura'],
   excluir: ['imoveis', 'contratos', 'encerramentos', 'vistorias', 'modelos_contrato', 'faturas', 'fichas'],
   tabela: ['emitentes', 'config_regras', 'versoes_regras', 'perfis_regras'],
 };

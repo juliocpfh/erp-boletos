@@ -210,3 +210,40 @@ test('comunicacoes-007: vai também ao inquilino solidário e ao representante d
   assert.equal(c.inquilino_email, R.buscar(d, 'contratos', 12).inquilino_email); // o do inquilino não muda
   assert.equal(CM.pessoaDoDestino(d, com.destinos[1]).email, 'bruno@exemplo.com.br');
 });
+
+test('pacote 100mil (68): e-mail trocado pelo link avisa o e-mail antigo; a troca fica na resposta e aparece na página do inquilino', async () => {
+  // o texto do aviso (puro)
+  const aviso = CP.avisoAoEmailAntigo(CONTEXTO, { email: 'golpe@exemplo.org', telefone: '41911112222', quando: '2026-12-06T17:05:00Z' });
+  assert.equal(aviso.para, 'ana@exemplo.com.br');
+  assert.match(aviso.assunto, /^Aviso: o e-mail do seu cadastro foi trocado \(ANK Administradora Ltda e JCK Imóveis Ltda\)$/);
+  assert.match(aviso.texto, /foi trocado para g\*\*\*@e\*\*\*\.org em 06\/12\/2026 às 14:05 \(horário de Brasília\)\. O celular também foi trocado para \(41\) 9\*\*\*\*-2222\./);
+  assert.match(aviso.texto, /Se NÃO foi você, fale com a administração o quanto antes pelo \(41\) 3333-0000/);
+  assert.ok(!aviso.texto.includes('golpe@'), 'o e-mail novo não aparece inteiro');
+  assert.equal(CP.avisoAoEmailAntigo(CONTEXTO, { email: 'ana@exemplo.com.br', telefone: '41911112222', quando: '2026-12-06T17:05:00Z' }), null, 'mesmo e-mail: quem confirmou é o dono dele');
+  assert.equal(CP.avisoAoEmailAntigo({ ...CONTEXTO, email: '' }, { email: 'x@exemplo.com.br', telefone: '', quando: '2026-12-06T17:05:00Z' }), null, 'sem e-mail antigo, não há a quem avisar');
+  assert.equal(CP.emailMascarado('maria.souza@gmail.com'), 'm***@g***.com');
+  // pelo link de verdade (Gmail simulado): o aviso sai para o e-mail antigo e fica anotado
+  const ctx = ambiente();
+  const chave = await criar(ctx);
+  const codigo = await comCodigo(async () => ctx.publico(chave, 'POST', 'contatos/codigo', { email: 'golpe@exemplo.org' }));
+  const linhas = []; const velho = console.log;
+  console.log = (...a) => { linhas.push(a.join(' ')); };
+  try {
+    assert.equal((await ctx.publico(chave, 'POST', 'contatos/confirmar', { email: 'golpe@exemplo.org', codigo, telefone: '41911112222', melhor: 'E-mail', ciente: true })).status, 200);
+  } finally { console.log = velho; }
+  assert.ok(linhas.some((x) => /\[gmail simulado\] para ana@exemplo\.com\.br: "Aviso: o e-mail do seu cadastro foi trocado/.test(x)), linhas.join('\n'));
+  const [l] = (await (await ctx.equipe('GET', 'lista?comunicado=3')).json()).links;
+  assert.equal(l.resposta.troca.email_antes, 'ana@exemplo.com.br');
+  assert.equal(l.resposta.troca.email_trocado, true);
+  assert.match(l.resposta.troca.aviso_antigo_em, /^\d{4}-/);
+  // o site: a troca aparece na página do inquilino por 90 dias
+  const d = banco();
+  const com = R.inserir(d, 'comunicados', CM.novoComunicado(d, 'contatos', { prazo: '2026-12-20', email_empresa: 'a@exemplo.com.br', telefone_empresa: '(41) 3333-0000' }, '2026-12-01'), 'teste');
+  CM.juntarRespostas(d, com.id, [{ destino: 'c12', resposta: { ...l.resposta, em: '2026-12-06T17:05:00Z' } }], 'teste');
+  const trocas = CM.trocasDeContatoPeloLink(d, 12, '2026-12-07');
+  assert.equal(trocas.length, 1);
+  assert.equal(trocas[0].email_antes, 'ana@exemplo.com.br');
+  assert.equal(trocas[0].email_novo, 'golpe@exemplo.org');
+  assert.ok(trocas[0].aviso_antigo_em);
+  assert.deepEqual(CM.trocasDeContatoPeloLink(d, 12, '2027-03-08'), [], 'depois de 90 dias some');
+});

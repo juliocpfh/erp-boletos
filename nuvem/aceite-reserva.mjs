@@ -13,7 +13,8 @@
 //   do sistema: só o que a equipe mandou. O código vai para o e-mail digitado (é o que prova que ele recebe as mensagens).
 import { contaGuardada, emailValido, enviarEmail, estadoEmail } from './gmail.mjs';
 import { avisarAparelhos } from './push.mjs';
-import { HSTS, SO_SE_NOVO, hashDaChave, lerAteLimite } from './ficha-publica.mjs';
+import { HSTS, SO_SE_NOVO, hashDaChave } from './ficha-publica.mjs';
+import { lerJsonLimitado } from './corpo.mjs';
 import { validadeDoLink } from '../docs/js/brasilia.js';
 
 /** O link vale DIAS_LINK_ACEITE dias; o registro (com a prova) fica DIAS_GUARDA_ACEITE dias depois disso. */
@@ -56,12 +57,8 @@ const inteiro = (v, min, max) => { const n = Number(v); return Number.isInteger(
 const simular = (env) => env.SIMULAR_GMAIL === '1' && /\/\/(localhost|127\.0\.0\.1)[:/]/.test(String(env.ORIGEM || ''));
 const primeiro = (n) => String(n || '').trim().split(/\s+/)[0] || '';
 
-/** Corpo lido aos pedaços até o máximo (lerAteLimite, como a ficha): pedido grande demais para de ser lido na hora. */
-async function lerJson(request, maximo = MAX_PEDIDO) {
-  const corpo = await lerAteLimite(request, maximo);
-  if (!corpo) throw new ErroAceite(413, 'Pedido grande demais.');
-  try { return JSON.parse(new TextDecoder().decode(corpo) || '{}'); } catch { throw new ErroAceite(400, 'Pedido inválido.'); }
-}
+/** Corpo lido aos pedaços até o máximo (corpo.mjs, como todos os módulos): pedido grande demais para de ser lido na hora. */
+const lerJson = (request, maximo = MAX_PEDIDO) => lerJsonLimitado(request, maximo, (status, msg) => new ErroAceite(status, msg));
 
 async function lerRegistro(env, ficha) {
   const obj = await env.DADOS.get(chaveRegistro(ficha));
