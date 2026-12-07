@@ -18,7 +18,7 @@ export function telaFechamento(mes) {
   const etapas = etapasDaTela(mes, hoje);
   const faltam = etapas.filter((e) => !e.feito && !e.prevista).length;
   return `<div class="cabecalho"><h1>Fechamento de ${compBr(mes)}</h1>
-      <div class="acoes">${podeUsuario('admin') ? link('#/sistema-fechamento', 'Personalizar as etapas', 'botao secundario') : ''}${link(`#/fechamento?mes=${C.somarMeses(mes, -1)}`, `← ${compBr(C.somarMeses(mes, -1))}`, 'botao secundario')}
+      <div class="acoes">${link(`#/fechamento?mes=${C.somarMeses(mes, -1)}`, `← ${compBr(C.somarMeses(mes, -1))}`, 'botao secundario')}
       ${link(`#/fechamento?mes=${C.somarMeses(mes, 1)}`, `${compBr(C.somarMeses(mes, 1))} →`, 'botao secundario')}</div></div>
     <div class="alerta ${faltam ? 'aviso' : 'ok'}">${faltam ? `${faltam === 1 ? 'Falta' : 'Faltam'} <b>${faltam}</b> de ${C.plural(etapas.length, 'etapa')}.` : etapas.some((e) => e.prevista) ? 'O que já está liberado foi feito; falta o que é previsto para depois.' : 'Fechamento concluído.'} As etapas ficam feitas sozinhas quando não há pendência; dá para marcar à mão quando já resolveu de outro jeito.</div>
     <div class="cartao"><ol class="fechamento">${etapas.map((e) => `<li class="${e.feito ? 'feito' : ''}">
@@ -27,6 +27,7 @@ export function telaFechamento(mes) {
         ${e.chave === 'contas' && e.imoveis && e.imoveis.length ? `<div class="acoes" style="margin-top:4px">${e.imoveis.map((id) => link(`#/contas/${id}?comp=${esc(mes)}`, `Lançar: ${esc(buscar('imoveis', id).nome)}`, 'botao secundario pequeno')).join(' ')}</div>` : ''}</div>
         <div class="acoes">${e.link ? link(e.link, 'Abrir', 'botao pequeno') : ''}
           ${opera() ? (e.marcado ? botao('etapaFechamento', 'Desmarcar', { mes, etapa: e.chave, feito: '' }, 'link-botao') : !e.feito ? botao('etapaFechamento', 'Marcar como feito', { mes, etapa: e.chave, feito: '1' }, 'secundario pequeno') : '') : ''}</div></div></li>`).join('')}</ol>
+    ${podeUsuario('admin') ? `<p>${link('#/sistema-fechamento', 'Personalizar as etapas (nome, explicação, atalho, dia e ordem)', 'botao secundario pequeno')}</p>` : ''}
     <p class="suave">A partir do dia ${R.regra('dia_gerar_boletos')} geram-se os boletos de ${compBr(mes)} (mês de referência), que vencem em ${compBr(C.somarMeses(mes, 1))}; os que vencem em ${compBr(mes)} são os de ${compBr(C.somarMeses(mes, -1))}. As NFs de ${compBr(mes)} se numeram depois da virada do mês, com as avulsas e as do Airbnb já lançadas. No calendário do Painel: dia ${R.regra('dia_gerar_boletos')} (boletos), dia 1º (NFs do mês anterior) e o último dia com o que falta.</p></div>`;
 }
 
