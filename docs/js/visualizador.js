@@ -4,6 +4,15 @@
 
 const PDFJS = 'vendor/pdf.min.js';
 const PDFJS_TRABALHO = 'vendor/pdf.worker.min.js';
+/** Tamanhos dos botões − e + (1 = a largura da tela). */
+export const TAMANHOS = [1, 1.5, 2, 3];
+/** Pixels da imagem de uma página, no máximo (≈ 4 MP: 16 MB de memória; o iPhone deixava páginas em branco acima disso). */
+const PIXELS_POR_PAGINA = 4000000;
+/** Próximo tamanho ao tocar em + (passo 1) ou − (passo -1). Ex.: 1 → + → 1,5; 1 → − → 1 (não diminui além da tela). */
+export function proximoTamanho(atual, passo) {
+  const i = Math.max(0, TAMANHOS.indexOf(atual));
+  return TAMANHOS[Math.min(TAMANHOS.length - 1, Math.max(0, i + passo))];
+}
 
 let carregando = null;
 /** Carrega o pdf.js (também para a impressão da pasta física, telas/arquivo-impresso.js). */
@@ -38,6 +47,7 @@ function fechar(janela, urls, voltar = true) {
   document.body.classList.remove('com-visualizador');
   document.removeEventListener('keydown', janela.teclado);
   window.removeEventListener('popstate', janela.aoVoltar);
+  if (janela.aoGirar) window.removeEventListener('resize', janela.aoGirar);
   // a entrada tem o mesmo endereço da página: voltar por ela não muda o endereço (não há hashchange, a tela não é redesenhada)
   if (voltar && janela.marca && history.state && history.state.visualizador === janela.marca) history.back();
 }
@@ -52,13 +62,14 @@ export async function visualizar(blob, nome, tipo, baixar) {
   janela.className = 'visualizador nao-imprimir';
   janela.setAttribute('role', 'dialog');
   janela.setAttribute('aria-modal', 'true');
-  janela.innerHTML = `<div class="vis-topo"><span class="vis-nome"></span><button type="button" class="botao secundario pequeno" data-vis="baixar">Baixar</button><button type="button" class="botao pequeno" data-vis="fechar" aria-label="Fechar">✕ Fechar</button></div><div class="vis-corpo"><p class="vis-aviso">Abrindo…</p></div>`;
+  janela.innerHTML = `<div class="vis-topo"><span class="vis-nome"></span><span class="vis-zoom" hidden><button type="button" class="botao secundario pequeno" data-vis="menos" aria-label="Diminuir" title="Diminuir">−</button><span class="vis-tamanho">100%</span><button type="button" class="botao secundario pequeno" data-vis="mais" aria-label="Aumentar" title="Aumentar">+</button></span><button type="button" class="botao secundario pequeno" data-vis="baixar">Baixar</button><button type="button" class="botao pequeno" data-vis="fechar" aria-label="Fechar">✕ Fechar</button></div><div class="vis-corpo"><p class="vis-aviso">Abrindo…</p></div>`;
   janela.querySelector('.vis-nome').textContent = nome;
   janela.addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-vis]');
     if (!b) return;
     ev.preventDefault(); ev.stopPropagation();
     if (b.dataset.vis === 'fechar') fechar(janela, urls);
+    else if (b.dataset.vis === 'mais' || b.dataset.vis === 'menos') janela.mudarTamanho?.(b.dataset.vis === 'mais' ? 1 : -1);
     else baixar(blob, nome);
   });
   janela.teclado = (ev) => { if (ev.key === 'Escape') fechar(janela, urls); };
@@ -90,29 +101,40 @@ export async function visualizar(blob, nome, tipo, baixar) {
     const lib = await carregarPdfJs();
     const pdf = await lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false }).promise;
     corpo.replaceChildren();
-    // a largura que cabe no aparelho (sem mínimo: com 320 px numa tela de 320, o CSS encolhia só a largura e a folha esticava)
-    const largura = Math.max(100, corpo.clientWidth - 16);
     const nitidez = Math.min(window.devicePixelRatio || 1, 2);
+    // Aumentar e diminuir (botões − e +, 07/12/2026): a página é desenhada de novo no tamanho novo, com a letra nítida (a "pinça"
+    // ampliava a imagem já desenhada, com a letra borrada). Ex.: matrícula com letra pequena → "+" duas vezes = 200%.
+    let zoom = 1;
+    // a largura que cabe no aparelho (sem mínimo: com 320 px numa tela de 320, o CSS encolhia só a largura e a folha esticava)
+    const larguraDaTela = () => Math.max(100, corpo.clientWidth - 16);
+    let larguraMedida = larguraDaTela();
     // Primeiro reserva o lugar de TODAS as páginas (tamanho certo, em branco), para a tela não pular ao rolar. Depois desenha só
     // as que estão perto da tela, uma de cada vez, e solta a imagem das que ficaram longe (iphone-014, decisão do dono de
     // 21/11/2026): antes desenhava todas de uma vez (cerca de 3 MB por página no iPhone) e um PDF comprido ficava com páginas
     // em branco por falta de memória.
     const paginas = [];
+    // largura fixa e a proporção da folha: o tamanho não muda quando o desenho termina nem quando a imagem é solta, e ao girar o
+    // celular (deitado → em pé) a folha diminui inteira, sem esticar (06/12/2026: com a altura em px, o CSS só diminuía a largura).
+    // Ampliada, a imagem de cada página tem no máximo PIXELS_POR_PAGINA (a nitidez cai um pouco antes de faltar memória no iPhone).
+    const medir = (pg) => {
+      const base = pg.pagina.getViewport({ scale: 1 });
+      const escala = (larguraMedida * zoom) / base.width;
+      const w = Math.floor(base.width * escala); const h = Math.floor(base.height * escala);
+      const nit = Math.max(1, Math.min(nitidez, Math.sqrt(PIXELS_POR_PAGINA / Math.max(1, w * h))));
+      pg.vista = pg.pagina.getViewport({ scale: escala * nit });
+      pg.caixa.style.width = `${w}px`;
+      if (window.CSS?.supports?.('aspect-ratio', '1 / 1')) pg.caixa.style.aspectRatio = `${w} / ${h}`;
+      else pg.caixa.style.height = `${h}px`;
+    };
     for (let n = 1; n <= pdf.numPages; n += 1) {
       if (!janela.isConnected) { pdf.destroy?.(); return; } // fechou no meio
       const pagina = await pdf.getPage(n);
-      const escala = largura / pagina.getViewport({ scale: 1 }).width;
-      const vista = pagina.getViewport({ scale: escala * nitidez });
       const caixa = document.createElement('div');
       caixa.className = 'vis-pagina';
-      // largura fixa e a proporção da folha: o tamanho não muda quando o desenho termina nem quando a imagem é solta, e ao girar o
-      // celular (deitado → em pé) a folha diminui inteira, sem esticar (06/12/2026: com a altura em px, o CSS só diminuía a largura)
-      const w = Math.floor(vista.width / nitidez); const h = Math.floor(vista.height / nitidez);
-      caixa.style.width = `${w}px`;
-      if (window.CSS?.supports?.('aspect-ratio', '1 / 1')) caixa.style.aspectRatio = `${w} / ${h}`;
-      else caixa.style.height = `${h}px`;
+      const pg = { pagina, vista: null, caixa, tela: null, tarefa: null, perto: false };
+      medir(pg);
       corpo.appendChild(caixa);
-      paginas.push({ pagina, vista, caixa, tela: null, tarefa: null, perto: false });
+      paginas.push(pg);
     }
     let fila = Promise.resolve();
     const soltar = (pg) => {
@@ -144,6 +166,40 @@ export async function visualizar(blob, nome, tipo, baixar) {
     }, { root: corpo, rootMargin: '150% 0px' }) : null;
     if (observador) paginas.forEach((pg) => observador.observe(pg.caixa));
     else paginas.forEach((pg) => { pg.perto = true; pedir(pg); });
+    // tamanho novo (botões − e +) ou celular girado: mede todas as páginas de novo e redesenha as que estão perto, mantendo o
+    // mesmo ponto do documento no meio da tela
+    const redesenhar = () => {
+      if (!janela.isConnected) return;
+      const alturaAntes = corpo.scrollHeight || 1; const meioY = corpo.scrollTop + corpo.clientHeight / 2;
+      const larguraAntes = corpo.scrollWidth || 1; const meioX = corpo.scrollLeft + corpo.clientWidth / 2;
+      larguraMedida = larguraDaTela();
+      corpo.classList.toggle('ampliado', zoom > 1);
+      paginas.forEach((pg) => { soltar(pg); medir(pg); });
+      corpo.scrollTop = Math.max(0, (meioY * corpo.scrollHeight) / alturaAntes - corpo.clientHeight / 2);
+      corpo.scrollLeft = Math.max(0, (meioX * corpo.scrollWidth) / larguraAntes - corpo.clientWidth / 2);
+      paginas.forEach((pg) => { if (pg.perto) pedir(pg); });
+    };
+    const botoesTamanho = janela.querySelector('.vis-zoom');
+    const mostrarTamanho = () => {
+      botoesTamanho.querySelector('.vis-tamanho').textContent = `${Math.round(zoom * 100)}%`;
+      botoesTamanho.querySelector('[data-vis=menos]').disabled = zoom <= TAMANHOS[0];
+      botoesTamanho.querySelector('[data-vis=mais]').disabled = zoom >= TAMANHOS.at(-1);
+    };
+    botoesTamanho.hidden = false;
+    mostrarTamanho();
+    janela.mudarTamanho = (passo) => {
+      const novo = proximoTamanho(zoom, passo);
+      if (novo === zoom) return;
+      zoom = novo;
+      mostrarTamanho();
+      redesenhar();
+    };
+    let girando = null;
+    janela.aoGirar = () => {
+      clearTimeout(girando);
+      girando = setTimeout(() => { if (Math.abs(larguraDaTela() - larguraMedida) > 40) redesenhar(); }, 250);
+    };
+    window.addEventListener('resize', janela.aoGirar);
     await fila;
   } catch (e) {
     const p = document.createElement('p');

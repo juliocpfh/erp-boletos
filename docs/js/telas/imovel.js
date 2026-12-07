@@ -1,6 +1,7 @@
 // Página do imóvel (#/imovel/ID): empresas e percentuais, IPTU, reformas, leituras e documentos do imóvel (o seguro fica no inquilino).
 import { podeUsuario } from '../app.js';
 import * as C from '../calculos.js';
+import * as CEL from '../celular.js';
 import { compBr, dataBr, pct, reais } from '../calculos.js';
 import * as K from '../contratos.js';
 import * as F from '../formularios.js';
@@ -96,7 +97,7 @@ export function telaImovel(i) {
   return `<div class="cabecalho"><h1>${esc(i.nome)}${i.sublote ? ` <span class="suave">· ${esc(i.sublote)}</span>` : ''}</h1><div class="acoes">
       ${opera() ? `${link(`#/novo/contratos?imovel=${i.id}`, 'Novo contrato', 'botao')} ${link(`#/editar/imoveis/${i.id}`, 'Editar imóvel', 'botao secundario')}` : ''}
       ${podeUsuario('admin') ? (contratos.length ? '<button type="button" class="perigo" disabled title="Este imóvel tem inquilinos">Excluir</button><span class="ajuda nw">Para excluir, exclua antes os contratos dele.</span>' : botao('excluir', 'Excluir', { tabela: 'imoveis', id: i.id }, 'perigo')) : ''}</div></div>
-    <div class="endereco">📍 ${esc(endereco(i))}</div>
+    <div class="endereco">📍 ${CEL.linkMapa(endereco(i), endereco(i, ', '))}</div>
     ${R.imovelSoControle(d(), i.id) ? `<div class="alerta controle"><b>Boleto de controle.</b> O inquilino atual ${AVISO_CONTROLE}</div>` : ''}
     ${caixaVerificar(i.verificar)}
     <div class="cartao"><div class="grade">
