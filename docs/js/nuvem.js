@@ -196,6 +196,25 @@ export function aplicarMudanca(d, m, tabelas = null) {
   return d;
 }
 
+/**
+ * Alguma alteração (`campos`) da página é de um registro que a cópia `d` não tem? Conta o que a própria página cria ou exclui
+ * antes dela, na ordem: registro criado e logo alterado (cadastrar e já anexar ou corrigir) vem na mesma página e não é falta
+ * (antes, isso baixava o banco inteiro na conferência de 30 s).
+ */
+export function faltaRegistro(d, mudancas) {
+  const naPagina = new Map(); // "tabela:id" → existe depois das mudanças já vistas desta página
+  for (const m of mudancas) {
+    const k = `${m.tabela}:${m.id}`;
+    if (m.tipo === 'registro') naPagina.set(k, true);
+    else if (m.tipo === 'exclusao') naPagina.set(k, false);
+    else if (m.tipo === 'campos') {
+      const existe = naPagina.has(k) ? naPagina.get(k) : (d[m.tabela] || []).some((x) => x.id === m.id);
+      if (!existe) return true;
+    }
+  }
+  return false;
+}
+
 const ehContador = (o) => o.op === 'raiz' && CONTADORES.includes(o.campo);
 
 /**
@@ -941,7 +960,7 @@ export class Sincronia {
       // a base muda aqui: a vista deixa de valer já (uma gravação no meio deste puxar não pode virar a vista)
       if (r.mudancas.length || Number(r.seq) !== desde) { mudou = true; this.invalidar(); }
       // alteração de um registro que esta cópia não tem (não deveria acontecer: a fila vem em ordem): baixa tudo de novo
-      if (r.mudancas.some((m) => m.tipo === 'campos' && !(this.base[m.tabela] || []).some((x) => x.id === m.id))) { await this.baixarTudoAgora(); externo = true; mudou = false; break; }
+      if (faltaRegistro(this.base, r.mudancas)) { await this.baixarTudoAgora(); externo = true; mudou = false; break; }
       for (const m of r.mudancas) {
         aplicarMudanca(this.base, m, tabelas);
         if (m.tipo === 'historico') { if (historicoMeu > 0) historicoMeu -= 1; else externo = true; }

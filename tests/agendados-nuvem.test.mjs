@@ -250,3 +250,42 @@ test('limite diário de e-mails na hora marcada: reagenda para o próximo dia de
   assert.match(l.erro, /limite diário de e-mails por 3 dias seguidos/);
   assert.equal(n.envios().length, 0);
 });
+
+test('limite POR SEGUNDO do Gmail (muitos e-mails seguidos): tenta de novo em 10 minutos, não no dia seguinte', async (t) => {
+  pararRelogio(t);
+  const n = montar();
+  const id = (await n.agendar('2026-11-25T00:20:00.000Z')).corpo.id;
+  Object.assign(n.env, SEGREDOS);
+  G.esquecerToken();
+  const buscar = async (url) => (String(url).startsWith('https://oauth2.googleapis.com/token') ? respostaJson(200, { access_token: 'acesso', expires_in: 3599 })
+    : respostaJson(429, { error: { code: 429, message: 'User-rate limit exceeded.', errors: [{ reason: 'rateLimitExceeded' }] } }));
+  // segunda 30/11 às 8h, a rodada dos e-mails marcados para as 8h
+  n.dobj.cofre.sql.exec("UPDATE envios_agendados SET quando = '2026-11-30T11:00:00.000Z' WHERE id = ?", id);
+  assert.deepEqual(await n.rodar('2026-11-30T11:00:00.000Z', { simular: false, buscar }), { enviados: 0, falhas: 0, de_novo: 1 });
+  const [l] = await n.lista();
+  assert.equal(l.situacao, 'agendado');
+  assert.equal(l.quando, '2026-11-30T11:10:00.000Z', 'segunda 8h → segunda 8h10 (antes ia para terça 8h)');
+  assert.notEqual(l.erro, AG.AVISO_LIMITE);
+  assert.match(l.erro, /por segundo/);
+});
+
+test('limite do Gmail: do dia ou por segundo, pelo motivo e pela mensagem', () => {
+  const agora = Date.parse('2026-11-30T11:00:00.000Z');
+  assert.equal(G.limiteDoDiaGmail('dailyLimitExceeded', '', agora), true);
+  assert.equal(G.limiteDoDiaGmail('rateLimitExceeded', 'User-rate limit exceeded. Retry after 2026-12-01T11:00:00.000Z (Mail sending)', agora), true, 'cota de envio do dia');
+  assert.equal(G.limiteDoDiaGmail('rateLimitExceeded', 'User-rate limit exceeded. Retry after 2026-12-01T03:00:00.000Z', agora), true, 'só libera daqui a horas');
+  assert.equal(G.limiteDoDiaGmail('rateLimitExceeded', 'User-rate limit exceeded. Retry after 2026-11-30T11:00:05.000Z', agora), false, 'libera em segundos');
+  assert.equal(G.limiteDoDiaGmail('rateLimitExceeded', 'User-rate limit exceeded.', agora), false);
+  assert.equal(G.limiteDoDiaGmail('userRateLimitExceeded', '', agora), false);
+  assert.equal(G.limiteDoDiaGmail('', 'Too many requests', agora), false);
+});
+
+test('rodada com vários e-mails: pausa entre um e outro (o Gmail aceita ~2 por segundo)', async (t) => {
+  pararRelogio(t);
+  const n = montar();
+  for (let i = 0; i < 3; i += 1) await n.agendar('2026-11-25T00:20:00.000Z');
+  const inicio = performance.now();
+  assert.deepEqual(await n.rodar('2026-11-25T00:20:00.000Z', { pausa: 60 }), { enviados: 3, falhas: 0, de_novo: 0 });
+  assert.ok(performance.now() - inicio >= 110, 'duas pausas entre três e-mails');
+  assert.equal(AG.PAUSA_ENTRE_EMAILS, 500);
+});

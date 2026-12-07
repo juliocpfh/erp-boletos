@@ -375,10 +375,27 @@ export async function tokenDeAcesso(env, buscar = fetch, agora = Date.now(), ref
   return dados.access_token;
 }
 
+/**
+ * O 429 do Gmail é do dia (cota diária de envio: motivo dailyLimitExceeded/quotaExceeded, "Mail sending" ou "sending limit" na
+ * mensagem, ou "Retry after" para mais de 1 hora) ou por segundo (rateLimitExceeded/userRateLimitExceeded "User-rate limit
+ * exceeded" sem prazo longo: muitos envios seguidos, passa em instantes)?
+ */
+export function limiteDoDiaGmail(motivo, detalhe, agora = Date.now()) {
+  if (/dailyLimit|quotaExceeded/i.test(motivo)) return true;
+  if (/mail sending|sending limit|daily/i.test(detalhe)) return true;
+  const depois = Date.parse((/Retry after (\S+)/i.exec(detalhe) || [])[1] || '');
+  return Number.isFinite(depois) && depois - agora > 3600000;
+}
+
 function erroDoGmail(status, dados) {
   const motivo = dados?.error?.errors?.[0]?.reason || dados?.error?.status || '';
   const detalhe = texto(dados?.error?.message).slice(0, 200);
-  if (status === 429 || /rateLimit|dailyLimit|userRateLimit|RESOURCE_EXHAUSTED/i.test(motivo)) return new ErroEmail(429, 'Limite de envios do Gmail atingido. Tente de novo mais tarde.');
+  if (status === 429 || /rateLimit|dailyLimit|userRateLimit|quotaExceeded|RESOURCE_EXHAUSTED/i.test(motivo)) {
+    return limiteDoDiaGmail(motivo, detalhe)
+      ? new ErroEmail(429, 'Limite de envios do Gmail atingido (limite do dia). Tente de novo amanhã.', 'limite-dia')
+      // por segundo (~2 envios/s por usuário): passa em instantes; quem agendou tenta de novo em 10 minutos, não no dia seguinte
+      : new ErroEmail(429, 'Limite de envios do Gmail por segundo (muitos e-mails seguidos). Tente de novo daqui a alguns minutos.', 'limite-segundo');
+  }
   if (status === 403 && /insufficient|PERMISSION_DENIED/i.test(motivo + detalhe)) return new ErroEmail(503, 'A autorização do Gmail não permite enviar e-mails. Clique em "Conectar o Gmail" de novo e marque a permissão de enviar e-mails.');
   if (status === 403 && /accessNotConfigured|SERVICE_DISABLED|has not been used|disabled/i.test(motivo + detalhe)) return new ErroEmail(503, 'A Gmail API não está ativada no projeto do Google Cloud.');
   if (status >= 500) return new ErroEmail(502, 'O Gmail está com problema agora. Tente de novo daqui a pouco.');

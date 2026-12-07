@@ -16,6 +16,7 @@ export const PRAZO_MAXIMO_DIAS = 60; // agendar até 60 dias à frente
 export const POR_RODADA = 20; // e-mails por rodada do cron (5 em 5 minutos)
 export const MAX_TENTATIVAS = 3; // Gmail fora do ar ou no limite: tenta de novo 10 minutos depois, até 3 vezes
 export const ESPERA_NOVA_TENTATIVA = 10 * 60 * 1000;
+export const PAUSA_ENTRE_EMAILS = 500; // ms entre um e-mail e outro na mesma rodada (limite por segundo do Gmail)
 export const PRESO_MS = 15 * 60 * 1000; // "saindo" há mais que isso (o Worker caiu no meio): vira falha, sem mandar de novo
 export const GUARDAR_DIAS = 90; // enviados e cancelados saem da lista depois disso
 export const DIAS_NA_LISTA = 7; // enviados e cancelados aparecem na tela por 7 dias
@@ -306,13 +307,14 @@ export async function cancelarAgendado(env, { id } = {}, email) {
  * A rodada do cron (a cada 5 minutos, `scheduled` em worker.mjs): manda os que chegaram na hora. `simular`: só no computador
  * (nuvem/local.mjs com SIMULAR_GMAIL=1). Devolve { enviados, falhas, de_novo }.
  */
-export async function rodarAgendados(env, { agora = new Date(), simular = false, buscar = fetch, registrar = console.log } = {}) {
+export async function rodarAgendados(env, { agora = new Date(), simular = false, buscar = fetch, registrar = console.log, pausa = simular ? 0 : PAUSA_ENTRE_EMAILS } = {}) {
   const feito = { enviados: 0, falhas: 0, de_novo: 0 };
   if (!env?.COFRE || !env?.DADOS) return feito;
   const { vencidos = [] } = await pedirAoCofre(env, 'agendados/vencidos', { corpo: { agora: agora.toISOString() } });
   if (!vencidos.length) return feito;
   const conta = simular ? null : await contaGuardada(env);
-  for (const x of vencidos) {
+  for (const [i, x] of vencidos.entries()) {
+    if (i && pausa > 0) await new Promise((ok) => { setTimeout(ok, pausa); }); // o Gmail aceita ~2 envios por segundo por usuário
     let resultado;
     try {
       const obj = await env.DADOS.get(`${PASTA}${x.id}.json`);
@@ -321,8 +323,10 @@ export async function rodarAgendados(env, { agora = new Date(), simular = false,
       const r = await enviarEmail(env, pedido, { buscar, simular, conta, registrar });
       resultado = { id: x.id, ok: true, gmail_id: r.id };
     } catch (e) {
-      // Gmail fora do ar (502) ou no limite (429): tenta de novo; o resto (Gmail desligado, autorização vencida) fica como falha
-      resultado = { id: x.id, ok: false, erro: e.message || 'Erro no envio.', transitorio: e.status === 502, limite: e.status === 429 };
+      // Gmail fora do ar (502) ou no limite por segundo: tenta de novo em 10 minutos; limite do dia (429): no próximo dia comercial;
+      // o resto (Gmail desligado, autorização vencida) fica como falha
+      const porSegundo = e.status === 429 && e.codigo === 'limite-segundo';
+      resultado = { id: x.id, ok: false, erro: e.message || 'Erro no envio.', transitorio: e.status === 502 || porSegundo, limite: e.status === 429 && !porSegundo };
     }
     const r = await pedirAoCofre(env, 'agendados/resultado', { corpo: { ...resultado, agora: agora.toISOString() } });
     if (resultado.ok) feito.enviados += 1; else if (r.de_novo) feito.de_novo += 1; else feito.falhas += 1;

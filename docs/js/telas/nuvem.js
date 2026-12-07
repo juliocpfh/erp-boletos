@@ -151,27 +151,34 @@ export async function telaConflitos() {
 const mb = (b) => `${(b / 1048576).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`;
 
 /**
- * Dia de um backup da nuvem pelo nome (`imoveis-dados-AAAA-MM-DD[-antes-da-substituicao].json`, ou `.bkp` quando o servidor já
+ * Dia de um backup da nuvem pelo nome (`imoveis-dados-AAAA-MM-DD[-HHhMMmSS-antes-da-substituicao].json`, ou `.bkp` quando o servidor já
  * tem a chave do backup seguro: cifrado, abre só com a senha do backup).
  */
-const diaDoBackup = (nome) => (nome.match(/^imoveis-dados-(\d{4}-\d{2}-\d{2})(-(.+?))?\.(json|bkp)$/) || []).slice(1, 4);
+const diaDoBackup = (nome) => {
+  const m = nome.match(/^imoveis-dados-(\d{4}-\d{2}-\d{2})(?:-(\d{2})h(\d{2})m\d{2})?(?:-(.+?))?\.(json|bkp)$/);
+  return m ? [m[1], m[2] ? `${m[2]}:${m[3]}` : '', m[4]] : []; // [dia, hora (a cópia "antes" leva a hora desde 12/2026: duas no mesmo dia), motivo]
+};
 const cifrado = (nome) => nome.endsWith(B.EXTENSAO);
 const pastaBackups = () => E.pasta.getDirectoryHandle(S.PASTA_BACKUPS);
 /** O momento que o backup guarda: o do dia é feito às 3h (horário de Brasília) e leva a data desse dia (o de 09/11 = como estava às 3h de 09/11). */
-const momentoDoBackup = (dia, motivo) => (motivo ? `logo antes da substituição feita em ${dataBr(dia)}` : `às 3h de ${dataBr(dia)}`);
+const momentoDoBackup = (dia, motivo, hora) => (motivo ? `logo antes da substituição feita em ${dataBr(dia)}${hora ? ` às ${hora}` : ''}` : `às 3h de ${dataBr(dia)}`);
 
 /** Backups diários dos dados da nuvem (30 dias, feitos pelo servidor): baixar ou voltar para um dia. Só administrador. */
 export async function telaBackupsNuvem() {
   if (!E.nuvem) return '<h1>Backups da nuvem</h1><p class="suave">Só existem com os dados na nuvem.</p>';
   if (!podeUsuario('admin')) return '<h1>Acesso só para administradores</h1>';
   let lista;
-  try { lista = (await S.listar(await pastaBackups())).filter((a) => diaDoBackup(a.nome).length); } catch (e) {
+  try {
+    const pasta = await pastaBackups();
+    pasta.cliente?.esquecerLista?.(pasta.partes); // os backups mudam só no servidor (a cópia "antes" de uma volta): sempre a lista de agora
+    lista = (await S.listar(pasta)).filter((a) => diaDoBackup(a.nome).length);
+  } catch (e) {
     return `<p class="suave"><a href="#/dados">← Sistema</a></p><h1>Backups da nuvem</h1><div class="alerta erro">${esc(e.message)}</div>`;
   }
   lista.sort((a, b) => b.nome.localeCompare(a.nome));
   const linhas = lista.map((a) => {
-    const [dia, , motivo] = diaDoBackup(a.nome);
-    return `<tr><td>${dataBr(dia)}</td><td>${motivo ? 'cópia feita logo antes de substituir os dados' : 'como os dados estavam às 3h desse dia'}${cifrado(a.nome) ? ' · 🔒 cifrado' : ''}</td><td class="n">${a.tamanho >= 1048576 ? mb(a.tamanho) : `${Math.max(1, Math.round(a.tamanho / 1024))} KB`}</td>
+    const [dia, hora, motivo] = diaDoBackup(a.nome);
+    return `<tr><td>${dataBr(dia)}${hora ? ` ${hora}` : ''}</td><td>${motivo ? 'cópia feita logo antes de substituir os dados' : 'como os dados estavam às 3h desse dia'}${cifrado(a.nome) ? ' · 🔒 cifrado' : ''}</td><td class="n">${a.tamanho >= 1048576 ? mb(a.tamanho) : `${Math.max(1, Math.round(a.tamanho / 1024))} KB`}</td>
       <td>${botao('baixarBackupNuvem', 'Baixar', { nome: a.nome }, 'secundario pequeno')} ${botao('restaurarBackupNuvem', 'Voltar para este dia', { nome: a.nome }, 'perigo pequeno')}</td></tr>`;
   }).join('');
   // exemplo com o backup do dia mais recente (ou hoje): "o de 09/11 é como os dados estavam às 3h de 09/11"
@@ -372,10 +379,10 @@ export const ACOES_NUVEM = {
   /** Volta os dados da nuvem para os de um dia (o servidor guarda antes uma cópia "antes-da-substituicao"). */
   async restaurarBackupNuvem({ nome }) {
     if (!podeUsuario('admin')) throw new ErroUsuario('Só o administrador volta os dados para um backup.');
-    const [dia, , motivo] = diaDoBackup(nome);
+    const [dia, hora, motivo] = diaDoBackup(nome);
     if (!dia) throw new Error('Backup desconhecido.');
     if (E.nuvem.pendentesQtd()) throw Object.assign(new Error('Ainda há mudanças deste aparelho esperando para ir à nuvem. Espere enviar (ou conecte à internet) antes de voltar para um backup.'), { esperado: true });
-    const momento = momentoDoBackup(dia, motivo);
+    const momento = momentoDoBackup(dia, motivo, hora);
     const ok = await janela({ titulo: `Voltar os dados para ${dataBr(dia)}?`, forte: true, sim: 'Voltar para este dia',
       html: `<p>Os dados da nuvem voltam a ser como estavam <b>${esc(momento)}</b>, em todos os aparelhos. <b>Tudo o que foi lançado depois ${motivo ? 'dessa substituição' : `das 3h de ${dataBr(dia)}`} se perde</b> (os anexos ficam).</p>${R.avisoNumeroNfNaVolta(E.d, dia) ? `<div class="alerta info">${esc(R.avisoNumeroNfNaVolta(E.d, dia))}</div>` : ''}<p>Antes, o servidor guarda uma cópia de como está agora (aparece na lista como "cópia feita logo antes de substituir").</p>` });
     if (!ok) return;
