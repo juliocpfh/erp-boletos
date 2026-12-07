@@ -6,7 +6,9 @@ import * as K from '../contratos.js';
 import { esc } from '../formularios.js';
 import * as R from '../regras.js';
 import { alertaAdiado, alertaDesligado, botao, buscar, classeAlerta, d, etiqueta, gruposDeAlertas, link, nomeAlerta, opera } from './comum.js';
-import { alertasDaTela, etapasAtrasadasDaTela, etapasDaTela } from './comum.js';
+import { alertasDaTela } from './comum.js';
+
+import { etapasAtrasadasDaTela, etapasDaTela } from './comum.js';
 
 // --------------------------------------------------------------------------
 // Fechamento do mês e cadastros incompletos
