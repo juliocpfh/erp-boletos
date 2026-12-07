@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-0DtrLdUT4mm4SlQ+I4NbYx2RUxvxsPD/705r/M/Gj+0=' 'sha256-lv8ErqHexaHLX6EGmgnyo5VgOp01OmzTmKReuqCzbhg='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-0DtrLdUT4mm4SlQ+I4NbYx2RUxvxsPD/705r/M/Gj+0=' 'sha256-sOOg7fl7BThEckAGuET55n33vN5J0odaUQbw5fCk//s='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="referrer" content="no-referrer">
-<meta name="fontes" content="c9ab31e4f395b8c4">
+<meta name="fontes" content="bb2fae5c7eaca010">
 <title>Administração de Imóveis</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>">
 <style>:root {
@@ -309,11 +309,12 @@ tr.cancelada td:last-child, tr.cancelada td:nth-last-child(2) { text-decoration:
 tr.linha-controle td { background: #faf8ff; }
 
 /* Mensagens do topo com botão de fechar */
-dialog.janela-erro { border: 2px solid var(--perigo); border-radius: 8px; max-width: 460px; padding: 18px 20px; }
+/* min(): no celular fica uma margem de 12 px em volta (72 = 2 x 12 + espaço interno e borda); antes a janela encostava nas bordas */
+dialog.janela-erro { border: 2px solid var(--perigo); border-radius: 8px; max-width: min(460px, calc(100% - 72px)); padding: 18px 20px; }
 dialog.janela-erro::backdrop { background: rgba(0, 0, 0, .45); }
 dialog.janela-erro p { margin: 0 0 14px; font-size: 16px; }
 /* Janela de pergunta (confirmações); "forte" = a segunda confirmação, mais chamativa */
-dialog.janela-pergunta { border-color: var(--aviso); max-width: 560px; }
+dialog.janela-pergunta { border-color: var(--aviso); max-width: min(560px, calc(100% - 72px)); }
 dialog.janela-pergunta h3 { margin: 0 0 10px; }
 dialog.janela-pergunta .corpo { margin-bottom: 14px; }
 dialog.janela-pergunta label.check { display: block; padding: 4px 0; }
@@ -505,6 +506,8 @@ input.doc-invalido { border-color: var(--perigo); }
 .grupo-baixa { border-top: 1px solid #bbf7d0; padding: 8px 0; }
 .lista-baixa { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 6px 0; }
 .lista-baixa .check-mini { font-weight: 400; }
+/* boleto vencido na baixa em lote: uma linha cada, com o dia em que pagou e "Pago em dia" */
+.lista-baixa .linha-baixa { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .historico-iptu { margin-top: 14px; border-top: 1px solid var(--borda); padding-top: 8px; }
 .historico-iptu summary { cursor: pointer; }
 .caixa-historico summary { cursor: pointer; }
@@ -636,7 +639,8 @@ button.q-aberto:hover { outline: 2px solid #791F1F; }
   /* tabela "responsiva": cada linha vira um cartão com o nome da coluna antes de cada valor */
   table.responsiva, table.responsiva tbody { display: block; }
   table.responsiva tr { display: block; border: 1px solid var(--borda); border-radius: 8px; padding: 6px 10px; margin-bottom: 10px; background: var(--cartao); }
-  table.responsiva tr:first-child { display: none; }
+  /* só a linha de títulos (1ª do 1º tbody): tabela com outro tbody (ex.: os depósitos do FCI) não perde a 1ª linha dele */
+  table.responsiva > tbody:first-of-type > tr:first-child { display: none; }
   table.responsiva td { display: block; padding: 5px 0; border-bottom: 1px dashed var(--borda); text-align: left; white-space: normal; }
   table.responsiva td:last-child { border-bottom: 0; }
   table.responsiva td:empty { display: none; }
@@ -720,6 +724,8 @@ body.com-visualizador { overflow: hidden; }
   .botoes-doc .botao { display: inline-flex; align-items: center; justify-content: center; }
   .tel-inq { white-space: nowrap; }
   a.so-celular { display: inline-block; }
+  /* "Selecionar todos" dos Boletos e "Marcar todos" da Régua: a linha de títulos some nos cartões, a caixa vem fora da tabela */
+  label.so-celular { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-weight: 600; }
   .linha-inq { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: clamp(11px, calc((100vw - 76px) / (var(--letras) * 0.5)), 15px); }
 }
 
@@ -6798,6 +6804,7 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     condicoesDaReservaAgora: () => condicoesDaReservaAgora,
     condicoesDoContrato: () => condicoesDoContrato,
     condominioAConferir: () => condominioAConferir,
+    condominioPendenteAntes: () => condominioPendenteAntes,
     conferirCentavos: () => conferirCentavos,
     conferirDivergencia: () => conferirDivergencia,
     conferirValorRecebido: () => conferirValorRecebido,
@@ -13563,12 +13570,19 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     realocarReserva(d2, c, usuario);
   }
   function condominioAConferir(c, hoje3 = hojeIso(), { ate = null } = {}) {
+    const proximo = proximoCondominio(c, hoje3);
+    const limite = ate || somarMeses(competenciaDe(hoje3), -1);
+    return proximo && proximo <= limite ? proximo : null;
+  }
+  function proximoCondominio(c, hoje3) {
     if (!inquilinoPagaCondominio(c) || !contratoAtivo(c, hoje3)) return null;
     const ultimo = somarMeses(competenciaDe(hoje3), -1);
-    const limite = ate || ultimo;
     const inicio = competenciaDe(c.data_entrada || hoje3);
-    const proximo = c.condominio_conferido_ate ? somarMeses(c.condominio_conferido_ate, 1) : inicio > ultimo ? inicio : ultimo;
-    return proximo && proximo <= limite ? proximo : null;
+    return c.condominio_conferido_ate ? somarMeses(c.condominio_conferido_ate, 1) : inicio > ultimo ? inicio : ultimo;
+  }
+  function condominioPendenteAntes(c, mes, hoje3 = hojeIso()) {
+    const proximo = proximoCondominio(c, hoje3);
+    return proximo && proximo < mes ? proximo : null;
   }
   function alertaCondominio(c, hoje3 = hojeIso()) {
     const mes = condominioAConferir(c, hoje3);
@@ -13655,11 +13669,15 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     }
     return null;
   }
-  function marcarCondominioConferido(d2, contratoId, mes, usuario) {
+  function marcarCondominioConferido(d2, contratoId, mes, usuario, hoje3 = hojeIso()) {
     const c = buscar(d2, "contratos", contratoId);
-    if (!c.condominio_conferido_ate || mes > c.condominio_conferido_ate) {
-      atualizar(d2, "contratos", c.id, { condominio_conferido_ate: mes }, usuario, `${c.inquilino_nome}: condomínio de ${compBr(mes)} conferido`);
-    }
+    if (c.condominio_conferido_ate && mes <= c.condominio_conferido_ate) return true;
+    if (condominioPendenteAntes(c, mes, hoje3)) return false;
+    let ate = mes;
+    const lancados = new Set((d2.ressarcimentos || []).filter((r) => r.contrato_id === c.id).map((r) => r.competencia_condominio));
+    while (lancados.has(somarMeses(ate, 1))) ate = somarMeses(ate, 1);
+    atualizar(d2, "contratos", c.id, { condominio_conferido_ate: ate }, usuario, `${c.inquilino_nome}: condomínio de ${compBr(mes)} conferido`);
+    return true;
   }
   function etapasFechamento(d2, mes, hoje3 = hojeIso(), { pendentes = null } = {}) {
     const comp = somarMeses(mes, -1);
@@ -16299,8 +16317,11 @@ ${dentro}` : ""));
         const vista = pagina.getViewport({ scale: escala * nitidez });
         const caixa = document.createElement("div");
         caixa.className = "vis-pagina";
-        caixa.style.width = `${Math.floor(vista.width / nitidez)}px`;
-        caixa.style.height = `${Math.floor(vista.height / nitidez)}px`;
+        const w = Math.floor(vista.width / nitidez);
+        const h = Math.floor(vista.height / nitidez);
+        caixa.style.width = `${w}px`;
+        if (window.CSS?.supports?.("aspect-ratio", "1 / 1")) caixa.style.aspectRatio = `${w} / ${h}`;
+        else caixa.style.height = `${h}px`;
         corpo.appendChild(caixa);
         paginas.push({ pagina, vista, caixa, tela: null, tarefa: null, perto: false });
       }
@@ -25972,7 +25993,7 @@ ${DICA_DOCUMENTOS}`].join("\n");
     <p class="suave">O sistema prepara os e-mails ${dias.length ? `de cada boleto em aberto: ${esc(dias.map(nomeDaEtapa).join("; "))}` : `(nenhum dia escolhido nas Regras do sistema: nada é preparado${especiais.length ? " para os contratos que as seguem" : ""})`}.${especiais.length ? ` Contratos com regra especial: ${especiais.join(" · ")}.` : ""} <b>Nada é enviado sozinho.</b>
       Boleto pago, em acordo ou de contrato encerrado sai da lista. A cobrança de atraso só aparece passados ${tolerancia} dia(s) úteis${tolEspeciais} do último dia para pagar (o prazo que o banco leva para creditar o boleto: regra "Extrato: entrada casa com o boleto até quantos dias úteis depois do último dia para pagar"). E-mail enviado ou marcado "Não enviar" não volta.${admin() ? "" : " Só o administrador autoriza."}</p>
     <div class="alerta ${envio ? "info" : "aviso"}">${estado2}</div>
-    <div class="cartao rolagem regua"><table>
+    <div class="cartao rolagem regua">${admin() && envio && fila2.some((x) => x.para) ? '<label class="so-celular marcar-todos-celular"><input type="checkbox" data-marcar-todas="regua"> Marcar todos</label>' : ""}<table>
       <tr><th>${admin() && envio && fila2.some((x) => x.para) ? '<input type="checkbox" data-marcar-todas="regua" title="Marcar todos">' : ""}</th><th>Imóvel / inquilino</th><th>Boleto</th><th>Etapa</th><th class="n">Valor hoje</th><th>Para</th><th>Prévia do e-mail</th><th></th></tr>
       ${fila2.map((x) => linhaDaFila(db, x, envio)).join("") || '<tr><td colspan="8" class="suave">Nenhum e-mail aguardando.</td></tr>'}</table>
       ${admin() && envio && fila2.some((x) => x.para) ? `<div class="acoes" style="margin-top:10px">${botao("enviarReguaSelecionados", "Enviar os selecionados (0)", {}, "botao")}</div>` : ""}</div>
@@ -29989,7 +30010,17 @@ A conta e o Pix de pagamento não mudam. Nunca pedimos pagamento em outra conta.
   // docs/js/mensagens.js
   function marcasParaCompletar(texto3) {
     const t = String(texto3 || "").replace(/\[(se [^\]]+|senão|fim|preencher: [a-z_]+)\]/g, "");
-    return [...new Set(t.match(/\[[^\]\n]{1,40}\]/g) || [])];
+    const marcas = [...new Set(t.match(/\[[^\]\n]{1,40}\]/g) || [])];
+    if (/escreva aqui o aviso/i.test(t) && !marcas.some((m) => /escreva aqui o aviso/i.test(m))) marcas.push('"Escreva aqui o aviso."');
+    return marcas;
+  }
+  function textoDaFalta(falta) {
+    const daMensagem = (falta || []).filter((n) => DA_MENSAGEM.has(n));
+    const doCadastro = (falta || []).filter((n) => !DA_MENSAGEM.has(n));
+    return [
+      daMensagem.length && `falta o ${daMensagem.map(nomeDoCampo).join(" e o ")} nesta mensagem`,
+      doCadastro.length && `falta no cadastro da pessoa: ${doCadastro.map(nomeDoCampo).join(", ")}`
+    ].filter(Boolean).join("; ");
   }
   function camposDesconhecidos(texto3) {
     const conhecidos = new Set(CAMPOS3.map((c) => c.campo));
@@ -30038,8 +30069,15 @@ A conta e o Pix de pagamento não mudam. Nunca pedimos pagamento em outra conta.
       const m = marcasParaCompletar(t);
       if (m.length) throw new ErroUsuario(`Complete o texto antes: ${m.join(", ")}.`);
     }
+    const usados = `${assunto || ""}
+${texto3 || ""}
+${whatsapp || ""}`;
+    const semDaEmpresa = [["telefone_empresa", telefone_empresa, "Telefone da empresa"], ["email_empresa", email_empresa, "E-mail da empresa"]].filter(([campo2, valor]) => new RegExp(`\\{${campo2}\\}`, "i").test(usados) && !String(valor || "").trim());
+    if (semDaEmpresa.length) {
+      throw new ErroUsuario(`Preencha ${semDaEmpresa.map((x) => `"${x[2]}"`).join(" e ")}, aqui nesta tela, ou tire ${semDaEmpresa.length > 1 ? "esses campos" : "esse campo"} do texto: sem ${semDaEmpresa.length > 1 ? "eles" : "ele"}, a mensagem não sai para ninguém.`);
+    }
     return {
-      titulo: String(titulo2 || "").trim() || String(assunto || "").trim() || "Mensagem aos inquilinos",
+      titulo: String(titulo2 || "").trim() || tituloDoAssunto(assunto, hoje3) || "Mensagem aos inquilinos",
       assunto: String(assunto || "").trim(),
       texto: String(texto3 || "").trim(),
       whatsapp: String(whatsapp || "").trim(),
@@ -30048,6 +30086,12 @@ A conta e o Pix de pagamento não mudam. Nunca pedimos pagamento em outra conta.
       criado_em: (/* @__PURE__ */ new Date()).toISOString(),
       destinos
     };
+  }
+  function tituloDoAssunto(assunto, hoje3 = hojeIso()) {
+    const a = String(assunto || "").trim();
+    if (!/\{[A-Za-z_]+\}/.test(a)) return a;
+    const limpo = a.replace(/\(\s*\{[A-Za-z_]+\}\s*\)/g, "").replace(/\{[A-Za-z_]+\}/g, "…").replace(/\s+/g, " ").replace(/[\s:,;.\-–]+$/, "").trim();
+    return limpo.replace(/[…\s]/g, "") ? `${limpo} (${dataBr(hoje3)})` : "";
   }
   function situacaoDe2(x) {
     if (x.email_em && x.whats_em) return { texto: "E-mail e WhatsApp", cor: "ok" };
@@ -30084,7 +30128,7 @@ A conta e o Pix de pagamento não mudam. Nunca pedimos pagamento em outra conta.
     }) }, usuario, `Mensagem "${m.titulo}": ${campo2 === "email_em" ? "e-mail" : "WhatsApp"} enviado`);
     return true;
   }
-  var CAMPOS3, CONDICOES2, FECHO2, MODELOS2, pessoas, pessoaDoDestino2, preencher2, faltando;
+  var CAMPOS3, CONDICOES2, FECHO2, MODELOS2, DA_MENSAGEM, nomeDoCampo, pessoas, pessoaDoDestino2, preencher2, faltando;
   var init_mensagens = __esm({
     "docs/js/mensagens.js"() {
       init_calculos();
@@ -30120,12 +30164,13 @@ A conta e o Pix de pagamento não mudam. Nunca pedimos pagamento em outra conta.
           assunto: "Aviso da administração ({imovel_curto})",
           texto: `Olá, {nome}.
 
-Escreva aqui o aviso.
+[escreva aqui o aviso]
 
 Qualquer dúvida, estamos à disposição.
 
 ${FECHO2}`,
-          whatsapp: "Olá, {nome}! Aqui é a {empresas}. Escreva aqui o aviso. Qualquer dúvida, ligue para {telefone_empresa}."
+          // entre colchetes (06/12/2026): sem eles, "Escreva aqui o aviso." passava pelo bloqueio e saía para todos
+          whatsapp: "Olá, {nome}! Aqui é a {empresas}. [escreva aqui o aviso] Qualquer dúvida, ligue para {telefone_empresa}."
         },
         manutencao: {
           nome: "Manutenção ou falta de água/luz",
@@ -30163,6 +30208,11 @@ Obrigado pela confiança.
 ${FECHO2}`,
           whatsapp: "Olá, {nome}! A {empresas} deseja a você e à sua família um feliz Natal e um ótimo ano novo!"
         }
+      };
+      DA_MENSAGEM = /* @__PURE__ */ new Set(["email_empresa", "telefone_empresa"]);
+      nomeDoCampo = (n) => {
+        const r = (CAMPOS3.find((c) => c.campo === n) || {}).rotulo || n;
+        return r.charAt(0).toLowerCase() + r.slice(1);
       };
       pessoas = (d2, hoje3 = hojeIso()) => destinatarios(d2, hoje3);
       pessoaDoDestino2 = (d2, x) => pessoaDoDestino(d2, x);
@@ -30311,14 +30361,14 @@ ${whatsapp}`) };
     const { html, logo: lg } = await htmlDe(t.texto);
     const problemas = lista3.map((x) => {
       const y = textosDe(msg, x);
-      const avisos = [y.falta.length && `falta no cadastro: ${y.falta.join(", ")}`, msg.texto && !x.email && "sem e-mail", msg.whatsapp && !telefoneWhats(x.telefone) && "sem celular"].filter(Boolean);
+      const avisos = [y.falta.length && textoDaFalta(y.falta), msg.texto && !x.email && "sem e-mail", msg.whatsapp && !telefoneWhats(x.telefone) && "sem celular"].filter(Boolean);
       return avisos.length ? `<li><b>${esc(x.nome)}</b>: ${esc(avisos.join("; "))}</li>` : "";
     }).join("");
     await janela({
       titulo: `Como fica (com os dados de ${p2.nome})`,
       sim: "Fechar",
       nao: null,
-      html: `${problemas ? `<div class="alerta aviso" data-problemas-mensagem><b>Atenção:</b><ul>${problemas}</ul><span class="suave">Quem tem dado faltando não recebe até corrigir o cadastro (ou tirar o campo do texto).</span></div>` : ""}
+      html: `${problemas ? `<div class="alerta aviso" data-problemas-mensagem><b>Atenção:</b><ul>${problemas}</ul><span class="suave">Quem tem dado faltando não recebe até o dado ser completado (no cadastro da pessoa, ou nesta mensagem se for da empresa) ou o campo sair do texto.</span></div>` : ""}
       ${msg.texto ? `<p><b>Assunto:</b> <span data-previa-assunto>${esc(t.assunto)}</span></p>
       <div data-previa-email style="max-height:380px;overflow:auto;border:1px solid var(--borda);border-radius:8px">${corpoDoEmail(html, lg)}</div>` : '<p class="suave">Sem e-mail (só WhatsApp).</p>'}
       ${msg.whatsapp ? `<h3>WhatsApp</h3><pre class="texto-modelo" data-previa-whats>${esc(t.whatsapp)}</pre>` : ""}
@@ -30343,7 +30393,7 @@ ${whatsapp}`) };
       try {
         if (!p2.email) throw new ErroUsuario("sem e-mail no cadastro");
         const t = textosDe(msg, p2);
-        if (t.falta.length) throw new ErroUsuario(`falta um dado no cadastro (${t.falta.join(", ")}): o e-mail não foi enviado`);
+        if (t.falta.length) throw new ErroUsuario(`${textoDaFalta(t.falta)}: o e-mail não foi enviado`);
         const { html, logo: lg } = await htmlDe(t.texto);
         const m = { para: p2.email, assunto: t.assunto, texto: t.texto, html, imagens: imagemDaLogo(lg) };
         const registro = { chave: "mensagem", contrato_id: x.contrato_id || null, ficha_id: null, aditivo_id: null, mensagem_id: msg.id, para: m.para, assunto: m.assunto };
@@ -30375,7 +30425,7 @@ ${whatsapp}`) };
       if (!p2) continue;
       const t = textosDe(msg, p2);
       if (t.falta.length) {
-        aviso(`${p2.nome}: falta um dado no cadastro (${t.falta.join(", ")}). Pulado.`, "aviso");
+        aviso(`${p2.nome}: ${textoDaFalta(t.falta)}. Pulado.`, "aviso");
         continue;
       }
       const tel = telefoneWhats(p2.telefone);
@@ -36082,15 +36132,22 @@ ${texto3}` : texto3;
     const abertos = lista3.filter((x) => aCobrar(x.cb));
     if (!abertos.length) return "";
     const grupos = [...new Set(abertos.map((x) => x.cb.vencimento))].sort().map((v) => [v, abertos.filter((x) => x.cb.vencimento === v)]);
+    const linha2 = (x, vencido2) => {
+      const caixa = `<label class="check-mini"><input type="checkbox" name="ids" value="${x.cb.id}"> ${esc(x.i.nome)} · ${esc(x.c.inquilino_nome)} · ${reais(x.t.a_pagar_pontual)}</label>`;
+      if (!vencido2) return caixa;
+      return `<div class="linha-baixa" data-linha-baixa="${x.cb.id}">${caixa}
+      <span class="nw">pagou em <input type="date" name="pagou_${x.cb.id}" max="${hoje3}" style="width:auto" aria-label="Dia em que ${esc(x.c.inquilino_nome)} pagou"></span>
+      <label class="check-mini" title="Pagou até o vencimento (o banco compensou depois): sem multa e juros"><input type="checkbox" name="emdia_${x.cb.id}" value="1"> Pago em dia</label></div>`;
+    };
     return `<details class="cartao baixa-lote"><summary><b>Baixa em lote</b> <span class="suave">· ${abertos.length} em aberto, separada por vencimento · clique para expandir</span></summary>
     ${grupos.map(([v, xs]) => `<form data-form="baixaLote" class="grupo-baixa">
       <div class="cabecalho"><div><b>Vencimento ${dataBr(v)}</b> ${vencido(v, hoje3) ? etiqueta("vencido", "perigo") : ""} <span class="suave">${xs.length} em aberto · ${reais(xs.reduce((t, x) => t + x.t.a_pagar_pontual, 0))}</span></div>
         <label class="check-mini"><input type="checkbox" data-marcar-grupo> marcar todos deste vencimento</label></div>
-      <div class="lista-baixa">${xs.map((x) => `<label class="check-mini"><input type="checkbox" name="ids" value="${x.cb.id}"> ${esc(x.i.nome)} · ${esc(x.c.inquilino_nome)} · ${reais(x.t.a_pagar_pontual)}</label>`).join("")}</div>
+      ${vencido(v, hoje3) ? '<p class="suave">Vencido: para cada boleto marcado, informe o dia em que pagou (multa e juros até esse dia, como na baixa de um boleto só) ou marque "Pago em dia" se pagou até o vencimento.</p>' : ""}
+      <div class="lista-baixa">${xs.map((x) => linha2(x, vencido(v, hoje3))).join("")}</div>
       <div class="acoes">entraram em <input type="date" name="data" value="${hoje3}" style="width:auto">${atalhosData()}
-        ${vencido(v, hoje3) ? `<label class="check-mini" title="Pagaram depois do vencimento: multa e juros até o dia em que pagaram"><input type="checkbox" name="atrasado" value="1" data-mostra="pagou-${v}"> pagaram atrasado, em</label> <input type="date" name="pagou" value="${hoje3}" style="width:auto" data-grupo-mostra="pagou-${v}" hidden>` : ""}
         <button class="pequeno">Confirmar os marcados</button></div></form>`).join("")}
-    <p class="suave">Sem "pagaram atrasado", a baixa é como pagos em dia (sem multa e juros). Valor recebido diferente do previsto: confirme um a um, pelo botão da linha.</p></details>`;
+    <p class="suave">Valor recebido diferente do previsto: confirme um a um, pelo botão da linha.</p></details>`;
   }
   function botaoRegua() {
     if (!opera()) return "";
@@ -36192,7 +36249,7 @@ ${texto3}` : texto3;
     const impressao = `${selecionados} ${todos}`;
     return `${lista3.length ? `<div class="acoes barra-nf lote-topo">${impressao} <a class="botao secundario" href="#/faturas">Tela NF</a></div>
       <div class="acoes barra-nf">${link("#/inadimplencia", "Inadimplência")} <label class="suave" for="ordem-boletos">Ordenar por:</label> <select id="ordem-boletos" data-ordem-boletos="${esc(url({ ordem: "" }).replace(/&ordem=&?/, "&").replace(/[?&]$/, ""))}" style="width:auto">${[["vencimento", "Data de vencimento"], ["imovel", "Nome do imóvel"], ["inquilino", "Nome do inquilino"], ["valor", "Valor (maior para menor)"]].map(([k, t]) => `<option value="${k}" ${ordem === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>` : ""}
-    <div class="cartao rolagem"><table class="cobrancas responsiva">
+    <div class="cartao rolagem">${lista3.length ? '<label class="so-celular marcar-todos-celular"><input type="checkbox" data-marcar-todas="boleto"> Selecionar todos</label>' : ""}<table class="cobrancas responsiva">
       <tr><th><input type="checkbox" data-marcar-todas="boleto" title="Selecionar todos"></th><th>Imóvel / inquilino</th><th>Vencimento</th><th class="n">Pontual</th><th class="n">Após vencimento</th><th>Situação</th><th>Multa e juros</th><th class="n">Valor NF</th><th>NF</th></tr>
       ${lista3.map(({ cb, c, i, t, fs }) => `<tr class="${geraNf(c) ? "" : "linha-controle"}">
         <td><label class="check-mini"><input type="checkbox" data-boleto="${cb.id}" title="Selecionar (imprimir o demonstrativo ou excluir)"><span class="so-celular suave"> marcar (imprimir ou excluir)</span></label></td>
@@ -42110,7 +42167,7 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
     const hoje3 = hojeIso();
     const out = [];
     for (const c of d().contratos.filter((x) => x.imovel_id && contratoAtivo(x, hoje3))) {
-      const falta = faltasDoInquilino(c).filter((f) => !pendenciaJustificada(c, textoDaFalta(f)));
+      const falta = faltasDoInquilino(c).filter((f) => !pendenciaJustificada(c, textoDaFalta2(f)));
       const temDados = falta.some((f) => !f.doc);
       if (falta.length) out.push({
         tipo: "Inquilino",
@@ -42175,7 +42232,7 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
     for (const c of d().contratos.filter((x) => x.imovel_id && contratoAtivo(x, hoje3))) {
       const js = justificativasPendencias(c);
       if (!js.length) continue;
-      const atuais = new Set(faltasDoInquilino(c).map(textoDaFalta));
+      const atuais = new Set(faltasDoInquilino(c).map(textoDaFalta2));
       js.forEach((j, k) => {
         const itens = (j.itens || []).filter((t) => atuais.has(t));
         if (itens.length) linhas2.push({ c, j, k, itens });
@@ -42187,7 +42244,7 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
       <td class="pre">${esc(j.texto)}</td><td>${esc(j.responsavel)}<br><span class="suave">${dataBr(j.data)}${j.usuario ? ` · registrado por ${esc(j.usuario)}` : ""}</span></td>
       <td class="n nw">${opera() ? botao("desfazerJustificativa", "Desfazer", { contrato: c.id, indice: k }, "secundario pequeno", "Desfazer esta justificativa? A pendência volta à lista de cadastros incompletos.") : ""}</td></tr>`).join("")}</table></div>`, linhas2.length <= ABERTA_ATE)}</div>`;
   }
-  var textoDaFalta, ABERTA_ATE, caixaPendencias, ACOES_PENDENCIAS;
+  var textoDaFalta2, ABERTA_ATE, caixaPendencias, ACOES_PENDENCIAS;
   var init_fechamento = __esm({
     "docs/js/telas/fechamento.js"() {
       init_app();
@@ -42198,14 +42255,14 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
       init_regras();
       init_comum();
       init_comum();
-      textoDaFalta = (f) => typeof f === "string" ? f : f.texto;
+      textoDaFalta2 = (f) => typeof f === "string" ? f : f.texto;
       ABERTA_ATE = 5;
       caixaPendencias = (titulo2, n, conteudo, aberta) => `<details class="grupo-pendencias"${aberta ? " open" : ""}><summary><b>${esc(titulo2)}</b> <span class="suave">(${n})${aberta ? "" : " · clique para ver"}</span></summary>${conteudo}</details>`;
       ACOES_PENDENCIAS = {
         async justificarPendencia({ contrato }) {
           const c = buscar2("contratos", contrato);
           if (!c) throw new ErroUsuario("Este contrato não existe mais. Atualize a página.");
-          const faltas = faltasDoInquilino(c).map(textoDaFalta).filter((t) => !pendenciaJustificada(c, t));
+          const faltas = faltasDoInquilino(c).map(textoDaFalta2).filter((t) => !pendenciaJustificada(c, t));
           if (!faltas.length) {
             aviso("Este inquilino não tem mais pendências a justificar.", "info");
             return mostrar();
@@ -42790,7 +42847,8 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
       const lancados = doMes.filter((x) => x.contrato_id === c.id);
       const antesDaEntrada = mes < competenciaDe(c.data_entrada || hoje3);
       const conferido = lancados.length > 0 || antesDaEntrada || !!c.condominio_conferido_ate && c.condominio_conferido_ate >= mes;
-      return { c, i, predio: chaveDoPredio(i), lancados, conferido, antesDaEntrada };
+      const faltaAntes = !conferido ? condominioPendenteAntes(c, mes, hoje3) : null;
+      return { c, i, predio: chaveDoPredio(i), lancados, conferido, antesDaEntrada, faltaAntes };
     }).sort((a, b) => a.predio.localeCompare(b.predio, "pt-BR") || String(a.i ? a.i.nome : "").localeCompare(String(b.i ? b.i.nome : ""), "pt-BR"));
   }
   function telaRessarcimentos(q) {
@@ -42802,7 +42860,7 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
     const total = linhas2.reduce((t, x) => t + x.lancados.reduce((s, r) => s + r.valor, 0), 0);
     const aqui = (extra = {}) => `#/ressarcimentos?${new URLSearchParams({ mes, ...porInquilino ? { ver: "inquilino" } : {}, ...extra })}`;
     const lancar = (c) => link(`#/novo/ressarcimentos?contrato=${c.id}&de=ressarcimentos&mes=${mes}`, "Lançar taxa", "botao pequeno");
-    const conferir2 = (x) => !x.conferido && opera() ? botao("condominioConferido", "Conferido: sem taxa", { id: x.c.id, mes }, "secundario pequeno") : "";
+    const conferir2 = (x) => x.conferido || !opera() ? "" : x.faltaAntes ? link(aqui({ mes: x.faltaAntes }), `Falta conferir ${compBr(x.faltaAntes)} antes`, "botao secundario pequeno") : botao("condominioConferido", "Conferido: sem taxa", { id: x.c.id, mes }, "secundario pequeno");
     const situacao2 = (x) => x.antesDaEntrada ? etiqueta("antes da entrada", "neutra") : x.lancados.length ? etiqueta(`${plural(x.lancados.length, "taxa lançada", "taxas lançadas")}`, "ok") : x.conferido ? etiqueta("conferido: sem taxa", "ok") : etiqueta("a conferir", "aviso");
     const taxas = (x) => x.lancados.map((r) => `<div>${esc(r.descricao)} <b>${reais(r.valor)}</b> · ${r.data_pagamento ? `pago ${dataBr(r.data_pagamento)}` : etiqueta("falta o comprovante", "aviso")}
     · boleto ${compBr(r.competencia_abatimento)} ${situacaoNoBoleto(x.c, r)}${opera() ? ` ${link(`#/editar/ressarcimentos/${r.id}?de=ressarcimentos&mes=${mes}`, "Editar", "")}` : ""}</div>`).join("");
@@ -43171,7 +43229,7 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
 - Troca de titular: o contrato só passa ao novo inquilino com o termo aditivo da troca assinado (outro termo assinado, como o de troca do vencimento, não conta); até lá, boletos e correções continuam no anterior.
 - Multa e juros são cobrados pelo banco no próprio boleto. Juros ao dia são truncados, como no banco. Boleto do complemento da caução nunca tem multa nem juros. A tarifa do boleto fica fora da multa e dos juros (advogado e dono, 24/11/2026: aluguel R$ 1.900,00 + tarifa R$ 8,50, multa de 2% = R$ 38,00).
 - Boleto pago não é excluído (desfaça o pagamento antes). Boleto com valor editado à mão não é refeito no recálculo.
-- A baixa em lote é separada por vencimento.
+- A baixa em lote é separada por vencimento. Boleto vencido pede, cada um, o dia em que pagou (multa e juros até esse dia) ou "Pago em dia" (pagou até o vencimento, o banco compensou depois: sem multa e juros); sem um dos dois, nada é baixado (decisão do dono de 07/12/2026).
 - Boleto de controle (inquilino sem NF) fica fora das somas e dos resultados.
 - Acordo de dívida (Financeiro → Inadimplência → "Fazer acordo"): não existe "baixar como perda" (o boleto é título executável). Os boletos vencidos escolhidos ficam "Em acordo" (saem da inadimplência e não se cobram mais) e saem boletos novos com o total combinado, divididos em parcelas mensais a partir do 1º vencimento. Ex.: boleto de R$ 1.350,00 vencido há 40 dias, acordo de R$ 1.500,00 em 3: boletos de R$ 500,00 vencendo 10/12, 10/01 e 10/02. Parcela do acordo atrasada: o inquilino volta para a inadimplência. Na NF de cada parcela vai a parte do aluguel com a multa e os juros do acordo (IPTU, seguro, tarifa e FCI dos boletos originais ficam fora, como sempre; a reserva já abatida no boleto original e o ressarcimento de condomínio entram, como no pagamento normal, com o aluguel cheio: ex. aluguel R$ 1.350,00 com R$ 500,00 de reserva, acordo de R$ 937,80 → NF de R$ 1.437,80), com o período dos aluguéis que ela paga. O acordo só se desfaz enquanto nenhuma parcela foi paga nem emitida no C6 nem entrou num acordo mais novo (desfaça antes o mais novo); boleto original emitido no C6 precisa ser cancelado no banco antes do acordo.
 
@@ -44146,7 +44204,12 @@ ${MODELO_COMODOS[comodo].join("\n")}
           await mostrar();
         },
         async condominioConferido({ id, mes }) {
-          await alterar((db) => marcarCondominioConferido(db, Number(id), mes, login()));
+          await alterar((db) => {
+            const c = buscar(db, "contratos", Number(id));
+            const antes = c && condominioPendenteAntes(c, mes);
+            if (antes) throw new ErroUsuario(`Nada foi marcado: antes do condomínio de ${compBr(mes)}, confira o de ${compBr(antes)} (os meses são conferidos em ordem).`);
+            marcarCondominioConferido(db, Number(id), mes, login());
+          });
           await mostrar();
         },
         async estilosAlertasPadrao() {
@@ -45894,7 +45957,7 @@ Numerar mesmo assim? Eles receberão os próximos números, com a data do própr
         },
         /** Sistema: apaga as telas guardadas no aparelho (não os dados nem o que espera envio) e abre a versão nova. */
         async atualizarSistema() {
-          if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
+          if (navigator.onLine === false) throw new ErroUsuario("Sem internet agora: tente atualizar quando tiver sinal. O sistema continua funcionando com a versão guardada.");
           for (const reg of await navigator.serviceWorker?.getRegistrations?.() || []) await reg.update().catch(() => {
           });
           location.reload();
@@ -46354,19 +46417,49 @@ Numerar mesmo assim? Eles receberão os próximos números, com a data do própr
           if (!ids.length) throw new ErroUsuario("Marque os boletos deste vencimento que foram pagos.");
           const vencs = new Set(ids.map((id) => (buscar2("cobrancas", id) || {}).vencimento));
           if (vencs.size > 1) throw new ErroUsuario("Confirme juntos só boletos do mesmo vencimento.");
-          const atrasado = fd.get("atrasado") === "1";
-          const dataPagou = atrasado ? String(fd.get("pagou") || "") || data2 : null;
-          if (atrasado && !/^\d{4}-\d{2}-\d{2}$/.test(dataPagou)) throw new ErroUsuario("Informe o dia em que pagaram.");
-          if (atrasado && dataPagou > data2) throw new ErroUsuario("O dia em que pagaram não pode ser depois da data em que o dinheiro entrou.");
-          const limiteLote = limitePagamento([...vencs][0]);
-          if (atrasado && dataPagou <= limiteLote) throw new ErroUsuario(`Pagaram até ${dataBr(limiteLote)}${limiteLote !== [...vencs][0] ? ` (o vencimento ${dataBr([...vencs][0])} não é dia útil e vale até esse dia)` : " (o vencimento)"}: é pagamento em dia, sem multa e juros. Use a baixa sem "pagaram atrasado".`);
-          pagamentoNaoFuturo(data2, dataPagou);
-          await confirmarAvisos([dataMuitoAntiga(data2)].filter(Boolean));
-          let r;
-          await alterar((db) => {
-            r = baixarEmLote(db, ids, data2, login(), { pagouEmDia: !atrasado, dataPagou });
+          pagamentoNaoFuturo(data2);
+          const nome = (cb) => (buscar2("contratos", cb.contrato_id) || {}).inquilino_nome || `boleto ${compBr(cb.competencia)}`;
+          const como = /* @__PURE__ */ new Map();
+          const semData = [];
+          for (const id of ids) {
+            const cb = buscar2("cobrancas", id);
+            if (!cb || !fd.has(`pagou_${id}`)) {
+              como.set(id, { pagouEmDia: true, dataPagou: null });
+              continue;
+            }
+            if (fd.get(`emdia_${id}`) === "1") {
+              como.set(id, { pagouEmDia: true, dataPagou: null });
+              continue;
+            }
+            const pagou = String(fd.get(`pagou_${id}`) || "");
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(pagou)) {
+              semData.push(nome(cb));
+              continue;
+            }
+            if (pagou > data2) throw new ErroUsuario(`${nome(cb)}: o dia em que pagou (${dataBr(pagou)}) não pode ser depois da data em que o dinheiro entrou (${dataBr(data2)}).`);
+            pagamentoNaoFuturo(data2, pagou);
+            como.set(id, { pagouEmDia: false, dataPagou: pagou });
+          }
+          if (semData.length) throw new ErroUsuario(`Boleto vencido: informe o dia em que pagou, ou marque "Pago em dia" se pagou até o vencimento. Falta em: ${semData.join(", ")}. Nada foi baixado.`);
+          const atrasados = ids.map((id) => [buscar2("cobrancas", id), como.get(id)]).filter(([cb, x]) => cb && aCobrar(cb) && !x.pagouEmDia).map(([cb, x]) => {
+            const p2 = previstoNoPagamento(cb, data2, x);
+            return `${nome(cb)}: pagou em ${dataBr(x.dataPagou)}, ${p2.pontual ? `até o limite do vencimento: ${reais(p2.valor_devido)}, sem multa e juros` : `${reais(p2.valor_devido)} com ${plural(p2.dias_atraso, "dia")} de atraso (multa ${reais(p2.multa)} e juros ${reais(p2.juros)})`}`;
           });
-          aviso(`${r.feitos.length} pagamento(s) confirmado(s) ${atrasado ? `com atraso (pagaram em ${dataBr(dataPagou)}, com multa e juros)` : "em dia"}, com entrada em ${dataBr(data2)}.${r.pulados.length ? ` ${r.pulados.length} já estavam pagos ou em carência e ficaram como estavam.` : ""}`, atrasado ? "aviso" : "ok");
+          if (atrasados.length && !await confirmar(`• ${atrasados.join("\n• ")}
+
+O valor recebido de cada um é este. Confirmar a baixa?`, { titulo: "Confira os pagamentos com atraso", sim: "Confirmar a baixa", nao: "Voltar" })) return;
+          await confirmarAvisos([dataMuitoAntiga(data2)].filter(Boolean));
+          const r = { feitos: [], pulados: [] };
+          await alterar((db) => {
+            for (const id of ids) {
+              const um = baixarEmLote(db, [id], data2, login(), como.get(id));
+              r.feitos.push(...um.feitos.map((cb) => buscar(db, "cobrancas", cb.id)));
+              r.pulados.push(...um.pulados);
+            }
+          });
+          const comAtraso = r.feitos.filter((cb) => cb && cb.situacao === "Paga com atraso").length;
+          const emDia = r.feitos.length - comAtraso;
+          aviso(`${plural(r.feitos.length, "pagamento confirmado", "pagamentos confirmados")}, com entrada em ${dataBr(data2)}: ${[emDia && `${emDia} em dia`, comAtraso && `${comAtraso} com atraso (com multa e juros)`].filter(Boolean).join(" e ")}.${r.pulados.length ? ` ${r.pulados.length} já estavam pagos ou em carência e ficaram como estavam.` : ""}`, comAtraso ? "aviso" : "ok");
           await mostrar();
         },
         async lancarContas(form) {
@@ -48590,6 +48683,9 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
   }
   function arrumarTabelas(raiz) {
     encaixarFaturas(raiz);
+    arrumarCartoes(raiz);
+  }
+  function arrumarCartoes(raiz) {
     if (window.matchMedia?.("(max-width: 760px)").matches) cartoesNoCelular(raiz);
     for (const tabela of raiz.querySelectorAll("table.responsiva")) {
       const cabecalho = [...tabela.querySelectorAll("tr:first-child th")].map((th) => th.textContent.trim());
@@ -48892,6 +48988,21 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
         document.addEventListener("caixa-aberta", (ev) => {
           if (ev.target && ev.target.querySelectorAll) arrumarTabelas(ev.target);
         });
+      }
+      if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+        let esperaGiro = null;
+        let largura = window.innerWidth;
+        const rearrumar = () => {
+          if (window.innerWidth === largura) return;
+          largura = window.innerWidth;
+          clearTimeout(esperaGiro);
+          esperaGiro = setTimeout(() => {
+            const app = document.getElementById("app");
+            if (app) arrumarCartoes(app);
+          }, 300);
+        };
+        window.addEventListener("resize", rearrumar);
+        window.addEventListener("orientationchange", rearrumar);
       }
       SEM_CARTOES = ".fatura-xls table, .ct-pagina, .ct-tabela, .grade-vistoria, .boleto-banco, .carta-tabela, .mapa-iptu, table.responsiva";
       document.addEventListener("submit", async (ev) => {
