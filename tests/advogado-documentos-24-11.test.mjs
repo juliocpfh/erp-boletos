@@ -116,7 +116,8 @@ test('6.5: prazos da notificação pelo AR (desocupar e propor a ação de despe
 });
 
 test('6.3, 6.6, 6.7 e 6.8: aprovados sem mudança (o texto é o mesmo de antes)', () => {
-  for (const tipo of ['distrato', 'autorizacao_obra', 'declaracao_pagamentos', 'aviso_fiador']) {
+  // a declaração de pagamentos ganhou o aluguel em vigor em 07/12/2026 (pacote 100mil, melhoria 27): tests/pacote-melhorias-documentos.test.mjs
+  for (const tipo of ['distrato', 'autorizacao_obra', 'aviso_fiador']) {
     assert.ok(!(tipo in ATUALIZACOES_DOCUMENTOS), tipo);
     assert.equal(atualizarTextoDocumento(tipo, padrao(tipo).texto), padrao(tipo).texto);
   }

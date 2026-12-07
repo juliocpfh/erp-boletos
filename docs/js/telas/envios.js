@@ -470,6 +470,11 @@ export const FORMULARIOS = {
     // troca de garantia (pacote de 06/12/2026): só com a troca registrada na data do termo (garantia nova, fiador novo e cônjuge)
     const semTroca = tipo === 'aditivo_garantia' ? DL.faltaTrocaDeGarantia(d(), c, valores.data_troca) : '';
     if (semTroca) throw new C.ErroUsuario(semTroca);
+    // o que vai sair como linha em branco (pacote 100mil, melhoria 22): avisa antes e deixa gerar assim mesmo (preenche à mão)
+    const dataDoc = String(f.get('data') || '');
+    const emBranco = K.camposEmBranco(m.texto, K.dadosDoDocumento(d(), c, tipo, valores, { data: C.dataValida(dataDoc) ? dataDoc : C.hojeIso(), fim: fimParaDocumento(c) }), tipo);
+    if (emBranco.length && !(await confirmar(`Vão sair em branco, com uma linha para preencher à mão:\n\n${emBranco.map((x) => `• ${x}`).join('\n')}\n\nGerar assim mesmo?`,
+      { titulo: 'Falta preencher', sim: 'Gerar assim mesmo', nao: 'Voltar e preencher' }))) return;
     let reg = null;
     await alterar((db) => { reg = DL.registrarDocumento(db, c.id, { tipo, modelo: m, valores, data: String(f.get('data') || ''), fim: fimParaDocumento(c) }, login()); });
     const prazos = DL.ehNotificacaoComAr(reg.registro) ? DL.prazosDaNotificacao(reg.registro) : null;

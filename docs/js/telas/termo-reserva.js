@@ -11,7 +11,7 @@ import * as R from '../regras.js';
 import * as TR from '../termo-reserva.js';
 import { logoReduzida } from './comunicacoes.js';
 import { botaoEmail } from './emails.js';
-import { avisoForaDoHorario } from './horario.js';
+import { avisoForaDoHorario, linkWhatsapp } from './horario.js';
 import { botao, buscar, d, etiqueta, link, opera } from './comum.js';
 
 /** Regra da desistência para a equipe. Ex.: 100% e 0 dias → "desistência depois do depósito: a reserva fica com a empresa". */
@@ -105,7 +105,7 @@ async function janelaDoAceite(f, l) {
       <p class="texto-aviso"><b>Copie agora:</b> por segurança, este link não fica guardado no sistema. Se você mandar agora o e-mail "Condições e termo da reserva" (botão na ficha), ele já leva o link.</p>
       <p><textarea rows="5" readonly data-texto-link style="width:100%">${esc(TR.textoWhatsappAceite(f, l))}</textarea></p>
       <p class="acoes"><button type="button" class="secundario pequeno" data-copiar-link>Copiar a mensagem</button>
-      ${tel ? `<a class="botao pequeno" target="_blank" rel="noopener noreferrer" href="https://wa.me/${tel}" data-abrir-zap>Copiar e abrir o WhatsApp</a>` : '<span class="suave">Sem telefone cadastrado para o WhatsApp.</span>'}</p>`,
+      ${tel ? linkWhatsapp(tel, { dado: 'data-abrir-zap' }) : '<span class="suave">Sem telefone cadastrado para o WhatsApp.</span>'}</p>`,
     ligar: (dlg) => {
       const copiar = async () => { try { await navigator.clipboard.writeText(dlg.querySelector('[data-texto-link]').value); return true; } catch { dlg.querySelector('[data-texto-link]').select(); return false; } };
       dlg.querySelector('[data-copiar-link]').addEventListener('click', async (ev) => { if (await copiar()) ev.target.textContent = 'Copiado ✓'; });

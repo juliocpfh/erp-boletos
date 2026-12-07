@@ -50,6 +50,7 @@ export async function telaImprimir(rota) {
         <a class="botao secundario" href="${volta}">Voltar</a></div>
       ${m.exemplo ? `<div class="alerta info nao-imprimir"><b>Exemplo com dados fictícios</b> (Maria de Teste Souza, CPF de teste 529.982.247-25), para ler e ajustar o texto do modelo "${esc(m.modelo.nome)}". ${opera() ? link(`#/modelo-contrato/${m.modelo.id}`, 'Editar o texto do modelo', '') : ''}</div>` : ''}
       ${m.semCampos ? `<div class="alerta aviso nao-imprimir">Os campos deste documento saíram em branco (linha para preencher à mão). ${link(volta, 'Preencher os campos', '')}</div>` : ''}
+      ${!m.semCampos && m.emBranco && m.emBranco.length ? `<div class="alerta aviso nao-imprimir" data-em-branco><b>Sai em branco (linha para preencher à mão):</b> ${m.emBranco.map(esc).join('; ')}.${m.registro && !m.registro.arquivo && opera() ? ` ${link(`#/documento-gerar?modelo=${m.registro.modelo_doc}&contrato=${m.c.id}`, 'Preencher e gerar de novo', '')}` : ''}</div>` : ''}
       ${falta.length ? `<div class="alerta aviso nao-imprimir"><b>Faltam dados no cadastro:</b> ${falta.map(esc).join('; ')}.</div>` : ''}
       ${tipo === 'vistoria' && m.semSituacao ? `<div class="alerta aviso nao-imprimir">${m.semSituacao} item(ns) do modelo ficaram sem situação e não saem no documento.</div>` : ''}
       ${tipo === 'contrato' || tipo === 'aditivo' ? await caixaAssinaturaDoc(tipo, rota.q) : ''}
@@ -558,7 +559,7 @@ function documentoPorModelo(q) {
   // o fim do contrato com a renovação e a troca de titular (contrato por prazo indeterminado: sem data, o texto muda);
   // sem o prazo em meses (dados antigos), a data de término gravada; indeterminado desde o início não usa o prazo que sobrou
   const dados = K.dadosDoDocumento(d(), c, tipo, p.valores || {}, { data: p.data || C.hojeIso(), fim: fimParaDocumento(c) });
-  return { c, modelo, blocos: K.montarContrato(modelo.texto, dados), rodape: dados.rodape, nome: modelo.nome, semCampos: !p.valores,
+  return { c, modelo, blocos: K.montarContrato(modelo.texto, dados), rodape: dados.rodape, nome: modelo.nome, semCampos: !p.valores, emBranco: p.valores ? K.camposEmBranco(modelo.texto, dados, tipo) : [],
     arquivo: nomeArquivoDoc(TIPOS_DOCUMENTO[tipo].nome.replace(/\s*\(.*\)$/, ''), c, String(p.data || C.hojeIso()).slice(0, 10)) };
 }
 
@@ -581,6 +582,7 @@ function documentoRegistrado(x, c, tabela) {
   const dados = K.dadosDoDocumento(d(), c, tipo, x.campos || {}, { data: x.data, fim: x.fim ?? fimParaDocumento(c) });
   const nome = TIPOS_DOCUMENTO[tipo].nome.replace(/\s*\(.*\)$/, '');
   return { c, registro: x, ...(tabela === 'aditivos' ? { a: x } : {}), modelo: { id: x.modelo_doc, nome: TIPOS_DOCUMENTO[tipo].nome }, blocos: K.montarContrato(x.texto, dados), rodape: dados.rodape,
+    emBranco: K.camposEmBranco(x.texto, dados, tipo),
     nome: TIPOS_DOCUMENTO[tipo].nome, volta: `#/contrato/${c.id}?ir=${tabela === 'aditivos' ? 'aditivos' : 'outros-documentos'}`,
     arquivo: nomeArquivoDoc(tabela === 'aditivos' ? `${nome} ${x.numero || ''}`.trim() : nome, c, String(x.data || '').slice(0, 10)) };
 }
@@ -688,8 +690,12 @@ export function telaGerarDocumento(rota) {
   // campo que não vale para este contrato (ex.: a transferência do empregador com empresa locatária) não aparece
   const camposDaTela = def.campos.filter(([, , , , quando]) => !quando || quando(condicoes));
   const avisos = avisosDoDocumento(tipo, c);
+  // o que falta no cadastro e sai em branco ou incompleto no documento (pacote 100mil, melhoria 22); os campos de baixo são
+  // conferidos ao clicar em "Gerar o documento" (pergunta antes, com a lista do que sai como linha em branco)
+  const falta = K.pendenciasDoContrato(d(), c);
   return `${topo}
     ${avisos.map((a) => `<div class="alerta aviso">${esc(a)}</div>`).join('')}
+    ${falta.length ? `<div class="alerta aviso" data-falta-cadastro><b>Falta no cadastro:</b> ${falta.map(esc).join('; ')}. ${opera() ? link(`#/editar/contratos/${c.id}`, 'Completar o cadastro', '') : ''}</div>` : ''}
     ${tipo === 'notificacao_desocupacao' ? orientacaoNotificacao(condicoes) : ''}
     <form class="cartao" data-form="gerarDocumento"><h2>${esc(modelo.nome)}</h2><p class="suave">${esc(def.explica)} Campo em branco sai como uma linha para preencher à mão.</p>
       <p class="suave">${DL.ehTermoAditivo(tipo) ? `O termo fica registrado em "Termos aditivos" da página do inquilino, aguardando a assinatura${pendente ? ` (o ${pendente.numero || ''}º termo, gerado em ${dataBr(pendente.data)}, ainda sem assinatura, é atualizado)` : ''}${tipo === 'aditivo_prazo' ? '. Quando a via assinada for anexada, a data de término do contrato passa a ser a do "Fim do novo prazo"' : ''}.`

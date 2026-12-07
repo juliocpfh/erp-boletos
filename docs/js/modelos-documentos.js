@@ -91,6 +91,10 @@ const GARANTIA_CHAVES_ANTIGO = 'renunciando ao benefício de ordem (Código Civi
 /** Troca de garantia (item 6.2): "devolução" no lugar de "entrega" das chaves. */
 const GARANTIA_CHAVES = 'renunciando ao benefício de ordem (Código Civil, arts. 827 e 828), até a devolução real e definitiva das chaves.';
 
+const DECLARACAO_ALUGUEL_ANTIGO = 'firmado em {data_contrato}, com início em {data_inicio}.\n\nOs aluguéis e os encargos vencidos';
+/** Declaração de pagamentos (pacote 100mil, melhoria 27): o aluguel de hoje, com o reajuste, e desde quando. */
+const DECLARACAO_ALUGUEL = 'firmado em {data_contrato}, com início em {data_inicio}, com o aluguel mensal em vigor de {aluguel_atual}[se bonificacao] ({aluguel_atual_bonificado} com a bonificação por pagamento em dia)[fim] desde {aluguel_atual_desde}.\n\nOs aluguéis e os encargos vencidos';
+
 /**
  * Modelos já gravados (editados ou copiados em Sistema → Modelos de documentos): [texto antigo exato, texto novo] por tipo.
  * Só troca o que ainda está igual ao antigo (o editado à mão fica como está). Chamada por textoAtualizadoDoModelo
@@ -100,6 +104,8 @@ export const ATUALIZACOES_DOCUMENTOS = {
   aditivo_garantia: [[GARANTIA_CHAVES_ANTIGO, GARANTIA_CHAVES]],
   aviso_desocupacao: [[AVISO_MULTA_ANTIGO, AVISO_MULTA]],
   notificacao_desocupacao: [[NOTIFICACAO_PEDIDO_ANTIGO, NOTIFICACAO_PEDIDO], [NOTIFICACAO_CONTATO_ANTIGO, NOTIFICACAO_CONTATO]],
+  // pacote 100mil (melhoria 27): a declaração diz o aluguel em vigor e desde quando (antes não dizia o valor)
+  declaracao_pagamentos: [[DECLARACAO_ALUGUEL_ANTIGO, DECLARACAO_ALUGUEL]],
 };
 
 /** Texto gravado de um outro documento com as trocas de ATUALIZACOES_DOCUMENTOS (sem troca, o mesmo texto). */
@@ -256,7 +262,7 @@ Condições:
 
     declaracao_pagamentos: `# DECLARAÇÃO DE PAGAMENTOS EM DIA
 
-{l:A LOCADORA|As LOCADORAS}, {locadoras}, {l:declara|declaram}, para os devidos fins, que {inquilino_nome} é LOCATÁRIO do imóvel situado em {endereco_imovel}, pelo Contrato de Locação {finalidade} firmado em {data_contrato}, com início em {data_inicio}.
+{l:A LOCADORA|As LOCADORAS}, {locadoras}, {l:declara|declaram}, para os devidos fins, que {inquilino_nome} é LOCATÁRIO do imóvel situado em {endereco_imovel}, pelo Contrato de Locação {finalidade} firmado em {data_contrato}, com início em {data_inicio}, com o aluguel mensal em vigor de {aluguel_atual}[se bonificacao] ({aluguel_atual_bonificado} com a bonificação por pagamento em dia)[fim] desde {aluguel_atual_desde}.
 
 Os aluguéis e os encargos vencidos de {periodo_inicio} a {periodo_fim} foram pagos, e não há débito vencido em aberto nesta data.
 

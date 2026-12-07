@@ -9,6 +9,7 @@ import * as CR from './config-regras.js';
 import * as F from './formularios.js';
 import * as M from './mapa-c6.js';
 import { textoAtualizadoDoModelo } from './modelos-contrato.js';
+import { TIPOS_DOCUMENTO } from './modelos-documentos.js';
 
 export const TABELAS = {
   imoveis: 'Imóvel', contratos: 'Inquilino / contrato', correcoes: 'Correção de aluguel', seguros: 'Seguro',
@@ -5130,7 +5131,7 @@ export function alertasContrato(d, contrato, hoje = C.hojeIso()) {
     alertaPerdaAConfirmar(d, contrato, hoje),
     alertaAditivoPerdidoAConfirmar(d, contrato),
     alertaAditivoHerdeiro(d, contrato),
-    alertaAditivoAguardando(d, contrato),
+    alertaAditivoAguardando(d, contrato, hoje),
     alertaCondominio(contrato, hoje),
     alertaSeguroSemQuemPaga(contrato),
     alertaRessarcimentoEmAcordo(d, contrato),
@@ -5215,12 +5216,17 @@ function alertaAditivoPerdidoAConfirmar(d, c) {
  * Termo aditivo gerado pelo sistema e ainda sem o arquivo assinado: alerta até anexar. Ex.: "aditivo de 20/10/2026 (troca do vencimento)".
  * O termo da troca de titular já está no alerta "Aditivo da troca de titular" (um aviso só).
  */
-function alertaAditivoAguardando(d, c) {
+function alertaAditivoAguardando(d, c, hoje = C.hojeBrasilia()) {
   const naTroca = !!alertaAditivoHerdeiro(d, c);
   const l = aditivosAguardando(d, c.id).filter((a) => !(naTroca && a.tipo === 'Troca de titular'));
-  if (!l.length) return null;
-  return { nivel: 'aviso', tipo: 'Aditivo aguardando assinatura', ancora: 'aditivos',
-    texto: `${l.length > 1 ? `${l.length} termos aditivos aguardando` : 'Termo aditivo aguardando'} assinatura: ${l.map((a) => `${C.dataBr(a.data)} (${a.assunto})`).join('; ')}. Colha as assinaturas e anexe o arquivo assinado.` };
+  // outros documentos que esperam a assinatura de outra parte ou o AR (pacote 100mil, melhoria 28): no mesmo aviso
+  const docs = documentosAguardando(d, c.id);
+  if (!l.length && !docs.length) return null;
+  const ha = (x) => (diasAguardandoAssinatura(x, hoje) ? `, há ${C.plural(diasAguardandoAssinatura(x, hoje), 'dia', 'dias')}` : '');
+  const partes = [];
+  if (l.length) partes.push(`${l.length > 1 ? `${l.length} termos aditivos aguardando` : 'Termo aditivo aguardando'} assinatura: ${l.map((a) => `${C.dataBr(a.data)} (${a.assunto}${ha(a)})`).join('; ')}. Colha as assinaturas e anexe o arquivo assinado.`);
+  if (docs.length) partes.push(`${docs.length > 1 ? `${docs.length} documentos aguardando` : 'Documento aguardando'} a via assinada ou o AR: ${docs.map((x) => `${String(x.nome || 'documento').replace(/\s*\(.*\)$/, '')} de ${C.dataBr(x.data)}${ha(x)}`).join('; ')}. Anexe em "Outros documentos da locação".`);
+  return { nivel: 'aviso', tipo: 'Aditivo aguardando assinatura', ancora: 'aditivos', texto: partes.join(' ') };
 }
 
 // --------------------------------------------------------------------------
@@ -6696,6 +6702,27 @@ export const aditivoPerdido = (a) => !a.arquivo && !!a.perdido_em;
 export const aditivosValidos = (d, contratoId) => d.aditivos.filter((a) => a.contrato_id === contratoId && (a.arquivo || a.perdido_em)).sort(porDataAditivo);
 /** Termos aditivos gerados pelo sistema que aguardam a assinatura (sem arquivo e sem registro de perda). */
 export const aditivosAguardando = (d, contratoId) => d.aditivos.filter((a) => a.contrato_id === contratoId && !a.arquivo && !a.perdido_em).sort(porDataAditivo);
+
+/**
+ * Dias que um termo ou documento gerado espera a via assinada (pacote 100mil, melhoria 28): desde o dia em que foi gerado
+ * (`gerado_em`, desde 07/12/2026) ou, nos de antes, a data do documento; nunca negativo. Ex.: gerado em 25/11, hoje 07/12 → 12.
+ */
+export const diasAguardandoAssinatura = (x, hoje = C.hojeBrasilia()) => (C.dataValida(x && (x.gerado_em || x.data)) ? Math.max(0, C.diasEntre(x.gerado_em || x.data, hoje)) : 0);
+/** Selo "gerado e não assinado há X dias" (vazio no mesmo dia). Ex.: 12 → "aguardando a assinatura há 12 dias". */
+export function seloAguardando(x, hoje = C.hojeBrasilia(), { ar = false } = {}) {
+  const n = diasAguardandoAssinatura(x, hoje);
+  if (!n) return '';
+  return `${ar ? 'aguardando o AR' : 'aguardando a assinatura'} há ${C.plural(n, 'dia', 'dias')}`;
+}
+/**
+ * Outros documentos da locação que esperam a assinatura de outra parte (distrato, aviso de desocupação, autorização de obra)
+ * ou o AR (notificação para desocupação). A declaração e o aviso ao fiador, que só a empresa assina, ficam de fora.
+ */
+export const documentosAguardando = (d, contratoId) => (d.documentos_locacao || []).filter((x) => {
+  if (x.contrato_id !== contratoId || x.arquivo) return false;
+  const def = TIPOS_DOCUMENTO[x.documento];
+  return x.documento === 'notificacao_desocupacao' || !def || !def.assinam || def.assinam.some((p) => p !== 'LOCADORA');
+}).sort((a, b) => String(a.data).localeCompare(String(b.data)) || a.id - b.id);
 
 /**
  * Número do próximo termo aditivo: conta os termos de todos os contratos da cadeia (na troca de titular o contrato é o mesmo).
