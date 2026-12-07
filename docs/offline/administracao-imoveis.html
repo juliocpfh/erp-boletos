@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-0DtrLdUT4mm4SlQ+I4NbYx2RUxvxsPD/705r/M/Gj+0=' 'sha256-axeDdknDRi42NacthRULTzpJcjeT6BXfGibq9Uh1ZBc='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-0DtrLdUT4mm4SlQ+I4NbYx2RUxvxsPD/705r/M/Gj+0=' 'sha256-8ZkGu7OwM/3nMEvRZ5LubRt348Szi795l20pDcXBHGQ='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="referrer" content="no-referrer">
-<meta name="fontes" content="00b8a40fac0dfa2b">
+<meta name="fontes" content="8e5e0d2d4e4f539f">
 <title>Administração de Imóveis</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>">
 <style>:root {
@@ -6745,6 +6745,7 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     bancoAtivo: () => bancoAtivo,
     bancoVazio: () => bancoVazio,
     baseDaFatura: () => baseDaFatura,
+    baseDaMulta: () => baseDaMulta,
     basesIptu: () => basesIptu,
     boletoDaMulta: () => boletoDaMulta,
     boletoDoMes: () => boletoDoMes,
@@ -6856,6 +6857,7 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     depositosFci: () => depositosFci,
     depositosGarantiaDo: () => depositosGarantiaDo,
     desativarSeSaiu: () => desativarSeSaiu,
+    descontoDaGarantia: () => descontoDaGarantia,
     descontoLiberado: () => descontoLiberado,
     desfazerAcordo: () => desfazerAcordo,
     desfazerAditivo: () => desfazerAditivo,
@@ -7056,6 +7058,7 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     montarCobranca: () => montarCobranca,
     motivoBancoInativo: () => motivoBancoInativo,
     motivoBoletoTravado: () => motivoBoletoTravado,
+    motivoBoletoZerado: () => motivoBoletoZerado,
     motivoNaoDesfazer: () => motivoNaoDesfazer,
     motivoNaoDesfazerSaldo: () => motivoNaoDesfazerSaldo,
     motivoNaoExcluirHerdeiro: () => motivoNaoExcluirHerdeiro,
@@ -7195,6 +7198,7 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     restaurarVersaoRegras: () => restaurarVersaoRegras,
     resultadosFinanceiros: () => resultadosFinanceiros,
     resumoDaHeranca: () => resumoDaHeranca,
+    resumoDosBoletosGerados: () => resumoDosBoletosGerados,
     resumoRotinaEntrada: () => resumoRotinaEntrada,
     resumoSolicitacoes: () => resumoSolicitacoes,
     retencaoDaReserva: () => retencaoDaReserva,
@@ -8859,6 +8863,49 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     }
     return { geradas, existentes };
   }
+  function motivoBoletoZerado(d2, cb) {
+    if (!cb || boletoTravado(cb) || cb.situacao === "Carência" || ehBoletoAvulso(cb)) return "";
+    const t = totais(cb);
+    if (t.a_pagar_pontual > 0 || t.total_pontual > 0) return "";
+    const porque = [(cb.ressarcimento || 0) > 0 && `do ressarcimento de ${reais(cb.ressarcimento)}`, (cb.outros || 0) < 0 && `do ajuste de −${reais(-cb.outros)}`].filter(Boolean);
+    const c = buscar(d2, "contratos", cb.contrato_id);
+    return `O boleto de ${compBr(cb.competencia)}${c ? ` de ${c.inquilino_nome}` : ""} ficou em R$ 0,00${porque.length ? ` por causa ${porque.join(" e ")}` : ""}: confira.`;
+  }
+  function resumoDosBoletosGerados(d2, ids) {
+    const lista3 = [];
+    for (const id of ids || []) {
+      const cb = buscar(d2, "cobrancas", id);
+      if (!cb) continue;
+      const c = buscar(d2, "contratos", cb.contrato_id);
+      const ant = boletoDoMes(d2, cb.contrato_id, somarMeses(cb.competencia, -1));
+      const depois = totais(cb).a_pagar_pontual;
+      const antes = ant ? totais(ant).a_pagar_pontual : null;
+      const motivos = [];
+      const prop = (x) => x.dias_cobrados && x.dias_mes && x.dias_cobrados < x.dias_mes ? `${x.dias_cobrados}/${x.dias_mes} dias` : "";
+      const mudou = (k) => ant && (ant[k] || 0) !== (cb[k] || 0);
+      const de = (k, rotulo3) => `${rotulo3} de ${reais(ant[k] || 0)} para ${reais(cb[k] || 0)}`;
+      const primeiro = !ant && !boletosDoContrato(d2, cb.contrato_id).some((x) => x.competencia < cb.competencia && !ehBoletoAvulso(x));
+      if (!ant) motivos.push(`${primeiro ? "primeiro boleto" : `sem boleto de ${compBr(somarMeses(cb.competencia, -1))} para comparar`}${prop(cb) ? `, proporcional: ${prop(cb)}` : ""}`);
+      else {
+        if (mudou("aluguel_mensal")) motivos.push(`aluguel de ${reais(ant.aluguel_mensal || 0)} para ${reais(cb.aluguel_mensal || 0)} (reajuste ou novo valor)`);
+        if (prop(cb) !== prop(ant)) motivos.push(prop(cb) ? `proporcional: ${prop(cb)}` : `mês inteiro (o anterior era proporcional: ${prop(ant)})`);
+        if (!mudou("aluguel_mensal") && !prop(cb) && !prop(ant) && mudou("desconto")) motivos.push(de("desconto", "bonificação"));
+        if (mudou("iptu")) motivos.push(de("iptu", "IPTU"));
+        if (mudou("seguro")) motivos.push(de("seguro", "seguro"));
+        if (mudou("taxa_boleto")) motivos.push(de("taxa_boleto", "tarifa do boleto"));
+        if (!mudou("aluguel_mensal") && !prop(cb) && !prop(ant) && mudou("fci")) motivos.push(de("fci", "FCI"));
+        if (mudou("ressarcimento")) motivos.push(de("ressarcimento", "ressarcimento do condomínio"));
+        if (mudou("outros")) motivos.push(de("outros", "ajuste e outros"));
+        if (mudou("reserva_utilizada")) motivos.push(de("reserva_utilizada", "reserva usada"));
+        if (!!cb.carencia !== !!ant.carencia) motivos.push(cb.carencia ? "carência" : "fim da carência");
+      }
+      const zerado = motivoBoletoZerado(d2, cb);
+      if (ant && antes === depois && !zerado) continue;
+      if (ant && !motivos.length) motivos.push("outros valores");
+      lista3.push({ cobranca: cb, nome: c ? c.inquilino_nome : "", antes, depois, motivos, zerado });
+    }
+    return lista3.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  }
   function camposDoRecalculo(cb) {
     if (!cb.editado_manual) return CAMPOS_RECALCULO;
     if (!Array.isArray(cb.campos_manuais)) return null;
@@ -10280,6 +10327,22 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     }
     baixarNotificacoesDeAtraso(d2, c.id, usuario, "descontado(s) da garantia");
     return r;
+  }
+  function descontoDaGarantia(d2, cb) {
+    if (!cb || !quitadoNaSaida(cb)) return null;
+    const tipo = cb.quitado_saida ? "saida" : "troca";
+    const registro = cb.quitado_saida ? buscar(d2, "encerramentos", cb.quitado_saida) : buscar(d2, "devolucoes_garantia", cb.quitado_devolucao);
+    if (!registro) return null;
+    const inicio = `${nomeDebitoSaida(cb)} em aberto: `;
+    const linha2 = String(registro.debitos_descricao || "").split("\n").map((l) => l.trim()).find((l) => l.startsWith(inicio)) || "";
+    const m = linha2.slice(inicio.length).match(/^R\$\s?[\d.]+,\d{2}/);
+    let valor = null;
+    try {
+      valor = m ? centavos(m[0]) : null;
+    } catch {
+      valor = null;
+    }
+    return { tipo, registro, contrato_id: registro.contrato_id, data: tipo === "saida" ? registro.data_saida : registro.data, valor, linha: linha2 };
   }
   function boletosDescontadosNaSaida(d2, c, descricao2) {
     const texto3 = String(descricao2 || "");
@@ -14711,6 +14774,22 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     const oQue = ehComplementoCaucao(cb) ? "do complemento da caução" : ehSaldoSaida(cb) ? "do saldo do acerto final do contrato" : ehParcelaAcordo(cb) ? `da parcela ${cb.acordo_parcela || ""} do acordo (${cb.acordo_referente || ""})`.replace(/  +/g, " ") : `do aluguel de ${compBr(cb.competencia)}`;
     return { c, i, nome, oQue, onde: i ? ` (${i.nome})` : "" };
   }
+  function baseDaMulta(cb) {
+    const t = totais(cb);
+    const fora = [];
+    if (t.base_multa < t.a_pagar_sem_desconto) {
+      if ((cb.taxa_boleto || 0) > 0) fora.push("a tarifa");
+      if ((cb.fci || 0) > 0) fora.push("o FCI");
+      if ((cb.multas_notificacao || []).length) fora.push("a multa da notificação");
+      if ((cb.diferencas_cobradas || []).length || (cb.encargos_cobranca || []).length) fora.push("as diferenças e encargos já cobrados");
+    }
+    const textoFora = fora.length && t.base_multa < t.a_pagar_sem_desconto ? `o boleto sem ${fora.length > 1 ? `${fora.slice(0, -1).join(", ")} e ${fora[fora.length - 1]}` : fora[0]}` : "";
+    return { base: t.base_multa, multa: arred(t.base_multa * (cb.multa_percentual || 0) / 100), jurosDia: jurosAoDia(t.base_multa, cb.juros_mensal_percentual), fora: textoFora };
+  }
+  function textoDaMulta(cb) {
+    const b = baseDaMulta(cb);
+    return `multa de ${pct(cb.multa_percentual)} sobre ${reais(b.base)}${b.fora ? ` (${b.fora})` : ""} = ${reais(b.multa)} e juros de ${pct(cb.juros_mensal_percentual)} ao mês sobre o mesmo valor (${reais(b.jurosDia)} por dia)`;
+  }
   function textoLembrete(d2, cb, hoje3 = hojeIso()) {
     const { c, nome, oQue, onde } = boletoNoTexto(d2, cb);
     const t = totais(cb);
@@ -14723,14 +14802,14 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     if (fase === "antes") {
       const quando4 = cb.vencimento > hoje3 ? `vence em ${dataBr(cb.vencimento)}` : cb.vencimento === hoje3 ? `vence hoje, ${dataBr(cb.vencimento)}` : `venceu em ${dataBr(cb.vencimento)}`;
       linhas2.push(`Lembrete: o boleto ${oQue}${onde} ${quando4}${naoUtil}, no valor de ${reais(t.a_pagar_pontual)}${bonificacao}.`);
-      if (!semMultaJuros(cb)) linhas2.push(`${adiado ? `Depois de ${dataBr(limite)}` : "Após o vencimento"}: ${reais(t.a_pagar_sem_desconto)} mais multa de ${pct(cb.multa_percentual)} e juros de ${pct(cb.juros_mensal_percentual)} ao mês.`);
+      if (!semMultaJuros(cb)) linhas2.push(`${adiado ? `Depois de ${dataBr(limite)}` : "Após o vencimento"}: ${reais(t.a_pagar_sem_desconto)} mais ${textoDaMulta(cb)}.`);
     } else if (fase === "dia") {
       linhas2.push(adiado ? `Lembrete: o boleto ${oQue}${onde} venceu em ${dataBr(cb.vencimento)}, que não é dia útil, e pode ser pago sem multa até hoje, ${dataBr(limite)}, no valor de ${reais(t.a_pagar_pontual)}${bonificacao}.` : `Lembrete: o boleto ${oQue}${onde} vence hoje, ${dataBr(cb.vencimento)}, no valor de ${reais(t.a_pagar_pontual)}${bonificacao}.`);
-      if (!semMultaJuros(cb)) linhas2.push(`A partir de amanhã: ${reais(t.a_pagar_sem_desconto)} mais multa de ${pct(cb.multa_percentual)} e juros de ${pct(cb.juros_mensal_percentual)} ao mês.`);
+      if (!semMultaJuros(cb)) linhas2.push(`A partir de amanhã: ${reais(t.a_pagar_sem_desconto)} mais ${textoDaMulta(cb)}.`);
     } else {
       const r = liquidar(cb, hoje3);
       linhas2.push(`O boleto ${oQue}${onde}, com vencimento em ${dataBr(cb.vencimento)}, consta em aberto (${plural(r.dias_atraso, "dia")} de atraso).`);
-      linhas2.push(semMultaJuros(cb) ? `Valor: ${reais(r.valor_devido)}.` : `Valor para pagamento hoje (${dataBr(hoje3)}): ${reais(r.valor_devido)} (${reais(t.a_pagar_sem_desconto)} + multa ${reais(r.multa)} + juros ${reais(r.juros)}). Em outro dia o valor muda: se precisar, pedimos que nos avise para atualizarmos.`);
+      linhas2.push(semMultaJuros(cb) ? `Valor: ${reais(r.valor_devido)}.` : `Valor para pagamento hoje (${dataBr(hoje3)}): ${reais(r.valor_devido)} (${reais(t.a_pagar_sem_desconto)} + multa ${reais(r.multa)} + juros ${reais(r.juros)}; multa de ${pct(cb.multa_percentual)} e juros de ${pct(cb.juros_mensal_percentual)} ao mês sobre ${reais(baseDaMulta(cb).base)}${baseDaMulta(cb).fora ? `, ${baseDaMulta(cb).fora}` : ""}). Em outro dia o valor muda: se precisar, pedimos que nos avise para atualizarmos.`);
       linhas2.push("Se o pagamento já foi feito, por favor desconsidere esta mensagem e, se possível, nos envie o comprovante.");
     }
     const b = cb.banco || null;
@@ -14747,9 +14826,10 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     const r = liquidar(cb, hoje3);
     const original = r.valor_devido - r.multa - r.juros;
     const linhas2 = [`Olá, ${nome}!`, "", `Segue a 2ª via do boleto ${oQue}${onde}, que venceu em ${dataBr(cb.vencimento)} (${plural(r.dias_atraso, "dia")} de atraso), com o valor atualizado para pagamento hoje, ${dataBr(hoje3)}:`, ""];
+    const base = baseDaMulta(cb);
     linhas2.push(`Valor do boleto: ${reais(original)}`);
-    if (r.multa) linhas2.push(`Multa (${pct(cb.multa_percentual)}): ${reais(r.multa)}`);
-    if (r.juros) linhas2.push(`Juros (${pct(cb.juros_mensal_percentual)} ao mês, ${plural(r.dias_atraso, "dia")}): ${reais(r.juros)}`);
+    if (r.multa) linhas2.push(`Multa (${pct(cb.multa_percentual)} sobre ${reais(base.base)}${base.fora ? `, ${base.fora}` : ""}): ${reais(r.multa)}`);
+    if (r.juros) linhas2.push(`Juros (${pct(cb.juros_mensal_percentual)} ao mês sobre ${reais(base.base)}, ${plural(r.dias_atraso, "dia")}): ${reais(r.juros)}`);
     linhas2.push(
       `Total para pagar hoje: ${reais(r.valor_devido)}`,
       "",
@@ -14767,6 +14847,8 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
       multa: r.multa,
       juros: r.juros,
       valor: r.valor_devido,
+      base: base.base,
+      fora: base.fora,
       assunto: `2ª via: boleto ${oQue}${onde} com o valor de ${dataBr(hoje3)}`,
       texto: linhas2.join("\n"),
       email: c && c.inquilino_email || "",
@@ -36083,6 +36165,8 @@ ${texto3}` : texto3;
   function situacaoBoleto(cb, hoje3 = hojeIso()) {
     if (aCobrar(cb) && vencido(cb.vencimento, hoje3)) return etiqueta("Vencida", "perigo");
     if (cobertoPelaReserva(cb)) return situacao(QUITADO_RESERVA);
+    const g = quitadoNaSaida(cb) ? descontoDaGarantia(d(), cb) : null;
+    if (g) return `<span title="${esc(`${g.tipo === "saida" ? "No cálculo final da saída" : "Na devolução da garantia (troca de titular)"} de ${dataBr(g.data)}${g.valor !== null ? `, por ${reais(g.valor)}` : ""}`)}">${situacao(cb.situacao)}</span>`;
     return cb.pagou_em_dia ? `<span title="Pagou até o vencimento; o banco compensou depois">${situacao(cb.situacao)}</span>` : situacao(cb.situacao);
   }
   function nfsDoBoleto(fs) {
@@ -36520,14 +36604,60 @@ ${texto3}` : texto3;
     }
     return partes.length ? `<div class="alerta aviso">${partes.join("<br>")}</div>` : "";
   }
+  function camposQuandoPagou(cb, hoje3 = hojeIso()) {
+    const ate = limitePagamento(cb.vencimento) !== cb.vencimento ? `${dataBr(cb.vencimento)}, que não é dia útil: vale até ${dataBr(limitePagamento(cb.vencimento))}` : dataBr(cb.vencimento);
+    return `<input type="hidden" name="pergunta_quando" value="1"><input type="date" name="pagou" max="${hoje3}" required aria-label="Dia em que o inquilino pagou">${atalhosData()}
+    <label class="check-mini" title="Pagou até o vencimento (${ate}) e o banco compensou depois: sem multa e juros, com a bonificação"><input type="checkbox" name="em_dia" value="1"> Pago em dia</label>`;
+  }
+  function textoPrevisto(cb, { data: data2 = "", pagou = "", emDia = false, pergunta = false } = {}, hoje3 = hojeIso()) {
+    const ok = (x) => /^\d{4}-\d{2}-\d{2}$/.test(x || "");
+    if (pergunta && !emDia && !ok(pagou)) {
+      const h = liquidar(cb, hoje3);
+      return `Informe quando pagou. Se pagou hoje: <b>${reais(h.valor_devido)}</b> (${plural(h.dias_atraso, "dia")} de atraso); se pagou até o vencimento: <b>${reais(totais(cb).a_pagar_pontual)}</b>.`;
+    }
+    const dataOk = ok(data2) ? data2 : hoje3;
+    const p2 = previstoNoPagamento(cb, dataOk, { pagouEmDia: emDia, dataPagou: ok(pagou) ? pagou : null });
+    const dia = emDia ? cb.vencimento : ok(pagou) ? pagou : dataOk;
+    const conta = p2.pontual ? "em dia" : semMultaJuros(cb) ? `${plural(p2.dias_atraso, "dia")} de atraso, sem multa e juros` : `${plural(p2.dias_atraso, "dia")} de atraso: multa ${reais(p2.multa)} e juros ${reais(p2.juros)}`;
+    return `Valor para pagamento ${emDia ? `até o vencimento (${dataBr(dia)})` : `em ${dataBr(dia)}`}: <b>${reais(p2.valor_devido)}</b> (${conta}).`;
+  }
+  function ligarPagamento(raiz) {
+    for (const el of raiz.querySelectorAll("[data-previsto]")) {
+      const form = el.closest("form");
+      const cb = form && buscar2("cobrancas", Number(el.dataset.previsto));
+      if (!cb) continue;
+      const campo2 = (n) => form.querySelector(`[name="${n}"]`);
+      const pagou = campo2("pagou");
+      const emDia = campo2("em_dia");
+      const pergunta = !!campo2("pergunta_quando");
+      const desenhar = () => {
+        if (pagou && emDia) pagou.required = pergunta && !emDia.checked;
+        el.innerHTML = textoPrevisto(cb, { data: (campo2("data") || {}).value, pagou: pagou ? pagou.value : "", emDia: !!(emDia && emDia.checked), pergunta });
+      };
+      if (pagou && emDia) {
+        pagou.addEventListener("input", () => {
+          if (pagou.value && emDia.checked) emDia.checked = false;
+        });
+        emDia.addEventListener("change", () => {
+          if (emDia.checked) pagou.value = "";
+        });
+      }
+      form.addEventListener("input", desenhar);
+      form.addEventListener("change", desenhar);
+      desenhar();
+    }
+  }
   function formPagamento(cb) {
-    const emDia = `<label class="check-mini" title="Pagou até o vencimento e o banco só compensou depois: sem multa e juros, com desconto"><input type="checkbox" name="em_dia" value="1"> pagou em dia</label>`;
     const caucao = ehComplementoCaucao(cb);
     const contrato = buscar2("contratos", cb.contrato_id);
-    return `<form data-form="pagamento" data-id="${cb.id}" class="pagamento"><div class="campo-pagamento"><label>Dia em que o dinheiro entrou na conta</label> <input type="date" name="data" value="${hojeIso()}">${atalhosData()}</div>
-    ${caucao ? "" : `<div class="campo-pagamento"><label>Pagou em (se atrasou)</label> <input type="date" name="pagou" title="Opcional: dia em que o inquilino pagou. Em branco: o dia em que o dinheiro entrou">${atalhosData()}</div>`}
-    <div class="campo-pagamento"><label>Valor recebido (opcional)</label> <input name="valor" inputmode="decimal" data-dinheiro placeholder="0,00">${caucao ? "" : emDia}</div><button>Confirmar pagamento</button></form>
-    ${caucao ? `<p class="suave">Complemento da caução: sem NF e sem multa e juros. Só vale o valor exato do boleto (${reais(totais(cb).a_pagar_pontual)}); ao confirmar, a caução é corrigida.</p>` : `<p class="suave">${geraNf(contrato) ? "O dia em que o dinheiro entrou na conta é a data de emissão da NF, e pode ser alguns dias depois do pagamento." : "Boleto de controle (inquilino sem NF): o pagamento só fica registrado."} Marque "pagou em dia" quando o inquilino pagou até o vencimento (${dataBr(cb.vencimento)}${limitePagamento(cb.vencimento) !== cb.vencimento ? `, que não é dia útil: vale até ${dataBr(limitePagamento(cb.vencimento))}` : ""}) e o banco compensou depois: sem multa e juros. Se atrasou de verdade, o banco já cobra multa e juros no boleto${geraNf(contrato) ? " e a NF sai com esse valor a mais" : ""}; informe o dia em que pagou para os juros baterem com o banco. Valor menor que o devido não é aceito: não existe pagamento em parte (para quitar, faça um acordo).</p>`}`;
+    const hoje3 = hojeIso();
+    const pergunta = perguntaQuandoPagou(cb, hoje3);
+    const limite = limitePagamento(cb.vencimento) !== cb.vencimento ? ` (não é dia útil: vale até ${dataBr(limitePagamento(cb.vencimento))})` : "";
+    return `<form data-form="pagamento" data-id="${cb.id}" class="pagamento">${pergunta ? `<div class="campo-pagamento"><label>Quando pagou? Dia</label> ${camposQuandoPagou(cb, hoje3)}</div>` : ""}
+    <div class="campo-pagamento"><label>Dia em que o dinheiro entrou na conta</label> <input type="date" name="data" value="${hoje3}">${atalhosData()}</div>
+    <div class="campo-pagamento"><label>Valor recebido (opcional)</label> <input name="valor" inputmode="decimal" data-dinheiro placeholder="0,00"></div><button>Confirmar pagamento</button>
+    <p class="suave" style="flex-basis:100%;margin:4px 0 0" data-previsto="${cb.id}" aria-live="polite"></p></form>
+    ${caucao ? `<p class="suave">Complemento da caução: sem NF e sem multa e juros. Só vale o valor exato do boleto (${reais(totais(cb).a_pagar_pontual)}); ao confirmar, a caução é corrigida.</p>` : `<p class="suave">${pergunta ? `Venceu em ${dataBr(cb.vencimento)}${limite}: informe o dia em que o inquilino pagou (multa e juros até esse dia, como o banco cobra${geraNf(contrato) ? "; a NF sai com esse valor a mais" : ""}) ou marque "Pago em dia" se pagou até o vencimento e o banco só compensou depois (sem multa e juros). ` : ""}${geraNf(contrato) ? "O dia em que o dinheiro entrou na conta é a data de emissão da NF, e pode ser alguns dias depois do pagamento." : "Boleto de controle (inquilino sem NF): o pagamento só fica registrado."} Valor menor que o devido não é aceito: não existe pagamento em parte (para quitar, faça um acordo).</p>`}`;
   }
   function caixaQuitadoPelaReserva(cb, contrato) {
     const nf = geraNf(contrato);
@@ -36838,6 +36968,14 @@ ${texto3}` : texto3;
       ${u ? `<span class="suave">${u.como === "enviado" ? "Enviado" : "Aberto no Gmail"} em ${dataBr(u.data)}${u.para ? ` para ${esc(u.para)}` : ""}</span>` : '<span class="suave">E-mail curto com o descritivo, o mês, o vencimento e os valores, com o PDF anexado.</span>'}</p>` : "";
     return `<div class="cartao" id="pdf-banco"><h2>Boleto emitido no banco (PDF)</h2>${anexo}${envio}</div>`;
   }
+  function caixaDescontoGarantia(cb) {
+    const x = descontoDaGarantia(d(), cb);
+    if (!x) return "";
+    const onde = x.tipo === "saida" ? `no cálculo final da saída de ${dataBr(x.data)}` : `na devolução da garantia da troca de titular de ${dataBr(x.data)}`;
+    const contrato = buscar2("contratos", x.contrato_id);
+    return `<div class="alerta info nao-imprimir" id="desconto-garantia"><b>Descontado da garantia</b> ${onde}${x.valor !== null ? `, por <b>${reais(x.valor)}</b>` : ""}${x.linha ? ` <span class="suave">(linha dos débitos: ${esc(x.linha)})</span>` : ""}. Não se cobra mais: para mudar, ${x.tipo === "saida" ? "desfaça o cálculo final" : "edite a devolução da garantia"}.
+    ${contrato ? link(`#/contrato/${contrato.id}?ir=${x.tipo === "saida" ? "saida" : "garantia"}`, x.tipo === "saida" ? "Ver o cálculo final" : "Ver a devolução da garantia", "botao secundario pequeno") : ""}</div>`;
+  }
   function etapasAcordo(a) {
     const termo = (x) => x.chave !== "termo" || a.desfeito_em ? "" : ` ${link(`#/imprimir/recibo?tipo=acordo&contrato=${a.contrato_id}&id=${a.id}`, "🧾 Termo para assinar", "botao secundario mini")} ${linkComprovante(a.contrato_id, a.termo_assinado || null, { tabela: "acordos", id: a.id, campo: "termo_assinado", tipo: "termo-acordo-assinado", data: a.data }).replace("📎 comprovante", "📎 termo assinado").replace("anexar comprovante", "anexar o termo assinado").replace("Sem comprovante: buscar no banco e anexar", "Anexar o termo do acordo assinado")}`;
     return `<ol style="margin:4px 0 6px 18px">${etapasDoAcordo(d(), a).map((x) => `<li>${x.feito ? "✅" : "⬜"} ${esc(x.titulo)} <span class="suave">${esc(x.detalhe)}</span>${termo(x)}</li>`).join("")}</ol>`;
@@ -36878,6 +37016,11 @@ ${texto3}` : texto3;
       ${opera() && !cb.data_pagamento && !emAcordo(cb) && !ehParcelaAcordo(cb) ? `${ehComplementoCaucao(cb) || ehSaldoSaida(cb) ? "" : link(`#/editar/cobrancas/${cb.id}`, "Alterar valores", "botao secundario")} ${botao("excluir", "Excluir", { tabela: "cobrancas", id: cb.id }, "perigo", cb.boleto_pdf ? "Este boleto foi emitido à mão no banco (PDF anexado) e continua valendo lá: cancele no banco antes. Excluir o boleto do sistema (o PDF sai junto)?" : irmas.length ? `Excluir este boleto? ${plural(irmas.length, "A outra parcela", "As outras parcelas")} do complemento da caução em aberto ${irmas.length === 1 ? "sai junto" : "saem juntas"} e o complemento volta a "Caução a completar" (tela Reajustes), para gerar de novo.` : "Excluir este boleto?")}` : ""}</div></div>
     ${cb.editado_manual && !cb.data_pagamento ? `<div class="alerta ${divergenciasDoManual(d(), cb).length ? "aviso" : "info"}">${avisoDoManual(cb)} ${opera() ? botao("recalcularBoleto", "Voltar a calcular pelo cadastro", { id: cb.id }, "secundario pequeno", "Recalcular este boleto pelo cadastro? Os valores digitados à mão serão substituídos (o ajuste do mês fica).") : ""}</div>` : ""}</div>
     ${geraNf(c) ? "" : `<div class="alerta controle nao-imprimir"><b>Boleto de controle.</b> Este inquilino ${AVISO_CONTROLE}</div>`}
+    ${(() => {
+      const z = motivoBoletoZerado(d(), cb);
+      return z ? `<div class="alerta aviso nao-imprimir">${esc(z)}</div>` : "";
+    })()}
+    ${caixaDescontoGarantia(cb)}
     ${caixaAcordo(cb)}
     ${demonstrativo(cb)}
     <div class="nao-imprimir">${caixaAjuste(cb)}<div class="cartao" id="pagamento"><h2>Pagamento</h2>${diferencaHtml(cb)}
@@ -36899,7 +37042,7 @@ ${texto3}` : texto3;
       ${cb.data_pagamento && cb.valor_nf > 0 && !validas.length && geraNf(c) && !ehComplementoCaucao(cb) && opera() ? `<p>${formNfExterna("cobranca", cb.id, cb.data_pagamento)}</p>` : ""}
       ${validas.length ? `<p class="acoes">${link(`#/imprimir/faturas?numero=${validas[0].numero}`, "Ver / imprimir NF", "botao")} ${botao("excel", "Baixar Excel", { numero: validas[0].numero })}</p>` : ""}</div></div>`;
   }
-  var nomeI, ORDENS_BOLETO, FILTROS_BOLETO, prazoNaoUtil;
+  var perguntaQuandoPagou, nomeI, ORDENS_BOLETO, FILTROS_BOLETO, prazoNaoUtil;
   var init_cobrancas = __esm({
     "docs/js/telas/cobrancas.js"() {
       init_ajuda();
@@ -36918,6 +37061,7 @@ ${texto3}` : texto3;
       init_cobranca_provas();
       init_documentos();
       init_faturas();
+      perguntaQuandoPagou = (cb, hoje3 = hojeIso()) => !ehComplementoCaucao(cb) && vencido(cb.vencimento, hoje3);
       nomeI = (x) => x.i ? x.i.nome : "";
       ORDENS_BOLETO = {
         vencimento: (a, b) => a.cb.vencimento.localeCompare(b.cb.vencimento) || nomeI(a).localeCompare(nomeI(b), "pt-BR"),
@@ -44335,6 +44479,10 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
       }
     });
   }
+  function avisarZerados(boletos) {
+    const textos = (boletos || []).map((cb) => motivoBoletoZerado(d(), cb)).filter(Boolean);
+    if (textos.length) aviso(textos.join(" "), "aviso");
+  }
   var megas, EXCLUSAO_GRANDE, NOMES_NA_EXCLUSAO, TABELAS_DO_IMOVEL, TABELAS_EXCLUSAO, avisoSemPix, numerosSelecionados, ACOES;
   var init_acoes = __esm({
     "docs/js/telas/acoes.js"() {
@@ -44380,6 +44528,7 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
       init_assinatura_documentos();
       init_recibos();
       init_envios();
+      init_cobrancas();
       init_faturas();
       megas = (b) => `${(b / 1048576).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB`;
       EXCLUSAO_GRANDE = { contratos: true, imoveis: true, fichas: true };
@@ -45473,10 +45622,34 @@ ${MODELO_COMODOS[comodo].join("\n")}
             el.textContent = antes;
           }, 1500);
         },
+        /**
+         * Gera os boletos do mês e mostra só o que mudou em relação ao mês anterior, com o porquê (pacote 100mil, melhoria 5), e os
+         * que ficaram em R$ 0,00 por ressarcimento ou ajuste (melhoria 6). Ex.: "Ana: R$ 1.808,50 → R$ 1.866,00 (aluguel de R$ 2.000,00
+         * para R$ 2.064,00)".
+         */
         async gerarCobrancas({ comp }) {
-          const r = await alterar((db) => gerarCobrancas(db, comp, login()));
+          let ids = [];
+          const r = await alterar((db) => {
+            const antes = new Set(db.cobrancas.map((x) => x.id));
+            const g = gerarCobrancas(db, comp, login());
+            ids = db.cobrancas.filter((x) => !antes.has(x.id) && x.competencia === comp).map((x) => x.id);
+            return g;
+          });
           aviso(`${r.geradas} boleto(s) gerado(s) para ${compBr(comp)}.`);
           await mostrar();
+          const mudaram = resumoDosBoletosGerados(d(), ids);
+          if (!mudaram.length) return;
+          const zerados = mudaram.filter((x) => x.zerado);
+          const linha2 = (x) => `<li><b>${esc(x.nome)}</b>: ${x.antes === null ? "" : `${reais(x.antes)} → `}<b>${reais(x.depois)}</b> <span class="suave">(${esc(x.motivos.join("; "))})</span>${x.zerado ? `<br><span class="negativo">${esc(x.zerado)}</span>` : ""}</li>`;
+          await janela({
+            titulo: `Boletos de ${compBr(comp)}: o que mudou`,
+            sim: "Fechar",
+            nao: null,
+            html: `<p>${plural(r.geradas, "boleto gerado", "boletos gerados")}. ${mudaram.length === r.geradas ? "Todos" : `${mudaram.length} deles`} com valor diferente do mês anterior (valor em dia), para conferir antes de mandar:</p>
+        <ul>${mudaram.map(linha2).join("")}</ul>
+        ${zerados.length ? `<p class="alerta aviso">${plural(zerados.length, "boleto ficou", "boletos ficaram")} em R$ 0,00 sem ser pela reserva: confira o ressarcimento ou o ajuste.</p>` : ""}
+        ${mudaram.length < r.geradas ? '<p class="suave">Os outros boletos têm o mesmo valor do mês anterior.</p>' : ""}`
+          });
         },
         /** Painel: adia um alerta por 7 dias ("adiado") ou só hoje ("cuidando", com quem marcou; volta amanhã). Some do Painel e da página do inquilino até a data. */
         async adiarAlerta({ chave, modo, tipo }) {
@@ -45618,31 +45791,46 @@ ${MODELO_COMODOS[comodo].join("\n")}
           const linha2 = (rotulo3, valor) => `<tr><td>${rotulo3}</td><td class="n">${valor}</td></tr>`;
           await janelaMensagem(`2ª via com o valor de hoje · ${c.inquilino_nome}`, v, `<table class="compacta" style="margin-bottom:8px">
         ${linha2(`Valor do boleto (venceu em ${dataBr(cb.vencimento)})`, reais(v.original))}
-        ${v.multa ? linha2(`Multa (${pct(cb.multa_percentual)})`, reais(v.multa)) : ""}${v.juros ? linha2(`Juros (${pct(cb.juros_mensal_percentual)} ao mês, ${plural(v.dias, "dia")})`, reais(v.juros)) : ""}
+        ${v.multa ? linha2(`Multa (${pct(cb.multa_percentual)} sobre ${reais(v.base)}${v.fora ? `, ${esc(v.fora)}` : ""})`, reais(v.multa)) : ""}${v.juros ? linha2(`Juros (${pct(cb.juros_mensal_percentual)} ao mês sobre ${reais(v.base)}, ${plural(v.dias, "dia")})`, reais(v.juros)) : ""}
         <tr class="total"><td>Para pagar hoje, ${dataBr(hoje3)}</td><td class="n maior">${reais(v.valor)}</td></tr></table>
       <p class="acoes">${botao("copiar", `Copiar o valor (${reais(v.valor, false)})`, { texto: reais(v.valor, false) }, "secundario pequeno")}<span class="suave">Não emite boleto novo no banco: amanhã o valor muda.</span></p>`);
         },
-        /** Tela de Boletos: confirma o pagamento numa janela (os mesmos campos da página do boleto), sem o formulário na linha. */
+        /**
+         * Tela de Boletos: confirma o pagamento numa janela (os mesmos campos da página do boleto), sem o formulário na linha. O valor
+         * acompanha as datas digitadas e o vencido pergunta quando pagou, com "Pago em dia" (pacote 100mil, melhorias 1 a 3);
+         * "Confirmar e ir para o próximo" já abre a janela do próximo boleto em aberto da lista (melhoria 4).
+         */
         async pagarBoleto({ id }) {
           const cb = buscar2("cobrancas", id);
           if (!cb || cb.data_pagamento) throw new ErroUsuario("Este boleto já foi pago ou excluído (talvez por outra pessoa). Atualize a página.");
           const c = buscar2("contratos", cb.contrato_id);
           const i = c ? buscar2("imoveis", c.imovel_id) : null;
           const hoje3 = hojeIso();
-          const sim2 = liquidar(cb, hoje3);
+          const ordem = [...document.querySelectorAll('[data-acao="pagarBoleto"]')].map((b) => Number(b.dataset.id));
+          const proximo = () => ordem.slice(ordem.indexOf(cb.id) + 1).find((x) => {
+            const o = buscar2("cobrancas", x);
+            return o && aCobrar(o);
+          });
+          const pergunta = perguntaQuandoPagou(cb, hoje3);
           const resp = await janela({
             titulo: `Confirmar pagamento · ${c ? c.inquilino_nome : ""}`,
-            html: `<p class="suave" style="margin-bottom:8px">${i ? `${esc(i.nome)} · ` : ""}boleto ${compBr(cb.competencia)}, vencimento ${dataBr(cb.vencimento)}. Se pago hoje: <b>${reais(sim2.valor_devido)}</b>${sim2.pontual ? "" : ` (${plural(sim2.dias_atraso, "dia")} de atraso)`}.</p>
-        <p><label>Dia em que o dinheiro entrou na conta</label><input type="date" name="data" value="${hoje3}" required>${atalhosData()}</p>
-        <p><label>Pagou em (só se atrasou)</label><input type="date" name="pagou">${atalhosData()}<span class="ajuda">Em branco: o dia em que o dinheiro entrou</span></p>
-        <p><label>Valor recebido (opcional)</label><input name="valor" inputmode="decimal" placeholder="0,00"></p>
-        <p><label class="check-mini"><input type="checkbox" name="em_dia" value="1"> pagou em dia (o banco só compensou depois: sem multa e juros)</label></p>`,
-            sim: "Confirmar pagamento"
+            html: `<p class="suave" style="margin-bottom:8px">${i ? `${esc(i.nome)} · ` : ""}boleto ${compBr(cb.competencia)}, vencimento ${dataBr(cb.vencimento)}.</p>
+        ${pergunta ? `<p><label>Quando pagou? Dia em que o inquilino pagou</label>${camposQuandoPagou(cb, hoje3)}<span class="ajuda">Venceu em ${dataBr(cb.vencimento)}: multa e juros até o dia em que pagou. "Pago em dia": pagou até o vencimento e o banco só compensou depois.</span></p>` : ""}
+        <p><label>Dia em que o dinheiro entrou na conta</label><input type="date" name="data" value="${hoje3}" max="${hoje3}" required>${atalhosData()}</p>
+        <p><label>Valor recebido (opcional)</label><input name="valor" inputmode="decimal" data-dinheiro placeholder="0,00"></p>
+        <p class="alerta info" data-previsto="${cb.id}" aria-live="polite"></p>`,
+            sim: "Confirmar pagamento",
+            ligar: ligarPagamento,
+            outro: proximo() ? { nome: "proximo", texto: "Confirmar e ir para o próximo" } : null
           });
           if (!resp) return;
           const f = new FormData();
           for (const [k, v] of Object.entries(resp)) f.set(k, v[0]);
-          await confirmarPagamentoBoleto(cb.id, f);
+          const feito = await confirmarPagamentoBoleto(cb.id, f);
+          if (!feito || !resp.proximo) return;
+          const prox = proximo();
+          if (prox) await ACOES.pagarBoleto({ id: prox });
+          else aviso("Não há mais boletos em aberto nesta lista.", "info");
         },
         async estornar({ id }) {
           await alterarApagandoAnexos((db) => estornarPagamento(db, Number(id), login()));
@@ -45652,6 +45840,7 @@ ${MODELO_COMODOS[comodo].join("\n")}
         async recalcularMes({ comp }) {
           const n = await alterar((db) => recalcularCobrancas(db, (cb) => cb.competencia === comp, login()));
           aviso(n ? `${n} boleto(s) recalculado(s).` : "Os boletos já estavam de acordo com o cadastro.");
+          avisarZerados(d().cobrancas.filter((cb) => cb.competencia === comp));
           await mostrar();
         },
         async recalcularBoleto({ id }) {
@@ -45660,6 +45849,7 @@ ${MODELO_COMODOS[comodo].join("\n")}
             recalcularCobrancas(db, (cb) => cb.id === Number(id), login());
           });
           aviso("Boleto recalculado pelo cadastro.");
+          avisarZerados([buscar2("cobrancas", id)]);
           await mostrar();
         },
         async recalcularCorrecoes({ id }) {
@@ -46723,6 +46913,12 @@ Numerar mesmo assim? Eles receberão os próximos números, com a data do própr
     const valor = String(f.get("valor") || "").trim() ? centavos(f.get("valor")) : null;
     const pagouEmDia = f.get("em_dia") === "1";
     const dataPagou = String(f.get("pagou") || "") || null;
+    if (f.get("pergunta_quando") === "1") {
+      if (!pagouEmDia && !dataPagou) throw new ErroUsuario('Boleto vencido: informe o dia em que o inquilino pagou, ou marque "Pago em dia" se pagou até o vencimento. Nada foi salvo.');
+      if (pagouEmDia && dataPagou) throw new ErroUsuario('Escolha um só: o dia em que pagou (com multa e juros até esse dia) ou "Pago em dia". Nada foi salvo.');
+    }
+    if (dataPagou && !/^\d{4}-\d{2}-\d{2}$/.test(dataPagou)) throw new ErroUsuario("Informe o dia em que o inquilino pagou.");
+    if (dataPagou && dataPagou > data2) throw new ErroUsuario(`O dia em que pagou (${dataBr(dataPagou)}) não pode ser depois do dia em que o dinheiro entrou na conta (${dataBr(data2)}). Nada foi salvo.`);
     const cb = buscar2("cobrancas", id);
     pagamentoNaoFuturo(data2, dataPagou);
     await confirmarAvisos([
@@ -46760,6 +46956,7 @@ Numerar mesmo assim? Eles receberão os próximos números, com a data do própr
     avisarImovelSemEmpresa(pago);
     if (pago && pago.banco && pago.banco.situacao === "emitido" && !pago.pagamento_c6) aviso('Atenção: este boleto continua em aberto no C6. Se o pagamento foi por fora do boleto (Pix direto, dinheiro), cancele no banco na página do boleto ("Cancelar no banco"); se foi pelo boleto, use "Consultar situação no banco".', "aviso");
     await mostrar();
+    return true;
   }
   var REGISTRO_EXCLUIDO, foraDoZip, FORMULARIOS;
   var init_envios = __esm({
@@ -47419,6 +47616,8 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
           }
           await alterar((db) => adicionarAjuste(db, Number(form.dataset.id), ressarcimento ? -valor : valor, motivo, login()));
           aviso("Ajuste salvo e registrado no histórico.");
+          const zerado = motivoBoletoZerado(d(), buscar2("cobrancas", Number(form.dataset.id)));
+          if (zerado) aviso(zerado, "aviso");
           await mostrar();
         },
         async desfazerNumeracao(form) {
@@ -47712,6 +47911,7 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
           ligarRegua(raiz);
           ligarMensagem(raiz);
           ligarIndiceBancoCentral(raiz);
+          ligarPagamento(raiz);
           if (raiz.querySelector("[data-nfse-pendente]")) parteAdiada("nfse").then((m) => m.conferirRespostas({ silencioso: true })).then((n) => n && mostrar()).catch(() => {
           });
           if (raiz.querySelector("[data-busca-regras]")) parteAdiada("regras").then((m) => m.ligarBuscaRegras(raiz)).catch(() => {
@@ -48493,18 +48693,19 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
     voltarFecha(dlg);
     dlg.showModal();
   }
-  function janela({ titulo: titulo2, html, sim: sim2 = "Confirmar", nao = "Cancelar", forte = false, ligar = null }) {
+  function janela({ titulo: titulo2, html, sim: sim2 = "Confirmar", nao = "Cancelar", forte = false, ligar = null, outro = null }) {
     return new Promise((resolver) => {
       const dlg = document.createElement("dialog");
       dlg.className = `janela-erro janela-pergunta${forte ? " forte" : ""}`;
       dlg.innerHTML = `<form method="dialog">${titulo2 ? `<h3>${esc(titulo2)}</h3>` : ""}<div class="corpo">${html}</div>
-      <div class="acoes" style="justify-content:flex-end">${nao ? `<button type="button" class="secundario" data-nao>${esc(nao)}</button>` : ""}<button value="sim" class="${forte ? "perigo" : ""}">${esc(sim2)}</button></div></form>`;
+      <div class="acoes" style="justify-content:flex-end">${nao ? `<button type="button" class="secundario" data-nao>${esc(nao)}</button>` : ""}<button value="sim" class="${forte ? "perigo" : ""}">${esc(sim2)}</button>${outro ? `<button value="sim" data-outro="${esc(outro.nome)}">${esc(outro.texto)}</button>` : ""}</div></form>`;
       let resposta = null;
       if (nao) dlg.querySelector("[data-nao]").addEventListener("click", () => dlg.close());
-      dlg.querySelector("form").addEventListener("submit", () => {
+      dlg.querySelector("form").addEventListener("submit", (ev) => {
         const fd = new FormData(dlg.querySelector("form"));
         resposta = {};
         for (const [k, v] of fd.entries()) (resposta[k] = resposta[k] || []).push(v);
+        if (outro && ev.submitter && ev.submitter.dataset.outro) resposta[ev.submitter.dataset.outro] = ["1"];
       });
       const fim = () => {
         dlg.remove();
