@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-0DtrLdUT4mm4SlQ+I4NbYx2RUxvxsPD/705r/M/Gj+0=' 'sha256-9UeEadWay8pjG88Jr/zMwiM2GlIGvJ2b59O/FG//hhI='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-0DtrLdUT4mm4SlQ+I4NbYx2RUxvxsPD/705r/M/Gj+0=' 'sha256-jypCqkTsYBe76X3d4LyPKjATzRuRVlDaoezjfAxkGcc='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="referrer" content="no-referrer">
-<meta name="fontes" content="7f950a0bc23b0c79">
+<meta name="fontes" content="c8bdeb6cc45064ce">
 <title>Administração de Imóveis</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>">
 <style>:root {
@@ -7422,6 +7422,7 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     textoMultaNotificacao: () => textoMultaNotificacao,
     textoParte: () => textoParte,
     textoPerdidosNaVolta: () => textoPerdidosNaVolta,
+    textoReservaAirbnb: () => textoReservaAirbnb,
     textoSemBoleto: () => textoSemBoleto,
     tirarArquivoSeguro: () => tirarArquivoSeguro,
     titularidadeDevolvida: () => titularidadeDevolvida,
@@ -13683,17 +13684,29 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dados.data_recebimento || ""))) throw new ErroUsuario("Informe a data em que o dinheiro entrou.");
     if (!/^\d{4}-\d{2}$/.test(String(comp || ""))) throw new ErroUsuario("Informe o mês de referência.");
     if (!(dados.valor > 0)) throw new ErroUsuario(`${i.nome}: informe o valor recebido do Airbnb.`);
+    const de = dados.reserva_inicio || null;
+    const ate = dados.reserva_fim || null;
+    for (const x of [de, ate]) if (x && !dataValida(x)) throw new ErroUsuario(`${i.nome}: confira as datas da reserva.`);
+    if (de && ate && ate < de) throw new ErroUsuario(`${i.nome}: a saída da reserva (${dataBr(ate)}) é antes da entrada (${dataBr(de)}).`);
     if (contasPermitidas(d2, i.id, comp).motivo !== "vago") throw new ErroUsuario(`${i.nome} não estava vago em ${compBr(comp)}: ganho do Airbnb só em imóvel vago.`);
     const m = airbnbDoMes(d2, comp);
     if (m.numerada) throw new ErroUsuario(`A NF do Airbnb de ${compBr(comp)} já foi numerada (nº ${numeroFatura(m.numerada)}): lance no mês de referência seguinte.`);
-    return inserir(d2, "ganhos_airbnb", {
-      imovel_id: i.id,
-      data_recebimento: dados.data_recebimento,
-      competencia: comp,
-      valor: dados.valor,
-      observacoes: String(dados.observacoes || "").trim(),
-      movimentacao_id: dados.movimentacao_id || null
-    }, usuario, `${i.nome}: Airbnb de ${compBr(comp)} (${reais(dados.valor)})`);
+    return inserir(
+      d2,
+      "ganhos_airbnb",
+      {
+        imovel_id: i.id,
+        data_recebimento: dados.data_recebimento,
+        competencia: comp,
+        valor: dados.valor,
+        observacoes: String(dados.observacoes || "").trim(),
+        movimentacao_id: dados.movimentacao_id || null,
+        reserva_inicio: de,
+        reserva_fim: ate
+      },
+      usuario,
+      `${i.nome}: Airbnb de ${compBr(comp)} (${reais(dados.valor)})${de ? `, reserva ${textoReservaAirbnb({ reserva_inicio: de, reserva_fim: ate })}` : ""}`
+    );
   }
   function ligarAirbnbDoImovel(d2, imovelId, ligar, usuario, hoje3 = hojeIso()) {
     const i = buscar(d2, "imoveis", imovelId);
@@ -13712,7 +13725,14 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     const com = (linhas2 || []).filter((x) => x && x.valor);
     if (!com.length) throw new ErroUsuario("Informe o valor recebido de pelo menos um imóvel.");
     for (const x of com) if (!(x.valor > 0)) throw new ErroUsuario(`${(buscar(d2, "imoveis", x.imovel_id) || {}).nome || "Imóvel"}: o valor precisa ser maior que zero.`);
-    return com.map((x) => lancarGanhoAirbnb(d2, Number(x.imovel_id), { data_recebimento: dataRecebimento, competencia: comp, valor: x.valor, observacoes: x.observacoes }, usuario));
+    return com.map((x) => lancarGanhoAirbnb(d2, Number(x.imovel_id), {
+      data_recebimento: x.data_recebimento || dataRecebimento,
+      competencia: comp,
+      valor: x.valor,
+      reserva_inicio: x.reserva_inicio || null,
+      reserva_fim: x.reserva_fim || null,
+      observacoes: x.observacoes
+    }, usuario));
   }
   function gerarNfAirbnb(d2, comp, usuario, hoje3 = hojeIso()) {
     if (comp >= competenciaDe(hoje3)) throw new ErroUsuario(`A NF do Airbnb de ${compBr(comp)} sai depois da virada do mês (a partir de ${dataBr(`${somarMeses(comp, 1)}-01`)}).`);
@@ -15897,7 +15917,7 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     out.total = out.honorarios + out.judicial + out.despesas.reduce((s, x) => s + x.valor, 0);
     return out;
   }
-  var TABELAS, SITUACOES, CONCESSIONARIAS_POR_UF, LISTAS, CONFIG_BANCO_PADRAO, MODOS_CONTA_BOLETO, CONTA_BANCO_PADRAO, CANAIS_NOTIFICACAO, MOMENTOS_NOTIFICACAO, NOTIFICACAO_CONTRATO, lista2, lugaresDosCodigos, TABELA_GRANDE, buscar, OCULTOS, visivel, IMAGEM_FORA_DO_HISTORICO, semPeso, RESPOSTA_PESADA, maioresCodigos, FORMULARIOS_DA_TABELA, camposDinheiro, SEM_DESFAZER, CAMPOS_SEM_DESFAZER, CAMPOS_PAGAMENTO_BANCO, textoComparar, camposDaGravacao, CODIGO_DE, nomeCurto, correcoesDo, percentualBonificacao, dataBaseCorrecao, temCaucao, temDeposito, temFiador, fiadoresDo, fiadoresDoContrato, fiadoresAnterioresDo, trocasGarantiaDo, correcoesCaucaoAtual, correcoesGarantiaDo, aplicacoesDo, aplicacaoBaixada, aplicacoesEmVigor, TABELAS_COMPROVANTE, garantiaDepositada, trocaAtual, somaDepositos, aluguelDaCaucao, ehComplementoCaucao, indiceBoletos, boletoDoMes, ehParcelaAcordo, ehSaldoSaida, ehBoletoAvulso, semMultaJuros, emAcordo, MOTIVO_EM_ACORDO, quitadoNaSaida, boletoTravado, aCobrar, cobertoPelaReserva, QUITADO_RESERVA, quitacoesPelaReservaAte, situacaoSemPagamento, boletosCaucaoDa, parcelasIrmasDoComplemento, recebedoresUsados, notasAplicacao, justificativasPendencias, pendenciaJustificada, AVISO_MULTA_JUROS_ZERO, ignorados, textoCreditoReserva, reservaUsadaPaga, reservaParaMarcarAbatida, textoCreditoSobra, segurosDoContrato, temFci, fciDoMes, COBRANCA_IPTU_QUITADO, valoresIptu, IPTU_DIVISAO_NOVA_DESDE, dividirIptu, vencimentoParcela, mesBoletoDaParcela, usaTarifaPadrao, CAMPOS_RECALCULO, CAMPOS_MANUAIS, JUNTOS_DO_MANUAL, totais, previstoNoPagamento, pagoAMaisDo, MOTIVO_PAGO_A_MENOS, pagoAMenosDo, textoDiferenca, diferencaPendente, faturasDe, origensDasFaturas, participacoesDo, numeroFatura, nfseVale, geraNf, MODELO_AIRBNB, CAMPOS_MODELO_AIRBNB, modeloAirbnb, chavePendente, mesFechado, entradasAirbnbSemDestino, aditivoDaRenovacao, CAMPOS_GARANTIA, fixosDoBoleto, somaValores, cobrancasEmAberto, boletosSemOcupacaoDo, DIAS_TEMPORADA, DIAS_AVISO_SAIDA, nomeDebitoSaida, valorDebitoSaida, RELOGIOS, textoLeitura, porData, leiturasDoImovel, leiturasDo, CAMPOS_PESSOA, CAMPOS_CONDICOES, dadosDaPessoa, MODOS_FICHA, CAMPOS_ARQUIVO_FICHA, COMPROVANTES_DINHEIRO_FICHA, CAMPOS_PROPOSTA_FICHA, DOCUMENTOS_RENDA, DICA_DOCUMENTOS, PJ2, casadoOuUniao, fichaComConjuge, PARTES_DOCUMENTOS_PF, separacaoTotal, documentosDoFiador, VAGAS_FIADOR_FICHA, fiadoresDaFicha, fichaAberta, fichaAbertaDoImovel, fichaSemContrato, devolucaoPendente, condicoesDaReservaAgora, condicoesDaReserva, prazoDosDocumentosTexto, valorDaReserva, retencaoDaReserva, reaberturaDaFicha, devolverReservaAte, fichaSemDocumentos, inicioPrazoApagarFicha, apagarFichaEsperaDevolucao, dataApagarDocumentosFicha, FICHA_FICA, fichaFica, fichasComDadosVencidos, fichasComDocumentosVencidos, FICAM_SEM_O_CONTRATO, relogiosDoContrato, leituraObrigatoria, relogiosObrigatorios, leituraDo, encerramentoDo, boletoDoSaldo, garantiaADevolverNaSaida, COMPROVANTE_SAIDA_DESDE, pastaDoBoletoPdf, pastaDoComprovantePagamento, GARANTIAS_DEPOSITADAS, podeRemoverComprovanteGarantia, titularidadeDevolvida, boletosParaReemitir, DOCUMENTOS_ENTRADA, campoArquivoDoc, campoPerdidoDoc, campoPerdidoPendente, campoParcialDoc, documentoPerdido, documentoParcial, contratoHerdado, renovacaoDoPrazo, fimRenovado, continuadoPor, fimDeVinculo, aditivoDaTroca, trocaAguardaAditivo, TABELAS_GARANTIA, CAMPOS_PAGAMENTO_GARANTIA, pagamentoDoAnterior, segurosPassadosAoHerdeiro, segurosAHerdar, garantiaAHerdar, LANCAMENTOS_GARANTIA_HERDADA, lancamentosNoAnterior, garantiaNova, devolucoesGarantiaDo, devolucoesDaTrocaDeTitular, devolucaoDaTrocaDeGarantia, garantiaDevolvidaNaTroca, devolucoesDeTrocaPendentes, garantiaHerdada, documentoFalta, textoParte, anterioresEncerrados, CONTAS_ENTRADA, ETAPAS_ENTRADA, rotinaRecente, companhiaCurtaDaConta, tamanhosVistos, COMPROVANTES_NO_CONTRATO, porDataAditivo, aditivosDo, aditivoPerdido, aditivosValidos, aditivosAguardando, diasAguardandoAssinatura, documentosAguardando, aditivosDeVencimento, porDataVistoria, vistoriasDo, ultimaVistoriaDoImovel, DIAS_ALERTA_NFSE, TIPOS_ALERTA, CORES_ALERTA, ENFASES_ALERTA, PADRAO_ALERTA, ESTILOS_ALERTA_PADRAO, ANTECEDENCIA_ALERTA, estiloAlerta, ordemGuardada, LIMITE_DESCRICAO_BOLETO, SITUACOES_BANCO, carteiraDaConta, centavosParaReais, reaisParaCentavos, configBanco, contasSoArquivo, contaSoArquivo, contasDoExtrato, contaBanco, limparId, contaPreMarcada, EMISSAO_EM_ANDAMENTO_MS, corta, encargosParaComparar, descontoLiberado, diasBaixaDaConta, valorNoBanco, pedidoNegativacaoC6, aguardandoCredito, emitidoNoBanco, boletosParaEmitir, vencidosSemEmissao, boletosDoMesSemEmissao, solicitacoesDo, MEIOS_NOTIFICACAO, NOTIFICACAO_ABERTA, notificacaoEmAberto, limiteNotificacao, notificacoesDo, MODELOS_ATRASO, ehNotificacaoAtraso, boletosEmAtraso, boletosDaNotificacao, numeroDaNotificacao, textoMultaNotificacao, multaSugerida, reformasDo, ganhosAirbnbDo, nfAirbnbDe, imoveisAirbnb, vagoNoMes, aliquotaImpostos, TIPOS_DESPESA, despesasDo, ocupadoEm, NOMES_CONTAS, inquilinoPagaCondominio, ressarcimentosDo, TAXAS_CONDOMINIO, taxasCondominioUsadas, competenciaDoMesVencimento, mesVencimentoDaCompetencia, ressarcimentoConfirmado, ressarcimentosSemComprovante, textoCreditoRessarcimento, PAGINAS_FECHAMENTO, LINKS_FECHAMENTO, trocarMesesDaEtapa, trocarMesesDoTitulo, linkDeEtapaValido, MESES_FECHAMENTO_ATRASADO, competenciaDoReajuste, correcaoDoReajuste, cartaDoReajuste, CARTA_COM_BOLETO_CORRIGIDO_DESDE, DESTINOS_MOVIMENTACAO, contratoEncerrado, FAIXAS_ATRASO, reguaCobranca, passoDaRegua, parcelasDoAcordo, origensDoAcordo, nomeNoAcordo, IMPOSTOS, PRESUNCAO, LIMITE_ADICIONAL_IRPJ, LIMITE_LC224_TRIMESTRE, INICIO_LC224, trimestreDe, mesesDoTrimestre, mesDoPeriodoGuia, guiaDo, diaUtilAteh2, MINIMO_GUIA, guiasDoPeriodo, CONFIG_BANCO_FASE2, idPastaAno, idContador, decodificarIdContador, contaBancaria, apelidoDaConta, competenciaDoComprovante, pagosAquiAbertosNoBanco, textoDeBusca, assinaturaLembrete, DIAS_ADIAR_ALERTA, DIAS_CUIDANDO_ALERTA, chaveAlerta, alvoDoAlerta, mesmoAlvo, desligamentosOrfaos, TIPOS_ALERTA_DO_IMOVEL, PRAZO_CONTESTAR_SAIDA, prazoContestarSaida, mudarRegraSistema, voltarRegrasAoPadrao, contratosDoPerfil, TIPOS_REGISTRO_COBRANCA, registrosCobrancaDo, acordoDoBoleto, gastoDaCobranca, AVISOS_COBRANCA, textoDespesa;
+  var TABELAS, SITUACOES, CONCESSIONARIAS_POR_UF, LISTAS, CONFIG_BANCO_PADRAO, MODOS_CONTA_BOLETO, CONTA_BANCO_PADRAO, CANAIS_NOTIFICACAO, MOMENTOS_NOTIFICACAO, NOTIFICACAO_CONTRATO, lista2, lugaresDosCodigos, TABELA_GRANDE, buscar, OCULTOS, visivel, IMAGEM_FORA_DO_HISTORICO, semPeso, RESPOSTA_PESADA, maioresCodigos, FORMULARIOS_DA_TABELA, camposDinheiro, SEM_DESFAZER, CAMPOS_SEM_DESFAZER, CAMPOS_PAGAMENTO_BANCO, textoComparar, camposDaGravacao, CODIGO_DE, nomeCurto, correcoesDo, percentualBonificacao, dataBaseCorrecao, temCaucao, temDeposito, temFiador, fiadoresDo, fiadoresDoContrato, fiadoresAnterioresDo, trocasGarantiaDo, correcoesCaucaoAtual, correcoesGarantiaDo, aplicacoesDo, aplicacaoBaixada, aplicacoesEmVigor, TABELAS_COMPROVANTE, garantiaDepositada, trocaAtual, somaDepositos, aluguelDaCaucao, ehComplementoCaucao, indiceBoletos, boletoDoMes, ehParcelaAcordo, ehSaldoSaida, ehBoletoAvulso, semMultaJuros, emAcordo, MOTIVO_EM_ACORDO, quitadoNaSaida, boletoTravado, aCobrar, cobertoPelaReserva, QUITADO_RESERVA, quitacoesPelaReservaAte, situacaoSemPagamento, boletosCaucaoDa, parcelasIrmasDoComplemento, recebedoresUsados, notasAplicacao, justificativasPendencias, pendenciaJustificada, AVISO_MULTA_JUROS_ZERO, ignorados, textoCreditoReserva, reservaUsadaPaga, reservaParaMarcarAbatida, textoCreditoSobra, segurosDoContrato, temFci, fciDoMes, COBRANCA_IPTU_QUITADO, valoresIptu, IPTU_DIVISAO_NOVA_DESDE, dividirIptu, vencimentoParcela, mesBoletoDaParcela, usaTarifaPadrao, CAMPOS_RECALCULO, CAMPOS_MANUAIS, JUNTOS_DO_MANUAL, totais, previstoNoPagamento, pagoAMaisDo, MOTIVO_PAGO_A_MENOS, pagoAMenosDo, textoDiferenca, diferencaPendente, faturasDe, origensDasFaturas, participacoesDo, numeroFatura, nfseVale, geraNf, MODELO_AIRBNB, CAMPOS_MODELO_AIRBNB, modeloAirbnb, chavePendente, mesFechado, entradasAirbnbSemDestino, aditivoDaRenovacao, CAMPOS_GARANTIA, fixosDoBoleto, somaValores, cobrancasEmAberto, boletosSemOcupacaoDo, DIAS_TEMPORADA, DIAS_AVISO_SAIDA, nomeDebitoSaida, valorDebitoSaida, RELOGIOS, textoLeitura, porData, leiturasDoImovel, leiturasDo, CAMPOS_PESSOA, CAMPOS_CONDICOES, dadosDaPessoa, MODOS_FICHA, CAMPOS_ARQUIVO_FICHA, COMPROVANTES_DINHEIRO_FICHA, CAMPOS_PROPOSTA_FICHA, DOCUMENTOS_RENDA, DICA_DOCUMENTOS, PJ2, casadoOuUniao, fichaComConjuge, PARTES_DOCUMENTOS_PF, separacaoTotal, documentosDoFiador, VAGAS_FIADOR_FICHA, fiadoresDaFicha, fichaAberta, fichaAbertaDoImovel, fichaSemContrato, devolucaoPendente, condicoesDaReservaAgora, condicoesDaReserva, prazoDosDocumentosTexto, valorDaReserva, retencaoDaReserva, reaberturaDaFicha, devolverReservaAte, fichaSemDocumentos, inicioPrazoApagarFicha, apagarFichaEsperaDevolucao, dataApagarDocumentosFicha, FICHA_FICA, fichaFica, fichasComDadosVencidos, fichasComDocumentosVencidos, FICAM_SEM_O_CONTRATO, relogiosDoContrato, leituraObrigatoria, relogiosObrigatorios, leituraDo, encerramentoDo, boletoDoSaldo, garantiaADevolverNaSaida, COMPROVANTE_SAIDA_DESDE, pastaDoBoletoPdf, pastaDoComprovantePagamento, GARANTIAS_DEPOSITADAS, podeRemoverComprovanteGarantia, titularidadeDevolvida, boletosParaReemitir, DOCUMENTOS_ENTRADA, campoArquivoDoc, campoPerdidoDoc, campoPerdidoPendente, campoParcialDoc, documentoPerdido, documentoParcial, contratoHerdado, renovacaoDoPrazo, fimRenovado, continuadoPor, fimDeVinculo, aditivoDaTroca, trocaAguardaAditivo, TABELAS_GARANTIA, CAMPOS_PAGAMENTO_GARANTIA, pagamentoDoAnterior, segurosPassadosAoHerdeiro, segurosAHerdar, garantiaAHerdar, LANCAMENTOS_GARANTIA_HERDADA, lancamentosNoAnterior, garantiaNova, devolucoesGarantiaDo, devolucoesDaTrocaDeTitular, devolucaoDaTrocaDeGarantia, garantiaDevolvidaNaTroca, devolucoesDeTrocaPendentes, garantiaHerdada, documentoFalta, textoParte, anterioresEncerrados, CONTAS_ENTRADA, ETAPAS_ENTRADA, rotinaRecente, companhiaCurtaDaConta, tamanhosVistos, COMPROVANTES_NO_CONTRATO, porDataAditivo, aditivosDo, aditivoPerdido, aditivosValidos, aditivosAguardando, diasAguardandoAssinatura, documentosAguardando, aditivosDeVencimento, porDataVistoria, vistoriasDo, ultimaVistoriaDoImovel, DIAS_ALERTA_NFSE, TIPOS_ALERTA, CORES_ALERTA, ENFASES_ALERTA, PADRAO_ALERTA, ESTILOS_ALERTA_PADRAO, ANTECEDENCIA_ALERTA, estiloAlerta, ordemGuardada, LIMITE_DESCRICAO_BOLETO, SITUACOES_BANCO, carteiraDaConta, centavosParaReais, reaisParaCentavos, configBanco, contasSoArquivo, contaSoArquivo, contasDoExtrato, contaBanco, limparId, contaPreMarcada, EMISSAO_EM_ANDAMENTO_MS, corta, encargosParaComparar, descontoLiberado, diasBaixaDaConta, valorNoBanco, pedidoNegativacaoC6, aguardandoCredito, emitidoNoBanco, boletosParaEmitir, vencidosSemEmissao, boletosDoMesSemEmissao, solicitacoesDo, MEIOS_NOTIFICACAO, NOTIFICACAO_ABERTA, notificacaoEmAberto, limiteNotificacao, notificacoesDo, MODELOS_ATRASO, ehNotificacaoAtraso, boletosEmAtraso, boletosDaNotificacao, numeroDaNotificacao, textoMultaNotificacao, multaSugerida, reformasDo, ganhosAirbnbDo, nfAirbnbDe, textoReservaAirbnb, imoveisAirbnb, vagoNoMes, aliquotaImpostos, TIPOS_DESPESA, despesasDo, ocupadoEm, NOMES_CONTAS, inquilinoPagaCondominio, ressarcimentosDo, TAXAS_CONDOMINIO, taxasCondominioUsadas, competenciaDoMesVencimento, mesVencimentoDaCompetencia, ressarcimentoConfirmado, ressarcimentosSemComprovante, textoCreditoRessarcimento, PAGINAS_FECHAMENTO, LINKS_FECHAMENTO, trocarMesesDaEtapa, trocarMesesDoTitulo, linkDeEtapaValido, MESES_FECHAMENTO_ATRASADO, competenciaDoReajuste, correcaoDoReajuste, cartaDoReajuste, CARTA_COM_BOLETO_CORRIGIDO_DESDE, DESTINOS_MOVIMENTACAO, contratoEncerrado, FAIXAS_ATRASO, reguaCobranca, passoDaRegua, parcelasDoAcordo, origensDoAcordo, nomeNoAcordo, IMPOSTOS, PRESUNCAO, LIMITE_ADICIONAL_IRPJ, LIMITE_LC224_TRIMESTRE, INICIO_LC224, trimestreDe, mesesDoTrimestre, mesDoPeriodoGuia, guiaDo, diaUtilAteh2, MINIMO_GUIA, guiasDoPeriodo, CONFIG_BANCO_FASE2, idPastaAno, idContador, decodificarIdContador, contaBancaria, apelidoDaConta, competenciaDoComprovante, pagosAquiAbertosNoBanco, textoDeBusca, assinaturaLembrete, DIAS_ADIAR_ALERTA, DIAS_CUIDANDO_ALERTA, chaveAlerta, alvoDoAlerta, mesmoAlvo, desligamentosOrfaos, TIPOS_ALERTA_DO_IMOVEL, PRAZO_CONTESTAR_SAIDA, prazoContestarSaida, mudarRegraSistema, voltarRegrasAoPadrao, contratosDoPerfil, TIPOS_REGISTRO_COBRANCA, registrosCobrancaDo, acordoDoBoleto, gastoDaCobranca, AVISOS_COBRANCA, textoDespesa;
   var init_regras = __esm({
     "docs/js/regras.js"() {
       init_alertas();
@@ -16574,6 +16594,7 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
       reformasDo = (d2, imovelId) => d2.reformas.filter((r) => r.imovel_id === imovelId).sort(maisRecentePrimeiro);
       ganhosAirbnbDo = (d2, imovelId) => (d2.ganhos_airbnb || []).filter((g) => g.imovel_id === imovelId).sort((a, b) => String(b.data_recebimento).localeCompare(String(a.data_recebimento)) || b.id - a.id);
       nfAirbnbDe = (d2, comp) => d2.avulsas.find((a) => a.airbnb_competencia === comp) || null;
+      textoReservaAirbnb = (g) => g && g.reserva_inicio ? `${dataBr(g.reserva_inicio)}${g.reserva_fim && g.reserva_fim !== g.reserva_inicio ? ` a ${dataBr(g.reserva_fim)}` : ""}` : "";
       imoveisAirbnb = (d2) => d2.imoveis.filter((i) => i.airbnb_ativo).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
       vagoNoMes = (d2, imovelId, comp) => contasPermitidas(d2, imovelId, comp).motivo === "vago";
       aliquotaImpostos = () => Math.round(IMPOSTOS.reduce((t, x) => t + x.aliquota, 0) * 100) / 100;
@@ -45042,13 +45063,15 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
     const sem = entradasAirbnbSemDestino(d(), mes);
     const fechada = !!m.numerada;
     const vagosSemChave = ordenar(d().imoveis, "nome").filter((i) => !i.airbnb_ativo && vagoNoMes(d(), i.id, competenciaDe(hoje3)));
-    const linha2 = (x) => {
-      const pode2 = opera() && x.vago && !fechada;
-      return `<tr><td><a href="#/imovel/${x.imovel.id}"><b>${esc(x.imovel.nome)}</b></a>${x.vago ? "" : `<br><span class="suave">não estava vago em ${compBr(mes)}</span>`}</td>
-      <td class="n nw">${x.lancado ? reais(x.lancado) : '<span class="suave">-</span>'}</td>
-      <td>${pode2 ? `<input name="valor_${x.imovel.id}" data-dinheiro inputmode="decimal" placeholder="0,00" style="width:130px" aria-label="Valor recebido de ${esc(x.imovel.nome)}">` : ""}</td>
-      <td>${pode2 ? `<input name="obs_${x.imovel.id}" placeholder="ex.: 3 reservas" aria-label="Observação de ${esc(x.imovel.nome)}">` : ""}</td></tr>`;
-    };
+    const podeLancar = linhas2.filter((x) => x.vago);
+    const linhaNova = (n) => `<tr data-linha-air="${n}">
+      <td>${podeLancar.length === 1 ? `<input type="hidden" name="imovel_${n}" value="${podeLancar[0].imovel.id}"><b>${esc(podeLancar[0].imovel.nome)}</b>` : `<select name="imovel_${n}" aria-label="Imóvel">${podeLancar.map((x) => `<option value="${x.imovel.id}">${esc(x.imovel.nome)}</option>`).join("")}</select>`}</td>
+      <td><input type="date" name="recebido_${n}" value="${hoje3}" max="${hoje3}" style="width:auto" aria-label="Recebido em"></td>
+      <td class="nw"><input type="date" name="de_${n}" style="width:auto" aria-label="Entrada da reserva"> a <input type="date" name="ate_${n}" style="width:auto" aria-label="Saída da reserva"></td>
+      <td><input name="valor_${n}" data-dinheiro inputmode="decimal" placeholder="0,00" style="width:120px" aria-label="Valor recebido"></td>
+      <td><input name="obs_${n}" placeholder="ex.: hóspede, plataforma" aria-label="Observação"></td></tr>`;
+    const resumo5 = (x) => `<tr><td><a href="#/imovel/${x.imovel.id}"><b>${esc(x.imovel.nome)}</b></a>${x.vago ? "" : ` <span class="suave">(não estava vago em ${compBr(mes)})</span>`}</td>
+      <td class="n nw">${x.lancado ? reais(x.lancado) : '<span class="suave">-</span>'}</td><td class="n">${x.ganhos.length || "-"}</td></tr>`;
     const lancados = m.ganhos.slice().sort((a, b) => String(b.data_recebimento).localeCompare(String(a.data_recebimento)) || b.id - a.id);
     return `${topoFinanceiro("airbnb")}
     <div class="cabecalho"><h2>Airbnb de ${compBr(mes)} <span class="suave">(mês de referência)</span></h2>
@@ -45056,17 +45079,39 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
       ${link(`#/airbnb?mes=${somarMeses(mes, 1)}`, `${compBr(somarMeses(mes, 1))} →`, "botao secundario")}</div></div>
     ${sem.length ? `<div class="alerta aviso">${plural(sem.length, "entrada")} do Airbnb no extrato de ${compBr(mes)} sem destino (${reais(sem.reduce((t, x) => t + x.valor, 0))}). Se o dinheiro já está no extrato, dê o destino lá (divide entre os imóveis e não lança duas vezes): ${link(`#/banco?mes=${mes}`, "abrir o extrato")}.</div>` : ""}
     ${fechada ? `<div class="alerta info">A NF do Airbnb de ${compBr(mes)} já foi numerada (nº ${esc(numeroFatura(m.numerada))}): lance no mês seguinte.</div>` : ""}
-    <div class="cartao">${linhas2.length ? `<form data-form="lancarAirbnbMes"><input type="hidden" name="mes" value="${mes}">
-      ${opera() && !fechada ? `<p><label>Recebido em</label> <input type="date" name="data_recebimento" value="${hoje3}" max="${hoje3}" style="width:auto">${atalhosData()}</p>` : ""}
-      <div class="rolagem"><table class="compacta"><tr><th>Imóvel</th><th class="n">Já lançado em ${compBr(mes)}</th><th>Valor recebido</th><th>Observação</th></tr>
-      ${linhas2.map(linha2).join("")}
-      <tr class="total"><td>Total do mês</td><td class="n nw">${reais(m.total)}</td><td colspan="2"></td></tr></table></div>
-      ${opera() && !fechada ? "<p><button>Lançar os valores preenchidos</button></p>" : ""}</form>` : `<p>Nenhum imóvel aparece aqui ainda. Na página de um imóvel vago, ligue a chave <b>"Aparece no Airbnb do mês"</b>.</p>`}
+    <div class="cartao">${linhas2.length ? `${opera() && !fechada && podeLancar.length ? `<form data-form="lancarAirbnbMes" data-linhas-air><input type="hidden" name="mes" value="${mes}">
+      <div class="rolagem"><table class="compacta"><tr><th>Imóvel</th><th>Recebido em</th><th>Reserva (entrada a saída)</th><th>Valor recebido</th><th>Observação</th></tr>
+      ${linhaNova(0)}</table></div>
+      <template data-modelo-air>${linhaNova("__N__")}</template>
+      <p><button>Lançar as linhas preenchidas</button> <span class="suave">Preencheu o valor, abre a próxima linha.</span></p></form>` : ""}
+      <div class="rolagem"><table class="compacta"><tr><th>Imóvel</th><th class="n">Lançado em ${compBr(mes)}</th><th class="n">Lançamentos</th></tr>
+      ${linhas2.map(resumo5).join("")}
+      <tr class="total"><td>Total do mês</td><td class="n nw">${reais(m.total)}</td><td class="n">${m.ganhos.length || ""}</td></tr></table></div>` : `<p>Nenhum imóvel aparece aqui ainda. Na página de um imóvel vago, ligue a chave <b>"Aparece no Airbnb do mês"</b>.</p>`}
       ${vagosSemChave.length && opera() ? `<p class="suave">Vagos sem a chave: ${vagosSemChave.map((i) => `${esc(i.nome)} ${botao("alternarAirbnb", "pôr aqui", { id: i.id, ligar: "1" }, "link-botao")}`).join(" · ")}</p>` : ""}
       <p class="suave">Linha em branco não é lançada. O valor vale para o mês de referência acima (${compBr(mes)}); a NF do Airbnb sai uma só por mês, com a soma de todos os imóveis (Financeiro → Visão geral, depois da virada do mês).</p></div>
-    <div class="cartao"><h2>Lançados em ${compBr(mes)}</h2><div class="rolagem"><table class="responsiva compacta"><tr><th>Imóvel</th><th>Recebido em</th><th class="n">Valor</th><th>Observação</th><th></th></tr>
-      ${lancados.map((g) => `<tr><td>${esc((buscar2("imoveis", g.imovel_id) || {}).nome || "?")}</td><td>${dataBr(g.data_recebimento)}</td><td class="n">${reais(g.valor)}</td><td>${esc(g.observacoes || "")}</td>
-        <td class="n">${opera() && !g.movimentacao_id && !fechada ? botao("excluir", "×", { tabela: "ganhos_airbnb", id: g.id }, "x-excluir", `Excluir o ganho do Airbnb de ${dataBr(g.data_recebimento)} (${reais(g.valor)})?`) : g.movimentacao_id ? '<span class="suave">extrato</span>' : ""}</td></tr>`).join("") || '<tr><td colspan="5" class="suave">Nenhum ganho lançado neste mês.</td></tr>'}</table></div></div>`;
+    <div class="cartao"><h2>Lançados em ${compBr(mes)}</h2><div class="rolagem"><table class="responsiva compacta"><tr><th>Imóvel</th><th>Recebido em</th><th>Reserva</th><th class="n">Valor</th><th>Observação</th><th></th></tr>
+      ${lancados.map((g) => `<tr><td>${esc((buscar2("imoveis", g.imovel_id) || {}).nome || "?")}</td><td>${dataBr(g.data_recebimento)}</td><td>${esc(textoReservaAirbnb(g)) || '<span class="suave">-</span>'}</td><td class="n">${reais(g.valor)}</td><td>${esc(g.observacoes || "")}</td>
+        <td class="n">${opera() && !g.movimentacao_id && !fechada ? botao("excluir", "×", { tabela: "ganhos_airbnb", id: g.id }, "x-excluir", `Excluir o ganho do Airbnb de ${dataBr(g.data_recebimento)} (${reais(g.valor)})?`) : g.movimentacao_id ? '<span class="suave">extrato</span>' : ""}</td></tr>`).join("") || '<tr><td colspan="6" class="suave">Nenhum ganho lançado neste mês.</td></tr>'}</table></div></div>`;
+  }
+  function ligarLinhasAirbnb(raiz) {
+    const form = raiz.querySelector("form[data-linhas-air]");
+    if (!form) return;
+    const tabela = form.querySelector("table");
+    const modelo = form.querySelector("template[data-modelo-air]");
+    form.addEventListener("input", (ev) => {
+      const tr = ev.target.closest("tr[data-linha-air]");
+      if (!tr || !ev.target.name || !ev.target.name.startsWith("valor_") || !ev.target.value.trim()) return;
+      const todas = [...tabela.querySelectorAll("tr[data-linha-air]")];
+      if (tr !== todas.at(-1)) return;
+      const n = Number(tr.dataset.linhaAir) + 1;
+      tabela.insertAdjacentHTML("beforeend", modelo.innerHTML.replaceAll("__N__", String(n)));
+      const nova = tabela.querySelector(`tr[data-linha-air="${n}"]`);
+      for (const k of ["imovel", "recebido"]) {
+        const de = tr.querySelector(`[name^="${k}_"]`);
+        const para = nova.querySelector(`[name^="${k}_"]`);
+        if (de && para && para.type !== "hidden") para.value = de.value;
+      }
+    });
   }
   function painelAirbnb(i, voltar2, todosAirbnb = false) {
     const hoje3 = hojeIso();
@@ -49279,13 +49324,16 @@ O valor recebido de cada um é este. Confirmar a baixa?`, { titulo: "Confira os 
         async lancarAirbnbMes(form) {
           const fd = new FormData(form);
           const mes = String(fd.get("mes") || "");
-          const data2 = String(fd.get("data_recebimento") || "");
-          if (!/^\d{4}-\d{2}-\d{2}$/.test(data2)) throw new ErroUsuario("Informe a data em que o dinheiro entrou.");
-          await confirmarAvisos([dataNoFuturo(data2, "A data do recebimento")].filter(Boolean));
-          const linhas2 = [...fd.keys()].filter((k) => k.startsWith("valor_") && String(fd.get(k)).trim()).map((k) => ({ imovel_id: Number(k.slice(6)), valor: centavos(fd.get(k)), observacoes: String(fd.get(`obs_${k.slice(6)}`) || "").trim() }));
+          const linhas2 = [...fd.keys()].filter((k) => k.startsWith("valor_") && String(fd.get(k)).trim()).map((k) => {
+            const n2 = k.slice(6);
+            const v = (c) => String(fd.get(`${c}_${n2}`) || "").trim();
+            return { imovel_id: Number(v("imovel")), valor: centavos(fd.get(k)), data_recebimento: v("recebido"), reserva_inicio: v("de") || null, reserva_fim: v("ate") || null, observacoes: v("obs") };
+          });
+          for (const l of linhas2) if (!/^\d{4}-\d{2}-\d{2}$/.test(l.data_recebimento)) throw new ErroUsuario("Informe o dia em que o dinheiro entrou em cada linha.");
+          await confirmarAvisos([...new Set(linhas2.map((l) => l.data_recebimento))].map((x) => dataNoFuturo(x, "A data do recebimento")).filter(Boolean));
           let n = [];
           await alterar((db) => {
-            n = lancarGanhosAirbnb(db, mes, data2, linhas2, login());
+            n = lancarGanhosAirbnb(db, mes, null, linhas2, login());
           });
           aviso(`${plural(n.length, "ganho do Airbnb lançado", "ganhos do Airbnb lançados")} em ${compBr(mes)}: ${reais(n.reduce((t, g) => t + g.valor, 0))}.`, "ok");
           await mostrar();
@@ -50074,6 +50122,7 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
           ligarRegua(raiz);
           ligarMensagem(raiz);
           ligarIndiceBancoCentral(raiz);
+          ligarLinhasAirbnb(raiz);
           ligarPagamento(raiz);
           if (raiz.querySelector("[data-nfse-pendente]")) parteAdiada("nfse").then((m) => m.conferirRespostas({ silencioso: true })).then((n) => n && mostrar()).catch(() => {
           });
