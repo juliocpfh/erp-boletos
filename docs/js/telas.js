@@ -35,6 +35,7 @@ import { conferirSoltosUmaVez, ligarPastaImpressao, telaArquivoImpresso, telaPas
 import { telaImovel } from './telas/imovel.js';
 import { telaReajustes } from './telas/reajustes.js';
 import { telaRessarcimentos } from './telas/ressarcimentos.js';
+import { telaDinheiroInquilinos, telaSimularSaida } from './telas/dinheiro-saida.js';
 import { alertasDaTela, carregarParte, parteAdiada } from './telas/comum.js';
 import * as G from './regua-email.js';
 import { avisoPrimeiraLogo, ligarEditorIcone } from './telas/icone.js';
@@ -489,6 +490,8 @@ export const TELAS = {
   inquilinos: (rota) => telaInquilinos(rota.q),
   comunicacoes: (rota) => telaComunicacoes(rota.q),
   ressarcimentos: (rota) => telaRessarcimentos(rota.q),
+  'dinheiro-inquilinos': () => telaDinheiroInquilinos(),
+  'simular-saida': (rota) => telaSimularSaida(rota.q),
   'envios-agendados': () => telaEnviosAgendados(),
   'aceite-contatos': (rota) => telaAceiteContatos(rota.q),
   ficha: (rota) => telaFicha(Number(rota.partes[1])),

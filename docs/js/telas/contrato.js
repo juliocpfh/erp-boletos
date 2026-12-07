@@ -6,6 +6,7 @@ import { siglaEmpresa } from './faturas.js';
 import { botaoDesistenciaContrato } from './fichas.js';
 import { caixaNotificacoes } from './notificacoes.js';
 import { caixaProvasContrato } from './cobranca-provas.js';
+import { caixaDinheiroParado } from './dinheiro-saida.js';
 import { janela, podeUsuario } from '../app.js';
 import * as C from '../calculos.js';
 import * as K from '../contratos.js';
@@ -384,7 +385,7 @@ function caixaSaida(c) {
     if (!opera()) return c.data_saida ? `<div class="cartao" id="saida"><h2>Saída em ${dataBr(c.data_saida)}</h2><p class="suave">Falta o cálculo final.</p></div>` : '';
     if (!c.data_saida) {
       const legado = c.ativo === false ? `<div class="alerta aviso">Inquilino marcado como inativo sem data de saída (antes desta mudança): informe a data de saída ou reative. ${botao('desfazerSaida', 'Reativar', { id: c.id }, 'secundario pequeno', 'Reativar o inquilino (volta a gerar boleto)?')}</div>` : '';
-      return `<div class="cartao" id="saida"><div class="cabecalho"><h2>Saída do inquilino</h2>${botao('informarSaida', 'Informar data de saída', { id: c.id }, 'botao')}</div>${legado}
+      return `<div class="cartao" id="saida"><div class="cabecalho"><h2>Saída do inquilino</h2><div class="acoes">${link(`#/simular-saida?contrato=${c.id}`, 'Simular a saída')} ${botao('informarSaida', 'Informar data de saída', { id: c.id }, 'botao')}</div></div>${legado}
         <p class="suave">1º quando o inquilino avisar: a data de saída (o boleto do último mês sai proporcional aos dias). 2º depois que ele sair: o cálculo final (garantia corrigida, débitos e leitura dos relógios, a mesma da vistoria de saída).</p></div>`;
     }
     const temVistoria = R.vistoriasDo(d(), c.id).some((v) => v.tipo === 'Saída');
@@ -1000,6 +1001,7 @@ export function telaContrato(c) {
     ${caixaDocumentos(c)}
     ${caixaArquivos('contrato', c.id, `Arquivos do inquilino · 📁 ${c.pasta || nomePastaContrato(c)}`, 'arquivos', 'Fichas cadastrais, Documentos de Identificação, Consulta Serasa, Contra Vistorias')}
     ${novo ? '' : contas}
+    ${caixaDinheiroParado(c)}
     ${caixaSaida(c)}
     ${caixaHistorico(`Histórico deste inquilino${historicoIds.size > 1 ? ' e dos contratos ligados' : ''}`, tabelaHistorico(ultimos((h) => historicoIds.has(h.contrato_id), 80)))}`;
 }
