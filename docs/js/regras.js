@@ -8332,12 +8332,20 @@ export function lancarGanhoAirbnb(d, imovelId, dados, usuario) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dados.data_recebimento || ''))) throw new C.ErroUsuario('Informe a data em que o dinheiro entrou.');
   if (!/^\d{4}-\d{2}$/.test(String(comp || ''))) throw new C.ErroUsuario('Informe o mês de referência.');
   if (!(dados.valor > 0)) throw new C.ErroUsuario(`${i.nome}: informe o valor recebido do Airbnb.`);
+  // período da reserva (pedido do dono, 07/12/2026: "referente a qual data reservada"); opcional, a saída não antes da entrada
+  const de = dados.reserva_inicio || null;
+  const ate = dados.reserva_fim || null;
+  for (const x of [de, ate]) if (x && !C.dataValida(x)) throw new C.ErroUsuario(`${i.nome}: confira as datas da reserva.`);
+  if (de && ate && ate < de) throw new C.ErroUsuario(`${i.nome}: a saída da reserva (${C.dataBr(ate)}) é antes da entrada (${C.dataBr(de)}).`);
   if (contasPermitidas(d, i.id, comp).motivo !== 'vago') throw new C.ErroUsuario(`${i.nome} não estava vago em ${C.compBr(comp)}: ganho do Airbnb só em imóvel vago.`);
   const m = airbnbDoMes(d, comp);
   if (m.numerada) throw new C.ErroUsuario(`A NF do Airbnb de ${C.compBr(comp)} já foi numerada (nº ${numeroFatura(m.numerada)}): lance no mês de referência seguinte.`);
   return inserir(d, 'ganhos_airbnb', { imovel_id: i.id, data_recebimento: dados.data_recebimento, competencia: comp, valor: dados.valor,
-    observacoes: String(dados.observacoes || '').trim(), movimentacao_id: dados.movimentacao_id || null }, usuario, `${i.nome}: Airbnb de ${C.compBr(comp)} (${C.reais(dados.valor)})`);
+    observacoes: String(dados.observacoes || '').trim(), movimentacao_id: dados.movimentacao_id || null, reserva_inicio: de, reserva_fim: ate },
+  usuario, `${i.nome}: Airbnb de ${C.compBr(comp)} (${C.reais(dados.valor)})${de ? `, reserva ${textoReservaAirbnb({ reserva_inicio: de, reserva_fim: ate })}` : ''}`);
 }
+/** Período da reserva de um ganho do Airbnb: "10/11/2026 a 13/11/2026" (ou só a entrada), '' sem datas. */
+export const textoReservaAirbnb = (g) => (g && g.reserva_inicio ? `${C.dataBr(g.reserva_inicio)}${g.reserva_fim && g.reserva_fim !== g.reserva_inicio ? ` a ${C.dataBr(g.reserva_fim)}` : ''}` : '');
 
 /**
  * Tela "Airbnb do mês" (pedido do dono, 07/12/2026): imóveis com a chave ligada (``imoveis.airbnb_ativo``, na página do imóvel),
@@ -8364,15 +8372,17 @@ export function linhasAirbnbDoMes(d, comp) {
 }
 
 /**
- * Lança de uma vez os ganhos do Airbnb de vários imóveis (tela "Airbnb do mês"). ``linhas``: [{ imovel_id, valor, observacoes }];
- * linha sem valor fica de fora. Ex.: 11/2026, recebido em 05/12: Casa 9 R$ 3.200,00 e Apto 12 R$ 2.150,00 → dois ganhos.
- * Algum com problema (não vago, NF do mês já numerada): nada é lançado.
+ * Lança de uma vez os ganhos do Airbnb (tela "Airbnb do mês"): uma linha por recebimento, várias do mesmo imóvel se for o caso.
+ * ``linhas``: [{ imovel_id, valor, data_recebimento, reserva_inicio, reserva_fim, observacoes }] (sem data, vale ``dataRecebimento``);
+ * linha sem valor fica de fora. Ex.: 11/2026: Casa 9 R$ 900,00 (reserva 03 a 06/11) e R$ 1.200,00 (reserva 20 a 24/11) → dois ganhos.
+ * Algum com problema (não vago, NF do mês já numerada, datas): nada é lançado.
  */
 export function lancarGanhosAirbnb(d, comp, dataRecebimento, linhas, usuario) {
   const com = (linhas || []).filter((x) => x && x.valor);
   if (!com.length) throw new C.ErroUsuario('Informe o valor recebido de pelo menos um imóvel.');
   for (const x of com) if (!(x.valor > 0)) throw new C.ErroUsuario(`${(buscar(d, 'imoveis', x.imovel_id) || {}).nome || 'Imóvel'}: o valor precisa ser maior que zero.`);
-  return com.map((x) => lancarGanhoAirbnb(d, Number(x.imovel_id), { data_recebimento: dataRecebimento, competencia: comp, valor: x.valor, observacoes: x.observacoes }, usuario));
+  return com.map((x) => lancarGanhoAirbnb(d, Number(x.imovel_id), { data_recebimento: x.data_recebimento || dataRecebimento, competencia: comp, valor: x.valor,
+    reserva_inicio: x.reserva_inicio || null, reserva_fim: x.reserva_fim || null, observacoes: x.observacoes }, usuario));
 }
 
 /**

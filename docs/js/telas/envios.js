@@ -251,13 +251,16 @@ export const FORMULARIOS = {
   async lancarAirbnbMes(form) {
     const fd = new FormData(form);
     const mes = String(fd.get('mes') || '');
-    const data = String(fd.get('data_recebimento') || '');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) throw new C.ErroUsuario('Informe a data em que o dinheiro entrou.');
-    await confirmarAvisos([dataNoFuturo(data, 'A data do recebimento')].filter(Boolean));
-    const linhas = [...fd.keys()].filter((k) => k.startsWith('valor_') && String(fd.get(k)).trim())
-      .map((k) => ({ imovel_id: Number(k.slice(6)), valor: C.centavos(fd.get(k)), observacoes: String(fd.get(`obs_${k.slice(6)}`) || '').trim() }));
+    // uma linha por recebimento (07/12/2026): imóvel, dia em que entrou, datas da reserva, valor e observação
+    const linhas = [...fd.keys()].filter((k) => k.startsWith('valor_') && String(fd.get(k)).trim()).map((k) => {
+      const n = k.slice(6);
+      const v = (c) => String(fd.get(`${c}_${n}`) || '').trim();
+      return { imovel_id: Number(v('imovel')), valor: C.centavos(fd.get(k)), data_recebimento: v('recebido'), reserva_inicio: v('de') || null, reserva_fim: v('ate') || null, observacoes: v('obs') };
+    });
+    for (const l of linhas) if (!/^\d{4}-\d{2}-\d{2}$/.test(l.data_recebimento)) throw new C.ErroUsuario('Informe o dia em que o dinheiro entrou em cada linha.');
+    await confirmarAvisos([...new Set(linhas.map((l) => l.data_recebimento))].map((x) => dataNoFuturo(x, 'A data do recebimento')).filter(Boolean));
     let n = [];
-    await alterar((db) => { n = R.lancarGanhosAirbnb(db, mes, data, linhas, login()); });
+    await alterar((db) => { n = R.lancarGanhosAirbnb(db, mes, null, linhas, login()); });
     aviso(`${C.plural(n.length, 'ganho do Airbnb lançado', 'ganhos do Airbnb lançados')} em ${compBr(mes)}: ${reais(n.reduce((t, g) => t + g.valor, 0))}.`, 'ok');
     await mostrar();
   },

@@ -38,6 +38,23 @@ test('Airbnb do mês: lança vários de uma vez; linha em branco fica de fora; e
   assert.deepEqual(R.linhasAirbnbDoMes(d, '2026-11').map((x) => [x.imovel.nome, x.lancado]), [['Apto 12', 215000], ['Casa 9', 320000]]);
 });
 
+test('Airbnb do mês: várias linhas do mesmo imóvel, cada uma com o dia em que entrou e as datas da reserva', () => {
+  const { d, casa } = base();
+  R.ligarAirbnbDoImovel(d, casa.id, true, 'j', '2026-12-07');
+  const g = R.lancarGanhosAirbnb(d, '2026-11', null, [
+    { imovel_id: casa.id, valor: 80000, data_recebimento: '2026-11-06', reserva_inicio: '2026-11-03', reserva_fim: '2026-11-05' },
+    { imovel_id: casa.id, valor: 120000, data_recebimento: '2026-11-20', reserva_inicio: '2026-11-15', reserva_fim: '2026-11-19', observacoes: 'Ana' },
+    { imovel_id: casa.id, valor: 30000, data_recebimento: '2026-11-28' },
+  ], 'j');
+  assert.equal(g.length, 3);
+  const lanc = R.airbnbDoMes(d, '2026-11').ganhos;
+  assert.deepEqual(lanc.map((x) => [x.data_recebimento, R.textoReservaAirbnb(x)]).sort(), [['2026-11-06', '03/11/2026 a 05/11/2026'], ['2026-11-20', '15/11/2026 a 19/11/2026'], ['2026-11-28', '']]);
+  assert.equal(R.airbnbDoMes(d, '2026-11').total, 230000);
+  // saída antes da entrada: nada é lançado
+  assert.throws(() => R.lancarGanhosAirbnb(d, '2026-11', null, [{ imovel_id: casa.id, valor: 1000, data_recebimento: '2026-11-28', reserva_inicio: '2026-11-10', reserva_fim: '2026-11-08' }], 'j'), /antes da entrada/);
+  assert.equal(R.airbnbDoMes(d, '2026-11').ganhos.length, 3);
+});
+
 test('fechamento: extratos e comprovantes, NF avulsa e Airbnb, nesta ordem, antes de numerar as NFs', () => {
   const { d, casa } = base();
   const chaves = (hoje) => R.etapasFechamento(d, '2026-11', hoje).map((e) => e.chave);

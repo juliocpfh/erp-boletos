@@ -17,12 +17,22 @@ export default [
         await t.esperarTexto('Lançar o Airbnb');
         await t.abrir('#/airbnb?mes=2026-11');
         t.conferir((await t.texto()).includes('Airbnb de 11/2026'), 'tela do Airbnb do mês', (await t.texto()).slice(0, 200));
-        await t.pagina.locator(`input[name=valor_${id}]`).fill('1500');
-        await t.pagina.locator('input[name=data_recebimento]').fill('2026-11-25');
-        await t.pagina.locator('form[data-form=lancarAirbnbMes] button', { hasText: 'Lançar os valores preenchidos' }).click();
-        await t.esperarTexto('1 ganho do Airbnb lançado em 11/2026: R$ 1.500,00', 15000);
-        const g = await t.app((A, x) => A.E.d.ganhos_airbnb.filter((y) => y.imovel_id === x && y.competencia === '2026-11').map((y) => y.valor), id);
-        t.conferir(JSON.stringify(g) === '[150000]', 'ganho gravado no imóvel', JSON.stringify(g));
+        // linhas (07/12): preencher o valor da 1ª abre a 2ª, que traz o imóvel e o "recebido em" de cima
+        const p = t.pagina;
+        await p.locator('[name=recebido_0]').fill('2026-11-10');
+        await p.locator('[name=de_0]').fill('2026-11-03');
+        await p.locator('[name=ate_0]').fill('2026-11-05');
+        await p.locator('[name=valor_0]').fill('1500');
+        await p.locator('[name=valor_1]').waitFor({ timeout: 5000 });
+        t.conferir(await p.locator('[name=recebido_1]').inputValue() === '2026-11-10', 'linha nova com o "recebido em" de cima', await p.locator('[name=recebido_1]').inputValue());
+        await p.locator('[name=recebido_1]').fill('2026-11-25');
+        await p.locator('[name=valor_1]').fill('700');
+        await p.locator('[name=valor_2]').waitFor({ timeout: 5000 });
+        await p.locator('form[data-form=lancarAirbnbMes] button', { hasText: 'Lançar as linhas preenchidas' }).click();
+        await t.esperarTexto('2 ganhos do Airbnb lançados em 11/2026: R$ 2.200,00', 15000);
+        const g = await t.app((A, x) => A.E.d.ganhos_airbnb.filter((y) => y.imovel_id === x && y.competencia === '2026-11').map((y) => [y.valor, y.data_recebimento, y.reserva_inicio, y.reserva_fim]).sort(), id);
+        t.conferir(JSON.stringify(g) === '[[150000,"2026-11-10","2026-11-03","2026-11-05"],[70000,"2026-11-25",null,null]]', 'duas linhas gravadas, a 1ª com a reserva', JSON.stringify(g));
+        t.conferir((await t.texto()).includes('03/11/2026 a 05/11/2026'), 'reserva na lista de lançados', '');
       } finally {
         if (t.lugar === 'computador') {
           await t.app(async (A, x) => {

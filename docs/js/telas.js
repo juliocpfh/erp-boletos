@@ -33,7 +33,7 @@ import { telaFaturas } from './telas/faturas.js';
 import { alertaFichas, ligarFichaOnline, telaFicha } from './telas/fichas.js';
 import { alertaInformeIr, telaModeloEmail, telaModelosEmail } from './telas/emails.js';
 import { cadastrosIncompletos, telaFechamento, telaPendencias } from './telas/fechamento.js';
-import { ligarGarantiasCorrigidas, telaContas, telaFinanceiro, telaGarantias, telaImpostos, telaInadimplencia, telaLiquido, telaResultados, telaAirbnbMes } from './telas/financeiro.js';
+import { ligarGarantiasCorrigidas, telaContas, telaFinanceiro, telaGarantias, telaImpostos, telaInadimplencia, telaLiquido, telaResultados, telaAirbnbMes, ligarLinhasAirbnb } from './telas/financeiro.js';
 import { conferirSoltosUmaVez, ligarPastaImpressao, telaArquivoImpresso, telaPastaFisica, telaPastaImpressao } from './telas/arquivo-impresso.js';
 import { telaImovel } from './telas/imovel.js';
 import { telaReajustes } from './telas/reajustes.js';
@@ -120,6 +120,7 @@ export const TELAS = {
     ligarRegua(raiz);
     ligarMensagem(raiz);
     ligarIndiceBancoCentral(raiz);
+    ligarLinhasAirbnb(raiz); // Airbnb do mês: preencher o valor abre a próxima linha
     ligarPagamento(raiz); // confirmação do pagamento: valor das datas digitadas e "Pago em dia" (pacote 100mil, melhorias 1 e 3)
     // NFS-e mandada ao governo: a resposta passa para a NF ao abrir a tela de NFs (sem segurar o desenho)
     if (raiz.querySelector('[data-nfse-pendente]')) parteAdiada('nfse').then((m) => m.conferirRespostas({ silencioso: true })).then((n) => n && mostrar()).catch(() => {});

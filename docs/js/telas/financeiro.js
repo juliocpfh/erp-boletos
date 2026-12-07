@@ -273,13 +273,18 @@ export function telaAirbnbMes(q) {
   const sem = R.entradasAirbnbSemDestino(d(), mes);
   const fechada = !!m.numerada;
   const vagosSemChave = ordenar(d().imoveis, 'nome').filter((i) => !i.airbnb_ativo && R.vagoNoMes(d(), i.id, C.competenciaDe(hoje)));
-  const linha = (x) => {
-    const pode = opera() && x.vago && !fechada;
-    return `<tr><td><a href="#/imovel/${x.imovel.id}"><b>${esc(x.imovel.nome)}</b></a>${x.vago ? '' : `<br><span class="suave">não estava vago em ${compBr(mes)}</span>`}</td>
-      <td class="n nw">${x.lancado ? reais(x.lancado) : '<span class="suave">-</span>'}</td>
-      <td>${pode ? `<input name="valor_${x.imovel.id}" data-dinheiro inputmode="decimal" placeholder="0,00" style="width:130px" aria-label="Valor recebido de ${esc(x.imovel.nome)}">` : ''}</td>
-      <td>${pode ? `<input name="obs_${x.imovel.id}" placeholder="ex.: 3 reservas" aria-label="Observação de ${esc(x.imovel.nome)}">` : ''}</td></tr>`;
-  };
+  // linhas de lançamento (07/12/2026): uma por recebimento, com o imóvel, o dia em que entrou, as datas da reserva, o valor e a
+  // observação; preencher o valor da última abre a próxima (ligarLinhasAirbnb). Só imóveis com a chave e vagos no mês.
+  const podeLancar = linhas.filter((x) => x.vago);
+  const linhaNova = (n) => `<tr data-linha-air="${n}">
+      <td>${podeLancar.length === 1 ? `<input type="hidden" name="imovel_${n}" value="${podeLancar[0].imovel.id}"><b>${esc(podeLancar[0].imovel.nome)}</b>`
+    : `<select name="imovel_${n}" aria-label="Imóvel">${podeLancar.map((x) => `<option value="${x.imovel.id}">${esc(x.imovel.nome)}</option>`).join('')}</select>`}</td>
+      <td><input type="date" name="recebido_${n}" value="${hoje}" max="${hoje}" style="width:auto" aria-label="Recebido em"></td>
+      <td class="nw"><input type="date" name="de_${n}" style="width:auto" aria-label="Entrada da reserva"> a <input type="date" name="ate_${n}" style="width:auto" aria-label="Saída da reserva"></td>
+      <td><input name="valor_${n}" data-dinheiro inputmode="decimal" placeholder="0,00" style="width:120px" aria-label="Valor recebido"></td>
+      <td><input name="obs_${n}" placeholder="ex.: hóspede, plataforma" aria-label="Observação"></td></tr>`;
+  const resumo = (x) => `<tr><td><a href="#/imovel/${x.imovel.id}"><b>${esc(x.imovel.nome)}</b></a>${x.vago ? '' : ` <span class="suave">(não estava vago em ${compBr(mes)})</span>`}</td>
+      <td class="n nw">${x.lancado ? reais(x.lancado) : '<span class="suave">-</span>'}</td><td class="n">${x.ganhos.length || '-'}</td></tr>`;
   const lancados = m.ganhos.slice().sort((a, b) => String(b.data_recebimento).localeCompare(String(a.data_recebimento)) || b.id - a.id);
   return `${topoFinanceiro('airbnb')}
     <div class="cabecalho"><h2>Airbnb de ${compBr(mes)} <span class="suave">(mês de referência)</span></h2>
@@ -287,19 +292,43 @@ export function telaAirbnbMes(q) {
       ${link(`#/airbnb?mes=${C.somarMeses(mes, 1)}`, `${compBr(C.somarMeses(mes, 1))} →`, 'botao secundario')}</div></div>
     ${sem.length ? `<div class="alerta aviso">${C.plural(sem.length, 'entrada')} do Airbnb no extrato de ${compBr(mes)} sem destino (${reais(sem.reduce((t, x) => t + x.valor, 0))}). Se o dinheiro já está no extrato, dê o destino lá (divide entre os imóveis e não lança duas vezes): ${link(`#/banco?mes=${mes}`, 'abrir o extrato')}.</div>` : ''}
     ${fechada ? `<div class="alerta info">A NF do Airbnb de ${compBr(mes)} já foi numerada (nº ${esc(R.numeroFatura(m.numerada))}): lance no mês seguinte.</div>` : ''}
-    <div class="cartao">${linhas.length ? `<form data-form="lancarAirbnbMes"><input type="hidden" name="mes" value="${mes}">
-      ${opera() && !fechada ? `<p><label>Recebido em</label> <input type="date" name="data_recebimento" value="${hoje}" max="${hoje}" style="width:auto">${F.atalhosData()}</p>` : ''}
-      <div class="rolagem"><table class="compacta"><tr><th>Imóvel</th><th class="n">Já lançado em ${compBr(mes)}</th><th>Valor recebido</th><th>Observação</th></tr>
-      ${linhas.map(linha).join('')}
-      <tr class="total"><td>Total do mês</td><td class="n nw">${reais(m.total)}</td><td colspan="2"></td></tr></table></div>
-      ${opera() && !fechada ? '<p><button>Lançar os valores preenchidos</button></p>' : ''}</form>`
+    <div class="cartao">${linhas.length ? `${opera() && !fechada && podeLancar.length ? `<form data-form="lancarAirbnbMes" data-linhas-air><input type="hidden" name="mes" value="${mes}">
+      <div class="rolagem"><table class="compacta"><tr><th>Imóvel</th><th>Recebido em</th><th>Reserva (entrada a saída)</th><th>Valor recebido</th><th>Observação</th></tr>
+      ${linhaNova(0)}</table></div>
+      <template data-modelo-air>${linhaNova('__N__')}</template>
+      <p><button>Lançar as linhas preenchidas</button> <span class="suave">Preencheu o valor, abre a próxima linha.</span></p></form>` : ''}
+      <div class="rolagem"><table class="compacta"><tr><th>Imóvel</th><th class="n">Lançado em ${compBr(mes)}</th><th class="n">Lançamentos</th></tr>
+      ${linhas.map(resumo).join('')}
+      <tr class="total"><td>Total do mês</td><td class="n nw">${reais(m.total)}</td><td class="n">${m.ganhos.length || ''}</td></tr></table></div>`
     : `<p>Nenhum imóvel aparece aqui ainda. Na página de um imóvel vago, ligue a chave <b>"Aparece no Airbnb do mês"</b>.</p>`}
       ${vagosSemChave.length && opera() ? `<p class="suave">Vagos sem a chave: ${vagosSemChave.map((i) => `${esc(i.nome)} ${botao('alternarAirbnb', 'pôr aqui', { id: i.id, ligar: '1' }, 'link-botao')}`).join(' · ')}</p>` : ''}
       <p class="suave">Linha em branco não é lançada. O valor vale para o mês de referência acima (${compBr(mes)}); a NF do Airbnb sai uma só por mês, com a soma de todos os imóveis (Financeiro → Visão geral, depois da virada do mês).</p></div>
-    <div class="cartao"><h2>Lançados em ${compBr(mes)}</h2><div class="rolagem"><table class="responsiva compacta"><tr><th>Imóvel</th><th>Recebido em</th><th class="n">Valor</th><th>Observação</th><th></th></tr>
-      ${lancados.map((g) => `<tr><td>${esc((buscar('imoveis', g.imovel_id) || {}).nome || '?')}</td><td>${dataBr(g.data_recebimento)}</td><td class="n">${reais(g.valor)}</td><td>${esc(g.observacoes || '')}</td>
+    <div class="cartao"><h2>Lançados em ${compBr(mes)}</h2><div class="rolagem"><table class="responsiva compacta"><tr><th>Imóvel</th><th>Recebido em</th><th>Reserva</th><th class="n">Valor</th><th>Observação</th><th></th></tr>
+      ${lancados.map((g) => `<tr><td>${esc((buscar('imoveis', g.imovel_id) || {}).nome || '?')}</td><td>${dataBr(g.data_recebimento)}</td><td>${esc(R.textoReservaAirbnb(g)) || '<span class="suave">-</span>'}</td><td class="n">${reais(g.valor)}</td><td>${esc(g.observacoes || '')}</td>
         <td class="n">${opera() && !g.movimentacao_id && !fechada ? botao('excluir', '×', { tabela: 'ganhos_airbnb', id: g.id }, 'x-excluir', `Excluir o ganho do Airbnb de ${dataBr(g.data_recebimento)} (${reais(g.valor)})?`) : g.movimentacao_id ? '<span class="suave">extrato</span>' : ''}</td></tr>`).join('')
-      || '<tr><td colspan="5" class="suave">Nenhum ganho lançado neste mês.</td></tr>'}</table></div></div>`;
+      || '<tr><td colspan="6" class="suave">Nenhum ganho lançado neste mês.</td></tr>'}</table></div></div>`;
+}
+
+/** Airbnb do mês: preencher o valor da última linha abre a próxima (o imóvel e o "recebido em" vêm da linha de cima). */
+export function ligarLinhasAirbnb(raiz) {
+  const form = raiz.querySelector('form[data-linhas-air]');
+  if (!form) return;
+  const tabela = form.querySelector('table');
+  const modelo = form.querySelector('template[data-modelo-air]');
+  form.addEventListener('input', (ev) => {
+    const tr = ev.target.closest('tr[data-linha-air]');
+    if (!tr || !ev.target.name || !ev.target.name.startsWith('valor_') || !ev.target.value.trim()) return;
+    const todas = [...tabela.querySelectorAll('tr[data-linha-air]')];
+    if (tr !== todas.at(-1)) return;
+    const n = Number(tr.dataset.linhaAir) + 1;
+    tabela.insertAdjacentHTML('beforeend', modelo.innerHTML.replaceAll('__N__', String(n)));
+    const nova = tabela.querySelector(`tr[data-linha-air="${n}"]`);
+    for (const k of ['imovel', 'recebido']) {
+      const de = tr.querySelector(`[name^="${k}_"]`);
+      const para = nova.querySelector(`[name^="${k}_"]`);
+      if (de && para && para.type !== 'hidden') para.value = de.value;
+    }
+  });
 }
 
 /** Quadro para lançar um ganho do Airbnb num imóvel vago, com os últimos lançamentos. */
