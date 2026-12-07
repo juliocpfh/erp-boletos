@@ -22,6 +22,9 @@ import { ACEITA_DOCUMENTOS, acertarNomesUmaVez, apagarDocumentosVencidosDasFicha
 import { telaAceiteContatos, telaComunicacoes } from './telas/comunicacoes.js';
 import { ligarMensagem } from './telas/mensagens.js';
 import { preencherAvisoAgendados, telaEnviosAgendados } from './telas/agendados.js';
+import { ligarRascunhoForm } from './rascunhos.js';
+import { telaHoje } from './telas/hoje.js';
+import { telaComprovanteRecebido } from './telas/compartilhado.js';
 import { calendarioDoPainel, SITUACOES_SOLICITACAO, telaBusca, telaInquilinos, telaIptu, telaSolicitacoes } from './telas/consultas.js';
 import { telaContrato, valorBonificado } from './telas/contrato.js';
 import { telaNotificacao, telaNotificacoes, telaNovaNotificacao } from './telas/notificacoes.js';
@@ -108,6 +111,7 @@ export const TELAS = {
   'pessoas-antigas': async () => (await parteAdiada('pessoa')).telaPessoasAntigas(),
 
   _ligarDesconto(raiz) {
+    ligarRascunhoForm(raiz); // primeiro: o recuperado já está nos campos quando o resto da tela se liga (campos que aparecem etc.)
     AJ.ligarAjuda(raiz);
     ligarCamposAutomaticos(raiz);
     ligarEditorIcone(raiz);
@@ -330,7 +334,7 @@ export const TELAS = {
     const porTipo = {};
     for (const a of alertas) porTipo[a.tipo] = (porTipo[a.tipo] || 0) + 1;
     const [tipoMais, qtdMais] = Object.entries(porTipo).sort((a, b) => b[1] - a[1])[0] || ['', 0];
-    return `${avisoPrimeiraLogo()}<div id="aviso-assinaturas"></div><div id="aviso-agendados"></div><div class="cabecalho"><h1>Painel</h1>${opera() ? `<div class="acoes">${link('#/cobrancas?filtro=abertos', 'Confirmar pagamento', 'botao')} ${link('#/cobrancas', 'Acompanhar boletos', 'botao secundario')}</div>` : ''}</div>
+    return `${avisoPrimeiraLogo()}<div id="aviso-assinaturas"></div><div id="aviso-agendados"></div><div class="cabecalho"><h1>Painel</h1><div class="acoes">${opera() ? `${link('#/cobrancas?filtro=abertos', 'Confirmar pagamento', 'botao')} ${link('#/cobrancas', 'Acompanhar boletos', 'botao secundario')} ` : ''}${link('#/hoje', 'Hoje', 'botao secundario')}</div></div>
       ${primeirosPassos()}
       <div class="numeros">
         ${n(d().imoveis.length, 'imóveis', '#/imoveis')}
@@ -480,6 +484,8 @@ export const TELAS = {
   },
 
   pendencias: () => telaPendencias(),
+  hoje: () => telaHoje(),
+  'comprovante-recebido': (rota) => telaComprovanteRecebido(rota.q),
   'modelo-contrato': (rota) => telaModelo(rota),
   'documento-gerar': (rota) => telaGerarDocumento(rota),
   empresas: (rota) => levarAoEnderecoNovo('empresas', rota.q) || telaEmpresas(),

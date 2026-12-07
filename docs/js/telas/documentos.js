@@ -1,7 +1,7 @@
 // Documentos gerados: impressão, contrato por modelo, vistoria (e o modelo de vistoria), recibo de chaves, termo aditivo,
 // modelos de contrato, PDF/Word e logo.
 import { botaoEmail } from './emails.js';
-import { alterar, bibliotecasPdf, E, login, podeUsuario } from '../app.js';
+import { alterar, bibliotecasPdf, E, login, podeCompartilharArquivo, podeUsuario } from '../app.js';
 import * as S from '../armazenamento.js';
 import * as AS from '../assinatura.js';
 import * as C from '../calculos.js';
@@ -23,7 +23,8 @@ import { caixaAssinaturaDoc } from './assinatura-documentos.js';
 export async function telaImprimir(rota) {
   const tipo = rota.partes[1];
   // "Baixar PDF" da página: o que está em ``seletor``, com o nome do arquivo
-  const voltar = (pdf = null) => `<div class="acoes nao-imprimir" style="margin:12px 0"><button data-acao="imprimir">Imprimir</button>${pdf ? botao('baixarPdfTela', 'Baixar PDF', pdf, 'secundario') : ''}<button class="secundario" data-acao="voltar">Voltar</button></div>`;
+  // "Compartilhar PDF" (celular que manda arquivo pelo WhatsApp, e-mail…: melhoria 31): o mesmo PDF, pela lista do aparelho
+  const voltar = (pdf = null) => `<div class="acoes nao-imprimir" style="margin:12px 0"><button data-acao="imprimir">Imprimir</button>${pdf ? botao('baixarPdfTela', 'Baixar PDF', pdf, 'secundario') : ''}${pdf && podeCompartilharArquivo() ? botao('compartilharPdfTela', '📤 Compartilhar PDF', pdf, 'secundario') : ''}<button class="secundario" data-acao="voltar">Voltar</button></div>`;
   if (tipo === 'carta') {
     const c = buscar('contratos', rota.q.contrato);
     if (!c) return naoEncontrado('Inquilino não encontrado', '#/inquilinos', 'Ver os inquilinos');

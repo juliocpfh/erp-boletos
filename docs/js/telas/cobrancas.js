@@ -8,6 +8,7 @@ import { esc } from '../formularios.js';
 import * as R from '../regras.js';
 import { filaRegua } from '../regua-email.js';
 import { botoesMesC6, caixaBancoC6, resumoBancoLinha } from './banco-c6.js';
+import { podeCompartilharArquivo } from '../app.js';
 import { ACEITA_DOCUMENTOS, arquivoSumiu, botao, buscar, d, endereco, etiqueta, item, link, memoria, multaJurosTexto, opera } from './comum.js';
 import { ultimoEnvio } from './emails.js';
 import { AVISO_CONTROLE, seloControle, situacaoBoleto } from './contrato.js';
@@ -512,6 +513,29 @@ function seloPdfEmail(cb, envios) {
   return pdf || mail ? `<br>${[pdf, mail].filter(Boolean).join(' ')}` : '';
 }
 
+/** Comprovante do pagamento mandado pelo inquilino (recebido pelo Compartilhar do celular, melhoria 32): abrir e tirar. */
+function comprovantePagamentoHtml(cb) {
+  if (!cb.comprovante_pagamento) return '';
+  const pasta = R.pastaDoComprovantePagamento(cb);
+  if (arquivoSumiu('contrato', pasta, cb.comprovante_pagamento)) return `<p class="alerta aviso">O comprovante ${esc(cb.comprovante_pagamento)} sumiu da pasta.</p>`;
+  return `<p class="acoes"><a href="#" class="botao secundario pequeno" data-acao="abrirArquivo" data-escopo="contrato" data-id="${pasta}" data-nome="${esc(cb.comprovante_pagamento)}">📎 Comprovante mandado pelo inquilino</a>
+    ${opera() ? botao('removerComprovantePagamento', 'Tirar', { id: cb.id }, 'secundario mini', `Tirar o comprovante "${cb.comprovante_pagamento}" deste boleto? O arquivo é apagado da pasta (o pagamento não muda).`) : ''}
+    ${cb.data_pagamento ? '' : '<span class="suave">Confira o valor e o nome de quem pagou e confirme abaixo.</span>'}</p>`;
+}
+
+/**
+ * Texto que acompanha o PDF do boleto no Compartilhar do celular (melhoria 31). Ex.: "Boleto do aluguel de 12/2026 (Apto 604),
+ * vencimento 05/12/2026: R$ 1.350,00 até o vencimento (depois do vencimento, R$ 1.500,00 mais multa e juros)."
+ */
+export function textoDoBoletoParaMandar(cb, c) {
+  const t = R.totais(cb);
+  const imovel = c ? (buscar('imoveis', c.imovel_id) || {}).nome : '';
+  const qual = R.ehComplementoCaucao(cb) ? 'Boleto do complemento da caução' : R.ehSaldoSaida(cb) ? 'Boleto do saldo da saída' : R.ehParcelaAcordo(cb) ? `Boleto do acordo ${cb.acordo_parcela || ''}`.trim() : `Boleto do aluguel de ${compBr(cb.competencia)}`;
+  const valor = t.a_pagar_pontual && t.a_pagar_pontual < t.a_pagar_sem_desconto
+    ? `${reais(t.a_pagar_pontual)} até o vencimento (depois do vencimento, ${reais(t.a_pagar_sem_desconto)} mais multa e juros)` : reais(t.a_pagar_sem_desconto);
+  return `${qual}${imovel ? ` (${imovel})` : ''}, vencimento ${dataBr(cb.vencimento)}: ${valor}.`;
+}
+
 /**
  * Boleto emitido à mão no banco (pedido do dono em 2026-11-24, enquanto a API do C6 não sai): anexar o PDF que o banco gerou
  * (abrir, trocar, tirar) e mandar ao inquilino por e-mail, com o descritivo, o mês, o vencimento e os valores.
@@ -526,6 +550,7 @@ function caixaPdfBanco(cb) {
   const anexo = !cb.boleto_pdf ? `<p class="suave">Ainda sem o PDF. Emita o boleto no banco com os dados abaixo, baixe o PDF e anexe aqui.</p><p class="acoes">${escolher('📎 Anexar o PDF do boleto', 'botao')}</p>`
     : sumiu ? `<p class="alerta aviso">O arquivo ${esc(cb.boleto_pdf)} sumiu da pasta: anexe de novo.</p><p class="acoes">${escolher('📎 Anexar de novo', 'botao')}</p>`
     : `<p class="acoes"><a href="#" class="botao secundario" data-acao="abrirArquivo" data-escopo="contrato" data-id="${pasta}" data-nome="${esc(cb.boleto_pdf)}" title="${esc(cb.boleto_pdf)}">📎 Abrir o PDF do boleto</a>
+        ${podeCompartilharArquivo() ? botao('compartilharBoletoPdf', '📤 Compartilhar o PDF (WhatsApp…)', { id: cb.id }, 'secundario') : ''}
         ${escolher('Trocar o PDF')}
         ${opera() ? botao('removerBoletoPdf', 'Tirar o PDF', { id: cb.id }, 'secundario', `Tirar o PDF "${cb.boleto_pdf}" deste boleto? O arquivo é apagado da pasta (o boleto continua).`) : ''}</p>
       ${mudou ? `<p class="alerta aviso">O boleto mudou depois que o PDF foi anexado: ${esc(mudou)}. Emita de novo no banco e troque o PDF.</p>` : ''}`;
@@ -592,7 +617,7 @@ export function telaCobranca(cb) {
   const irmas = R.parcelasIrmasDoComplemento(d(), cb).filter((x) => !x.data_pagamento);
   return `<div class="nao-imprimir"><p class="suave"><a href="${esc(volta ? volta.url : `#/cobrancas?comp=${cb.competencia}`)}">← ${esc(volta ? volta.titulo : `Boletos de ${compBr(cb.competencia)}`)}</a> · <a href="#/contrato/${c.id}">${esc(c.inquilino_nome)}</a></p>
     <div class="cabecalho"><h1>Boleto ${R.ehComplementoCaucao(cb) ? 'do complemento da caução' : R.ehSaldoSaida(cb) ? 'do saldo da saída' : R.ehParcelaAcordo(cb) ? `do acordo ${esc(cb.acordo_parcela || '')}` : compBr(cb.competencia)} ${situacaoBoleto(cb, C.hojeIso())}</h1><div class="acoes">
-      <button class="secundario" data-acao="imprimir">Imprimir demonstrativo</button>${botao('baixarPdfTela', 'Baixar PDF', { seletor: '.demonstrativo', nome: nomeArquivoDoc(R.ehComplementoCaucao(cb) ? 'Demonstrativo complemento caução' : 'Demonstrativo boleto', c, cb.competencia) }, 'secundario')}
+      <button class="secundario" data-acao="imprimir">Imprimir demonstrativo</button>${botao('baixarPdfTela', 'Baixar PDF', { seletor: '.demonstrativo', nome: nomeArquivoDoc(R.ehComplementoCaucao(cb) ? 'Demonstrativo complemento caução' : 'Demonstrativo boleto', c, cb.competencia) }, 'secundario')}${podeCompartilharArquivo() ? botao('compartilharPdfTela', '📤 Compartilhar PDF', { seletor: '.demonstrativo', nome: nomeArquivoDoc(R.ehComplementoCaucao(cb) ? 'Demonstrativo complemento caução' : 'Demonstrativo boleto', c, cb.competencia), texto: `Demonstrativo: ${textoDoBoletoParaMandar(cb, c)}` }, 'secundario') : ''}
       ${opera() && !cb.data_pagamento && !R.emAcordo(cb) && !R.ehParcelaAcordo(cb) ? `${R.ehComplementoCaucao(cb) || R.ehSaldoSaida(cb) ? '' : link(`#/editar/cobrancas/${cb.id}`, 'Alterar valores', 'botao secundario')} ${botao('excluir', 'Excluir', { tabela: 'cobrancas', id: cb.id }, 'perigo', cb.boleto_pdf ? 'Este boleto foi emitido à mão no banco (PDF anexado) e continua valendo lá: cancele no banco antes. Excluir o boleto do sistema (o PDF sai junto)?' : irmas.length ? `Excluir este boleto? ${C.plural(irmas.length, 'A outra parcela', 'As outras parcelas')} do complemento da caução em aberto ${irmas.length === 1 ? 'sai junto' : 'saem juntas'} e o complemento volta a "Caução a completar" (tela Reajustes), para gerar de novo.` : 'Excluir este boleto?')}` : ''}</div></div>
     ${cb.editado_manual && !cb.data_pagamento ? `<div class="alerta ${R.divergenciasDoManual(d(), cb).length ? 'aviso' : 'info'}">${avisoDoManual(cb)} ${opera() ? botao('recalcularBoleto', 'Voltar a calcular pelo cadastro', { id: cb.id }, 'secundario pequeno', 'Recalcular este boleto pelo cadastro? Os valores digitados à mão serão substituídos (o ajuste do mês fica).') : ''}</div>` : ''}</div>
     ${R.geraNf(c) ? '' : `<div class="alerta controle nao-imprimir"><b>Boleto de controle.</b> Este inquilino ${AVISO_CONTROLE}</div>`}
@@ -600,7 +625,7 @@ export function telaCobranca(cb) {
     ${caixaDescontoGarantia(cb)}
     ${caixaAcordo(cb)}
     ${demonstrativo(cb)}
-    <div class="nao-imprimir">${caixaAjuste(cb)}<div class="cartao" id="pagamento"><h2>Pagamento</h2>${diferencaHtml(cb)}
+    <div class="nao-imprimir">${caixaAjuste(cb)}<div class="cartao" id="pagamento"><h2>Pagamento</h2>${comprovantePagamentoHtml(cb)}${diferencaHtml(cb)}
       ${!cb.data_pagamento && memoria.pagamentoDivergente && memoria.pagamentoDivergente.id === cb.id ? formNfDivergente(cb, memoria.pagamentoDivergente) : cb.data_pagamento ? `<div class="grade">${item('Pago em', dataBr(cb.data_pagamento))}${item('Situação', `${esc(cb.situacao)}${cb.dias_atraso ? ` (${C.plural(cb.dias_atraso, 'dia')})` : ''}`)}
         ${R.semMultaJuros(cb) ? '' : `${item(`Multa (${pct(cb.multa_percentual)})`, reais(cb.multa))}${item(`Juros (${pct(cb.juros_mensal_percentual)} ao mês)`, reais(cb.juros))}`}
         ${item('Valor recebido', reais(cb.valor_pago))}${R.ehComplementoCaucao(cb) || !R.geraNf(c) ? '' : item('Valor da nota fiscal', `<span class="maior">${reais(cb.valor_nf)}</span>${cb.nf_manual ? ` ${etiqueta('digitado à mão', 'aviso')}` : ''}`)}</div>

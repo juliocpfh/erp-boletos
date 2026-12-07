@@ -11,6 +11,7 @@ import * as F from '../formularios.js';
 import { esc } from '../formularios.js';
 import * as NT from '../notificacoes.js';
 import * as R from '../regras.js';
+import { chaveRascunho } from '../rascunhos.js';
 import { linkComprovante, nomeComprovante } from './cadastros.js';
 import { ACEITA_DOCUMENTOS, alterarApagandoAnexos, botao, buscar, d, etiqueta, item, link, naoEncontrado, opera, pastaDoEscopo } from './comum.js';
 import { atalhosComunicacoes } from './comunicacoes.js';
@@ -117,6 +118,8 @@ export function telaNovaNotificacao(q = {}) {
   const pronto = c ? (remontar ? NT.textoDoModelo(d(), c, dados, tema) : { assunto: edicao.assunto, texto: edicao.texto, clausula: edicao.clausula }) : null;
   const limite = R.limiteNotificacao(dados.data, dados.prazo_dias);
   const feriados = feriadosNoPrazo(dados.data, limite);
+  // o texto mexido fica guardado no aparelho até salvar (melhoria 40); "Montar o texto" de novo descarta o guardado
+  const rascunho = c ? esc(chaveRascunho('notificacao', c.id, edicao ? edicao.id : 'nova', ant ? ant.id : '')) : '';
   const avisoAtraso = 'Aluguel em atraso: o texto lista os boletos vencidos em aberto na data da notificação, com a multa e os juros do contrato contados até essa data. <b>Não há multa contratual</b> (a multa do atraso já está no boleto, e duas multas pelo mesmo atraso não podem). A baixa é automática quando os boletos, ou o acordo que os substituir, forem pagos.';
   const titulo = ant ? `${R.numeroDaNotificacao(d(), ant) + 1}ª notificação sobre o mesmo assunto` : edicao ? 'Rascunho da notificação' : 'Nova notificação ao inquilino';
   const volta = edicao ? `#/notificacao/${edicao.id}` : ant ? `#/notificacao/${ant.id}` : c ? `#/contrato/${c.id}?ir=notificacoes` : '#/notificacoes';
@@ -125,7 +128,7 @@ export function telaNovaNotificacao(q = {}) {
     ${ant ? `<div class="alerta info">Reitera a notificação de <b>${dataBr(ant.data)}</b> (${esc(ant.assunto)}), com prazo até ${dataBr(ant.data_limite)}. Ao marcar o envio desta, a anterior fica "Reiterada"; ${R.ehNotificacaoAtraso(ant) ? 'o texto lista os boletos dela ainda em aberto, com a multa e os juros de hoje (sem multa contratual).' : 'a multa pode ser gerada em qualquer uma já vencida.'}</div>` : ''}
     ${NT.modeloNotificacao(tema) && NT.modeloNotificacao(tema).atraso ? `<div class="alerta info">${avisoAtraso}</div>` : ''}
     ${c && NT.modeloNotificacao(tema) && NT.modeloNotificacao(tema).atraso ? avisosDosBoletos(c, dados.data, { anterior: ant, propria: edicao }).map((a) => `<div class="alerta aviso">${a}</div>`).join('') : ''}
-    <form class="cartao formulario" data-form="ir" data-ir="notificacao-nova">
+    <form class="cartao formulario" data-form="ir" data-ir="notificacao-nova"${rascunho ? ` data-rascunho-apaga="${rascunho}"` : ''}>
       <h2>1. Inquilino, assunto e prazo</h2>
       ${edicao ? `<input type="hidden" name="id" value="${edicao.id}">` : ''}${ant && !edicao ? `<input type="hidden" name="anterior" value="${ant.id}">` : ''}
       <div class="grade">
@@ -138,7 +141,7 @@ export function telaNovaNotificacao(q = {}) {
       <p class="suave">Data limite: <b>${dataBr(limite)}</b> (${dados.prazo_dias} dias úteis contados de ${dataBr(dados.data)}, sem sábado, domingo${feriados.length ? ` e o(s) feriado(s) ${feriados.join(', ')}` : ' e feriado'}).</p>
       <div class="acoes"><button class="secundario">${c ? 'Montar o texto de novo' : 'Montar o texto'}</button></div>
       ${edicao ? '<p class="suave">Montar de novo troca o texto pelo do modelo (as mudanças feitas à mão se perdem).</p>' : ''}</form>
-    ${c ? `<form class="cartao formulario" data-form="salvarNotificacao">
+    ${c ? `<form class="cartao formulario" data-form="salvarNotificacao" data-rascunho-form="${rascunho}">
       <h2>2. Texto da notificação</h2>
       <input type="hidden" name="contrato" value="${c.id}"><input type="hidden" name="tema" value="${esc(tema)}"><input type="hidden" name="data" value="${dados.data}">
       <input type="hidden" name="prazo" value="${dados.prazo_dias}">${edicao ? `<input type="hidden" name="id" value="${edicao.id}">` : ''}${ant ? `<input type="hidden" name="anterior" value="${ant.id}">` : ''}

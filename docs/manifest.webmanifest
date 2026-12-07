@@ -6,6 +6,12 @@
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "share_target": {
+    "action": "./__compartilhar",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": { "title": "titulo", "text": "texto", "files": [{ "name": "arquivo", "accept": ["application/pdf", "image/jpeg", "image/png", "image/webp", ".pdf", ".jpg", ".jpeg", ".png"] }] }
+  },
   "background_color": "#f4f5f7",
   "theme_color": "#1e3a8a",
   "icons": [

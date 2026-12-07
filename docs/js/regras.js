@@ -4702,6 +4702,27 @@ export function boletoPdfDesatualizado(cb) {
   return dif.join('; ');
 }
 
+/** Pasta (contrato) em que está o comprovante do pagamento do boleto: a do contrato em que foi anexado. */
+export const pastaDoComprovantePagamento = (cb) => cb.comprovante_pagamento_contrato || cb.contrato_id;
+
+/**
+ * Comprovante do pagamento mandado pelo inquilino (melhoria 32, 07/12/2026: recebido pelo "Compartilhar" do celular), ligado ao
+ * boleto. Só anexa: o pagamento continua sendo confirmado pela pessoa no formulário do boleto. Com ``arquivo`` null, tira o
+ * anexo (o arquivo é apagado por quem chama, alterarApagandoAnexos).
+ */
+export function anexarComprovantePagamento(d, id, arquivo, usuario) {
+  const cb = buscar(d, 'cobrancas', id);
+  if (!cb) throw new C.ErroUsuario('Este boleto não existe mais (pode ter sido excluído por outra pessoa). Atualize a página.');
+  const c = buscar(d, 'contratos', cb.contrato_id);
+  const quem = `${c ? c.inquilino_nome : 'boleto'}: boleto de ${C.compBr(cb.competencia)}`;
+  if (!arquivo) {
+    if (!cb.comprovante_pagamento) throw new C.ErroUsuario('Este boleto não tem comprovante anexado.');
+    return atualizar(d, 'cobrancas', cb.id, { comprovante_pagamento: null, comprovante_pagamento_contrato: null }, usuario, `${quem}, comprovante do pagamento tirado (${cb.comprovante_pagamento})`);
+  }
+  return atualizar(d, 'cobrancas', cb.id, { comprovante_pagamento: arquivo, comprovante_pagamento_contrato: cb.contrato_id }, usuario,
+    `${quem}, comprovante do pagamento ${cb.comprovante_pagamento ? 'trocado' : 'anexado'} (${arquivo})`);
+}
+
 /** Caução e depósito de garantia: campos da data efetivamente paga e do comprovante. */
 export const GARANTIAS_DEPOSITADAS = {
   caucao: { nome: 'caução', pago: 'caucao_pago_em', comprovante: 'comprovante_caucao', arquivo: 'caucao' },
@@ -6511,6 +6532,7 @@ export function arquivosReferenciados(d) {
   for (const x of d.cobranca_registros || []) for (const nome of x.arquivos || []) usa('contrato', x.contrato_id, nome);
   // PDF do boleto emitido à mão no banco (2026-11-24): na pasta do inquilino em que foi anexado (a troca de titular muda o contrato_id)
   for (const cb of d.cobrancas || []) usa('contrato', pastaDoBoletoPdf(cb), cb.boleto_pdf);
+  for (const cb of d.cobrancas || []) usa('contrato', pastaDoComprovantePagamento(cb), cb.comprovante_pagamento); // comprovante recebido (07/12/2026)
   for (const v of d.vistorias) for (const nome of Object.values(v.fotos || {})) usa('contrato', v.contrato_id, nome);
   for (const s of d.seguros) for (const nome of [s.arquivo_apolice, ...(s.outros_arquivos || [])]) usa('seguro', s.contrato_id, nome);
   for (const f of d.fichas || []) for (const k of CAMPOS_ARQUIVO_FICHA) usa('ficha', f.id, f[k]);
@@ -6586,6 +6608,7 @@ export function rotulosDosArquivos(d) {
     poe('contrato', n.contrato_id, n.comprovante_baixa, `comprovante da baixa da notificação de ${C.dataBr(n.data)}${n.resolvida_em ? ` (resolvida em ${C.dataBr(n.resolvida_em)})` : ''}`);
   }
   for (const cb of d.cobrancas || []) poe('contrato', pastaDoBoletoPdf(cb), cb.boleto_pdf, `PDF do boleto emitido no banco (${C.compBr(cb.competencia)}, vence ${C.dataBr(cb.vencimento)})`);
+  for (const cb of d.cobrancas || []) poe('contrato', pastaDoComprovantePagamento(cb), cb.comprovante_pagamento, `comprovante do pagamento do boleto de ${C.compBr(cb.competencia)} (vence ${C.dataBr(cb.vencimento)})`);
   for (const x of d.cobranca_registros || []) for (const nome of x.arquivos || []) poe('contrato', x.contrato_id, nome, `prova da cobrança: ${String(x.tipo || '').toLowerCase()} de ${C.dataBr(x.data)}`);
   for (const x of d.cartas_reajuste || []) poe('aditivos', x.contrato_id, x.arquivo, `carta de reajuste de ${C.compBr(x.competencia)} (enviada em ${C.dataBr(x.enviada_em)})`);
   for (const v of d.vistorias) for (const nome of Object.values(v.fotos || {})) poe('contrato', v.contrato_id, nome, `foto da vistoria de ${String(v.tipo || '').toLowerCase()} (${C.dataBr(v.data)})`);

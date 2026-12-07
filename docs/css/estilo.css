@@ -503,6 +503,11 @@ input.doc-invalido { border-color: var(--perigo); }
 .caixa-historico summary { cursor: pointer; }
 .caixa-historico[open] summary { margin-bottom: 10px; }
 .resumo-painel .simbolos { display: grid; grid-template-columns: auto auto; justify-content: center; gap: 2px 14px; font-size: 16px; font-weight: 700; margin: 4px 0 8px; }
+/* Tela "Hoje" (#/hoje, telas/hoje.js): um boleto ou compromisso por bloco, botões fáceis de tocar */
+.lista-hoje { list-style: none; margin: 0; padding: 0; }
+.lista-hoje .item-hoje { padding: 10px 0; border-bottom: 1px solid var(--borda); line-height: 1.5; }
+.lista-hoje .item-hoje:last-child { border-bottom: none; }
+.lista-hoje .acoes { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 th.centro, td.centro { text-align: center; }
 .indices-compacta { margin-top: 8px; width: auto; }
 .indices-compacta th, .indices-compacta td { padding: 3px 14px 3px 0; }
