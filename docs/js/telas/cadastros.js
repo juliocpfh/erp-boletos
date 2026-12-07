@@ -326,7 +326,16 @@ function sugestoesMultaSaida(c) {
   const usar = (valor, tipo) => ` <button type="button" class="secundario pequeno" data-usar-multa data-contrato="${c.id}" data-tipo="${tipo}" data-valor="${valor}" data-texto="${esc(R.linhaDaMultaSaida(d(), c, tipo))}">Usar ${esc(reais(valor))}</button>`;
   const deixar = ' <span class="suave">(não some as duas: vale só a maior)</span>';
   if (m) {
-    linhas.push(`<li><b>Saída antes do fim do contrato (${esc(dataBr(m.fim))})</b>: ${esc(reais(m.valor))} (3 aluguéis de ${esc(reais(m.aluguel))}, proporcional aos ${m.restam} de ${m.total} dias que faltavam${m.herdado ? `, contados desde o início do contrato original, em ${esc(dataBr(m.inicio))}: na troca de titular o prazo não recomeça` : ''}; confira a cláusula no contrato assinado). A lei dispensa esta multa se o inquilino foi transferido pelo empregador e avisou com 30 dias (Lei 8.245/91, art. 4º): nesse caso, deixe de fora e anote o motivo na descrição.${vale === 'antecipada' ? usar(m.valor, 'antecipada') : deixar}</li>`);
+    // renovado com prazo (decisão do dono de 07/12/2026, regra multa_saida_base_renovacao): a conta é sobre o prazo da renovação
+    const base = m.renovacao ? `, contados do prazo da renovação, de ${esc(dataBr(m.inicio))} a ${esc(dataBr(m.fim))}`
+      : m.herdado ? `, contados desde o início do contrato original, em ${esc(dataBr(m.inicio))}: na troca de titular o prazo não recomeça` : '';
+    // a dispensa por transferência do empregador é só para pessoa física empregada (Lei 8.245/91, art. 4º, parágrafo único)
+    const dispensa = c.inquilino_tipo === 'Pessoa jurídica (empresa)'
+      ? ' Inquilino empresa: a dispensa por transferência do empregador (Lei 8.245/91, art. 4º) não vale, é só para pessoa física empregada.'
+      : ' A lei dispensa esta multa se o inquilino (pessoa física) foi transferido pelo empregador para outra cidade e avisou com 30 dias (Lei 8.245/91, art. 4º): nesse caso, deixe de fora e anote o motivo na descrição.';
+    linhas.push(`<li><b>Saída antes do fim do contrato (${esc(dataBr(m.fim))})</b>: ${esc(reais(m.valor))} (3 aluguéis de ${esc(reais(m.aluguel))}, proporcional aos ${m.restam} de ${m.total} dias que faltavam${base}; confira a cláusula no contrato assinado).${dispensa}${vale === 'antecipada' ? usar(m.valor, 'antecipada') : deixar}</li>`);
+    const fiador = m.renovacao && R.temFiador(c) ? R.avisoFiadorDaRenovacao(d(), c, m.renovacao) : '';
+    if (fiador) linhas.push(`<li data-aviso-fiador-renovacao>${esc(fiador)}</li>`);
   }
   if (a) {
     const conta = a.modo === 'mes_inteiro' ? `1 mês de ${reais(a.mes)}` : `${reais(a.mes)} × ${a.faltaram}/${R.DIAS_AVISO_SAIDA} dias que faltaram`;

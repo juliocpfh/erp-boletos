@@ -173,6 +173,8 @@ export function conferirRenovacao(dados, r, q) {
   const out = [dataNoPassado(dados.nova_vigencia_fim, 'A nova data de término')];
   const atual = c ? R.aluguelAtual(d(), c) : 0;
   if (dados.novo_valor > 0 && diferencaGrande(dados.novo_valor, atual)) out.push(`Novo aluguel de ${reais(dados.novo_valor)} está ${pctDif(dados.novo_valor, atual)} do aluguel atual (${reais(atual)}). Os boletos em aberto são refeitos com ele e sai um termo aditivo.`);
+  // renovação com prazo novo (07/12/2026): o fiador precisa assinar (Súmula 214 do STJ); contrato de temporada que passa de 90 dias
+  if (!r && c && dados.tipo === 'Renovado com nova data de término') out.push(...R.avisosDaRenovacao(d(), c, dados));
   return out.filter(Boolean);
 }
 
