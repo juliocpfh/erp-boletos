@@ -122,7 +122,7 @@ Sua ficha para o imóvel da {imovel} foi aprovada. Confira os dados do contrato:
 - Prazo: {prazo}
 Se algo estiver errado, responda antes de prepararmos o contrato.
 
-Próximos passos: contrato para assinar em até 2 dias úteis[se fiador] (o fiador e o cônjuge dele também assinam)[fim][se dinheiro], {deposito_garantia}[se valor_deposito] de {valor_deposito}[fim][fim][se seguro_fianca], apólice do seguro fiança[fim], nossa assinatura e entrega das chaves com a vistoria.
+Próximos passos: contrato para assinar em até 2 dias úteis[se fiador] (o fiador[se fiador_casado] e o cônjuge dele também assinam[senão] também assina[fim])[fim][se dinheiro], {deposito_garantia}[se valor_deposito] de {valor_deposito}[fim][fim][se seguro_fianca], apólice do seguro fiança[fim], nossa assinatura e entrega das chaves com a vistoria.
 
 [se reserva]A reserva de {reserva} será descontada do primeiro boleto. [fim]O imóvel só pode ser ocupado depois do contrato assinado por todos e da entrega das chaves.`,
   },
@@ -161,6 +161,8 @@ Os documentos da análise serão apagados, conforme a LGPD (Lei 13.709/2018).`,
     anexos: 'Contrato (PDF)', prontos: ['digital:contrato'], // assinado digitalmente pela empresa, quando houver (2026-11-24)
     // sem o contrato o e-mail não faz sentido: o "Enviar agora" recusa e não fica registrado como enviado (simulação de 24/11)
     anexoObrigatorio: true,
+    // pacote 100mil (melhoria 25): o anexo obrigatório é conferido pelo tipo (o PDF do contrato, não a ficha anexada por engano)
+    anexoTipo: { rotulo: 'o PDF do contrato', nome: 'contrato' },
     perguntas: [['prazo_assinatura', 'Devolver assinado até', 'data']],
     texto: `Olá, {nome},
 
@@ -173,7 +175,7 @@ Segue o contrato de locação do imóvel da {imovel}. Pontos principais:
 [fim]- Este e-mail é o meio oficial de comunicação (boletos e avisos)
 
 COMO SEGUIR
-1. Assine e devolva por este e-mail até {prazo_assinatura}[se fiador] (o fiador e o cônjuge dele também assinam)[fim]
+1. Assine e devolva por este e-mail até {prazo_assinatura}[se fiador] (o fiador[se fiador_casado] e o cônjuge dele também assinam[senão] também assina[fim])[fim]
 [se dinheiro]2. [se caucao]Deposite a caução[senão]Faça o depósito de garantia[fim] de {valor_deposito} e mande o comprovante:
 {conta_deposito}
 [se caucao]A caução fica na poupança e volta corrigida no fim, descontados os débitos (Lei 8.245/91, art. 38).
@@ -223,7 +225,7 @@ LEMBRETES
 
 Como combinado, o aluguel do imóvel da {imovel} passa de {valor_anterior} para {valor_novo} a partir de {novo_inicio}[se novo_bonificacao] ({novo_bonificado} até o vencimento)[fim]. O resto do contrato não muda.
 
-Segue o termo aditivo: assine e devolva até {prazo_assinatura}[se fiador], com a assinatura do fiador e do cônjuge dele (sem ela, a fiança não cobre o novo valor)[fim]. Sua assinatura é o aceite do novo valor. Depois mandamos a via assinada por todos.[se caucao]
+Segue o termo aditivo: assine e devolva até {prazo_assinatura}[se fiador], com a assinatura do fiador[se fiador_casado] e do cônjuge dele[fim] (sem ela, a fiança não cobre o novo valor)[fim]. Sua assinatura é o aceite do novo valor. Depois mandamos a via assinada por todos.[se caucao]
 
 A caução acompanha o novo valor: o boleto da diferença chega separado.[fim]`,
   },
@@ -489,6 +491,10 @@ export const ATUALIZACOES_EMAIL = [
   ['saida_aviso', '{tipo_deposito} corrigida menos', '{garantia_acerto} menos'],
   ['saida_aviso', 'no acerto final. Se for transferência pelo seu empregador, avise: a lei dispensa a multa (Lei 8.245/91, art. 4º).',
     'no acerto final.[se não pj] Se for transferência pelo seu empregador, avise: a lei dispensa a multa (Lei 8.245/91, art. 4º).[fim]'],
+  // pacote 100mil (melhoria 24): o cônjuge do fiador só quando o fiador é casado ou vive em união estável
+  ['ficha_aprovada', 'contrato para assinar em até 2 dias úteis[se fiador] (o fiador e o cônjuge dele também assinam)[fim]', 'contrato para assinar em até 2 dias úteis[se fiador] (o fiador[se fiador_casado] e o cônjuge dele também assinam[senão] também assina[fim])[fim]'],
+  ['contrato_assinar', '1. Assine e devolva por este e-mail até {prazo_assinatura}[se fiador] (o fiador e o cônjuge dele também assinam)[fim]', '1. Assine e devolva por este e-mail até {prazo_assinatura}[se fiador] (o fiador[se fiador_casado] e o cônjuge dele também assinam[senão] também assina[fim])[fim]'],
+  ['novo_valor', '[se fiador], com a assinatura do fiador e do cônjuge dele (sem ela, a fiança não cobre o novo valor)[fim]', '[se fiador], com a assinatura do fiador[se fiador_casado] e do cônjuge dele[fim] (sem ela, a fiança não cobre o novo valor)[fim]'],
   ['saida_vistoria', 'descontado da {tipo_deposito}', 'descontado {da_garantia}'],
   ['saida_chaves', 'descontado da {tipo_deposito}', 'descontado {da_garantia}'],
 ];
@@ -498,6 +504,18 @@ export function atualizarTextoEmail(chave, texto) {
   let t = String(texto ?? '');
   for (const [k, antigo, novo, feito] of ATUALIZACOES_EMAIL) if (k === chave && t.includes(antigo) && !(feito && t.includes(feito))) t = t.split(antigo).join(novo);
   return t;
+}
+
+/**
+ * O anexo obrigatório é do tipo certo? (pacote 100mil, melhoria 25). ``nomes``: os nomes dos arquivos que vão. Sem
+ * ``anexoTipo`` no modelo, qualquer arquivo serve. Ex.: contrato_assinar com "Contrato locação Casa 3 - Maria - 2026.pdf"
+ * (baixado em "Baixar PDF" ou da fila da assinatura) → true; só com "ficha-cadastral.pdf" → false.
+ */
+export function anexoDoTipo(modelo, nomes = []) {
+  const t = modelo && modelo.anexoTipo;
+  if (!t) return true;
+  const limpo = (n) => String(n || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  return nomes.some((n) => /\.pdf$/.test(limpo(n)) && limpo(n).includes(t.nome));
 }
 
 /** Modelo de e-mail em uso: o gravado (Sistema → Comunicação E-mail → Modelos de e-mail) ou o padrão. */

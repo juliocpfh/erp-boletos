@@ -14,7 +14,7 @@ import * as MS from '../mensagens.js';
 import * as R from '../regras.js';
 import { botao, buscar, d, etiqueta, link, naoEncontrado, opera } from './comum.js';
 import { logoReduzida } from './comunicacoes.js';
-import { avisoForaDoHorario, perguntarQuando } from './horario.js';
+import { avisoForaDoHorario, linkWhatsapp, perguntarQuando } from './horario.js';
 
 const SO_CONSULTA = 'Seu usuário só consulta: não pode enviar mensagens.';
 const SO_NUVEM_EMAIL = 'O e-mail direto só sai no sistema pela internet (nuvem), com o Gmail da empresa ligado. Aqui, use o WhatsApp.';
@@ -242,7 +242,7 @@ async function filaWhatsapp(msgId, fila) {
     const resp = await janela({
       titulo: `WhatsApp ${i + 1} de ${fila.length}: ${p.nome}${CM.PAPEIS[x.tipo] ? ` (${CM.PAPEIS[x.tipo]})` : ''}`, sim: i + 1 < fila.length ? 'Próximo' : 'Terminar', nao: 'Parar',
       html: `${avisoForaDoHorario()}<p><textarea rows="6" readonly data-texto style="width:100%">${esc(t.whatsapp)}</textarea></p>
-        <p class="acoes">${tel ? `<a class="botao pequeno" target="_blank" rel="noopener noreferrer" href="https://wa.me/${tel}" data-zap>Copiar e abrir o WhatsApp (${esc(CM.telefoneBr(p.telefone))})</a>` : '<span class="suave">Sem celular no cadastro: copie e mande de outro jeito.</span>'}
+        <p class="acoes">${tel ? linkWhatsapp(tel, { dado: 'data-zap', rotulo: `Copiar e abrir o WhatsApp (${CM.telefoneBr(p.telefone)})` }) : '<span class="suave">Sem celular no cadastro: copie e mande de outro jeito.</span>'}
         <button type="button" class="secundario pequeno" data-copiar>Copiar a mensagem</button></p>
         <p class="suave">No WhatsApp, cole a mensagem (segure e escolha Colar) e envie. Depois volte aqui e toque em "${i + 1 < fila.length ? 'Próximo' : 'Terminar'}".</p>`,
       ligar: (dlg) => {

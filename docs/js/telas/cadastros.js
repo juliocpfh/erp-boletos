@@ -580,6 +580,8 @@ export const CADASTROS = {
       inquilino_tipo: r.inquilino_tipo || 'Pessoa física', prazo_meses: R.prazoDoContrato(d(), r),
       aluguel_bonificado: r.bonificacao === false ? null : inicialBonificado(r),
       vencimento_reserva: R.mesVencimentoDaCompetencia(r, r.reserva_competencia), vencimento_carencia: R.mesVencimentoDaCompetencia(r, r.carencia_inicio),
+      // multa e juros obrigatórios (pacote 100mil, melhoria 23): em branco no contrato antigo, a tela mostra o que já vale (o padrão)
+      multa_percentual: C.multaDoContrato(r), juros_mensal_percentual: C.jurosDoContrato(r),
       ...Object.fromEntries(R.fiadoresDoContrato(d(), r.id).flatMap((f, k) => F.CAMPOS_FIADOR.map((x) => [`fiador${k + 1}_${x.nome}`, f[x.nome] ?? null]))) }),
     conferir: conferirContrato,
     aviso: (r, q) => (!r && q && fichaDoNovoContrato(q) ? avisoDaFicha(fichaDoNovoContrato(q))
@@ -606,6 +608,7 @@ export const CADASTROS = {
       if (herdado) {
         const fonte = r || { ...anteriorHerdado, ...R.condicoesDoContrato(d(), anteriorHerdado, dados.data_entrada) };
         for (const k of CAMPOS_VALORES_HERDADOS) {
+          delete erros[k]; // travados com o valor do contrato anterior: multa e juros em branco lá continuam em branco (vale o padrão)
           if (['aluguel_bonificado', 'comprovante_reserva'].includes(k)) continue;
           dados[k] = ['bonificacao', 'cobranca_mes_seguinte'].includes(k) ? fonte[k] !== false : fonte[k] ?? null;
         }

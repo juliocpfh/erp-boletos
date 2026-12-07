@@ -22,7 +22,7 @@ import { ACOES_PENDENCIAS } from './fechamento.js';
 import { ACOES_TERMO } from './termo-reserva.js';
 import { ACOES_EMAILS } from './emails.js';
 import { agendarEmail, emailLigado, enviarEmail } from '../gmail.js';
-import { avisoForaDoHorario, perguntarQuando } from './horario.js';
+import { avisoForaDoHorario, enderecoWhatsapp, perguntarQuando } from './horario.js';
 import { htmlSaude } from './banco-c6.js';
 import { ANEXOS_COM_X, CADASTROS, nomeComprovante } from './cadastros.js';
 import { CAMPOS_PESSOA_FORM, apagarRascunhoVistoria, guardarRascunhoVistoria, indicesMensaisFci, rascunhosDeVistoria } from './campos.js';
@@ -32,6 +32,7 @@ import { ACOES_ICONE } from './icone.js';
 import { alertasAbertos } from './comum.js';
 import { ACOES_PASTA } from './arquivo-impresso.js';
 import { ACOES_NOTIFICACOES } from './notificacoes.js';
+import * as NT from '../notificacoes.js';
 import { ACOES_PROVAS, caixaCobrancaHtml, escolhaDaCobranca } from './cobranca-provas.js';
 import { ACOES_COMUNICACOES } from './comunicacoes.js';
 import { ACOES_MENSAGENS } from './mensagens.js';
@@ -708,6 +709,12 @@ function documentoDaTela() {
 
 /** Contrato ou termo das chaves baixado ou impresso: marca "gerar" na rotina de entrada do inquilino (uma vez, com a data de hoje). */
 async function marcarGeradoNaRotina(tipo, m) {
+  // contrato gerado (pacote 100mil, melhoria 26): guarda os números das cláusulas, citados depois nas notificações
+  if (tipo === 'contrato' && m && m.c && opera() && !R.documentoEntrada(d(), m.c, 'doc_contrato_em')) {
+    const [, q] = documentoDaTela();
+    const novo = { data: q.data || m.c.vigencia_inicio || C.hojeIso(), modelo: m.modelo ? m.modelo.id : null, numeros: NT.numerosDasClausulas(m.blocos) };
+    if (JSON.stringify(m.c.clausulas_contrato || null) !== JSON.stringify(novo)) await alterar((db) => NT.guardarClausulas(db, m.c.id, { blocos: m.blocos, modelo: novo.modelo, data: novo.data }, login()));
+  }
   const chave = { contrato: 'contrato_gerado', chaves: 'chaves_gerado' }[tipo];
   if (!chave || !m || !m.c || !opera() || (m.c.rotina_entrada || {})[chave]) return;
   await alterar((db) => R.marcarGeradoNaRotina(db, m.c.id, chave, login()));
@@ -722,7 +729,7 @@ function janelaMensagem(titulo, l, topo = '') {
         <p><label>Assunto</label><input name="assunto" value="${esc(l.assunto)}"></p>
         <p><label>Mensagem</label><textarea name="texto" rows="11" style="width:100%;font-family:inherit">${esc(l.texto)}</textarea></p>
         <div class="acoes"><a class="botao" data-enviar="email" href="#" target="_blank" rel="noopener">✉ Abrir e-mail${l.email ? ` para ${esc(l.email)}` : ' (sem e-mail no cadastro)'}</a>
-          <a class="botao secundario" data-enviar="whatsapp" href="#" target="_blank" rel="noopener">WhatsApp${tel ? '' : ' (sem telefone)'}</a>
+          <a class="botao secundario" data-enviar="whatsapp" data-whatsapp href="#" target="_blank" rel="noopener">WhatsApp${tel ? '' : ' (sem telefone)'}</a>
           <button type="button" class="secundario" data-copiar-lembrete>Copiar texto</button></div>`,
       ligar(dlg) {
         // sem o botão Cancelar (nao: ''): a janela não o cria. Antes, esconder o que não existe dava erro ("setting 'hidden'")
@@ -733,7 +740,7 @@ function janelaMensagem(titulo, l, topo = '') {
         const zap = dlg.querySelector('[data-enviar=whatsapp]');
         const atualizar = () => {
           email.href = `mailto:${encodeURIComponent(l.email)}?subject=${encodeURIComponent(assunto.value)}&body=${encodeURIComponent(texto.value)}`;
-          zap.href = tel ? `https://wa.me/${tel}?text=${encodeURIComponent(texto.value)}` : '#';
+          zap.href = tel ? enderecoWhatsapp(tel, texto.value) : '#';
         };
         assunto.addEventListener('input', atualizar);
         texto.addEventListener('input', atualizar);

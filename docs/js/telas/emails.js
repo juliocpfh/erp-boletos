@@ -10,7 +10,7 @@ import { anexosProntos, avisoBoletoPdfDesatualizado, dadosDoEmail, informesPende
 import { esc } from '../formularios.js';
 import { agendarEmail, desconectarGmail, emailLigado, enderecoParaConectar, enviarEmail, situacaoGmail } from '../gmail.js';
 import { avisoForaDoHorario, perguntarQuando } from './horario.js';
-import { MODELOS_EMAIL, modeloEmail, montarEmail } from '../modelos-email.js';
+import { anexoDoTipo, MODELOS_EMAIL, modeloEmail, montarEmail } from '../modelos-email.js';
 import * as R from '../regras.js';
 import { ACEITA_DOCUMENTOS, arquivoSumiu, botao, buscar, d, etiqueta, link, naoEncontrado, opera, pastaDoEscopo } from './comum.js';
 import { pdfDoRecibo } from './documentos.js';
@@ -275,6 +275,11 @@ async function janelaEmail(chave, alvo) {
     } catch (erro) { aviso(`Não consegui preparar os anexos: ${erro.message}`, 'erro'); return; }
     // e-mail que só existe para levar o arquivo (contrato para assinar): sem ele, não sai e não fica registrado
     if (!arquivos.length && modelo.anexoObrigatorio) { avisar(`Falta anexar: ${modelo.anexos}. Escolha o arquivo em "${prontos.length ? 'Outros anexos' : 'Anexos'}" e clique de novo. Nada foi enviado.`, 'aviso'); return; }
+    // conferido pelo tipo (pacote 100mil, melhoria 25): ex.: o "Contrato para assinar" só sai com o PDF do contrato
+    if (modelo.anexoObrigatorio && !anexoDoTipo(modelo, arquivos.map((a) => a.nome))) {
+      avisar(`Nenhum anexo é ${modelo.anexoTipo.rotulo}: ${arquivos.map((a) => a.nome).join(', ')}. Baixe o PDF na página do contrato ("Baixar PDF", o nome começa com "Contrato") ou use o assinado da fila e anexe de novo. Nada foi enviado.`, 'aviso');
+      return;
+    }
     // o que merece destaque na pergunta: texto que fala em anexo sem nenhum arquivo, e notificação sem a assinatura
     const alertas = [];
     if (!arquivos.length && modelo.anexos) alertas.push(`ATENÇÃO: o texto fala em anexo (${modelo.anexos}), mas nenhum arquivo vai junto. Anexe em "${prontos.length ? 'Outros anexos' : 'Anexos'}" antes de enviar.`);
@@ -449,7 +454,7 @@ const AJUDA = `<div class="cartao"><h2>Como escrever</h2>
   Nos e-mails da régua de cobrança, também os do boleto: {boleto_referente}, {vencimento_boleto}, {limite_pagamento}, {valor_em_dia}, {valor_cheio}, {multa_pct}, {juros_pct}, {valor_hoje}, {multa_hoje}, {juros_hoje}, {dias_atraso}, {data_hoje}, {pix}, {linha_digitavel}, {competencia_boleto} (mês de competência) e {descricao_boleto} (o descritivo do boleto) (condições nao_util, bonificacao_boleto, pix, linha_digitavel, multa_juros).
   Com a 1ª letra maiúscula ({Nome}) sai com maiúscula; todo em maiúsculas ({NOME}), em maiúsculas.</p>
   <p><b>[se condição]</b> texto <b>[senão]</b> outro <b>[fim]</b>: pj, caucao, deposito, dinheiro (caução ou depósito), fiador, seguro_fianca, sem_garantia, tem_garantia, contas, iptu, seguro_incendio,
-  bonificacao, reserva, saida_antecipada, devolver, cobrar, garantia_depositada (caução ou depósito já registrado), inclusos, iptu_valor, seguro_valor, link, link_fiador, varios_fiadores,
+  bonificacao, reserva, saida_antecipada, devolver, cobrar, garantia_depositada (caução ou depósito já registrado), inclusos, iptu_valor, seguro_valor, link, link_fiador, varios_fiadores, fiador_casado (algum fiador casado ou em união estável),
   novo_bonificacao (termo do novo valor), reiteracao e vence_hoje (notificação). Também "[se não pj]". Qualquer campo serve de condição: "[se valor_deposito]" sai só quando o campo tem valor.</p>
   <p class="suave">O fecho ("Agradecemos e ficamos à disposição em caso de dúvidas." e a assinatura) entra sozinho no fim de todo e-mail.</p></div>`;
 

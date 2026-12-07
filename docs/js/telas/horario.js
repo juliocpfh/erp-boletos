@@ -2,16 +2,44 @@
 // "Agendar para <próximo horário comercial>" (já marcado) ou "Enviar agora mesmo". O agendado sai sozinho pela nuvem
 // (gmail.js agendarEmail → nuvem/agendados.mjs). Sem a nuvem, a opção de agendar aparece desligada, com a explicação.
 // O WhatsApp e o "Abrir no Gmail" só mostram o aviso (avisoForaDoHorario): não dá para agendar o que sai por fora.
-import { janela } from '../app.js';
+import { aviso, janela } from '../app.js';
 import * as C from '../calculos.js';
 import { esc } from '../formularios.js';
 import { podeAgendar } from '../gmail.js';
 
-/** Aviso (HTML) para a janela do WhatsApp ou do Gmail, ou '' no horário comercial. */
-export function avisoForaDoHorario(agora = new Date()) {
+/** Texto do aviso de fora do horário, ou '' no horário comercial. */
+export function textoForaDoHorario(agora = new Date()) {
   const h = C.horarioComercialAgora(agora);
   if (h.dentro) return '';
-  return `<p class="alerta aviso" data-fora-do-horario>Agora é fora do horário comercial (${esc(C.textoHorarioComercial())}). O comum é falar com o inquilino só no horário: o próximo é ${esc(h.rotulo)}.</p>`;
+  return `Agora é fora do horário comercial (${C.textoHorarioComercial()}). O comum é falar com o inquilino só no horário: o próximo é ${h.rotulo}.`;
+}
+
+/** Aviso (HTML) para a janela do WhatsApp ou do Gmail, ou '' no horário comercial. */
+export function avisoForaDoHorario(agora = new Date()) {
+  const t = textoForaDoHorario(agora);
+  return t ? `<p class="alerta aviso" data-fora-do-horario>${esc(t)}</p>` : '';
+}
+
+/**
+ * Peça única do WhatsApp ao inquilino ou fiador (pacote 100mil, melhoria 29): todo link para o WhatsApp sai daqui
+ * (`tests/pacote-melhorias-documentos.test.mjs`, teste 29, barra "wa.me" em outro arquivo). Fora do horário comercial, o clique mostra o aviso
+ * (avisa, não proíbe), salvo quando a janela em volta já mostra (avisoForaDoHorario). Ex.: "5541999998888" → wa.me/5541999998888.
+ */
+export const enderecoWhatsapp = (tel, texto = '') => `https://wa.me/${tel}${texto ? `?text=${encodeURIComponent(texto)}` : ''}`;
+
+/** Link (HTML) do WhatsApp: ``rotulo``, ``classe`` e ``dado`` (atributo para a tela achar o botão, ex.: 'data-zap'). */
+export function linkWhatsapp(tel, { rotulo = 'Copiar e abrir o WhatsApp', classe = 'botao pequeno', dado = '', texto = '' } = {}) {
+  return `<a class="${esc(classe)}" target="_blank" rel="noopener noreferrer" href="${esc(enderecoWhatsapp(tel, texto))}" data-whatsapp${dado ? ` ${dado}` : ''}>${esc(rotulo)}</a>`;
+}
+
+// o aviso no clique de qualquer link do WhatsApp (os da peça acima e o de acoes.js, que troca o texto no endereço)
+if (typeof document !== 'undefined') {
+  document.addEventListener('click', (ev) => {
+    const a = ev.target && ev.target.closest ? ev.target.closest('a[data-whatsapp]') : null;
+    if (!a || a.closest('dialog')?.querySelector('[data-fora-do-horario]')) return;
+    const t = textoForaDoHorario();
+    if (t) aviso(t, 'aviso');
+  }, true);
 }
 
 /**

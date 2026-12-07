@@ -4,6 +4,8 @@
 // Caso novo: acrescente em montarBanco() e devolva o código em `ids`; o roteiro da tela lê `kit.ids.<nome>`.
 import { camposDeSenha } from '../../docs/js/auth.js';
 import * as C from '../../docs/js/calculos.js';
+import * as K from '../../docs/js/contratos.js';
+import * as DL from '../../docs/js/documentos-locacao.js';
 import * as NT from '../../docs/js/notificacoes.js';
 import * as R from '../../docs/js/regras.js';
 
@@ -209,6 +211,13 @@ export function montarBanco() {
     R.informarSaida(d, olga.id, HOJE, u, HOJE);
     R.recalcularCobrancas(d, (cb) => cb.contrato_id === olga.id, u);
     Object.assign(ids, { olga: olga.id });
+
+    // 15. Documento gerado e esquecido (pacote 100mil, melhoria 28): distrato de Nina gerado em 13/11/2026, ainda sem a via
+    // assinada: na página dela, o selo "aguardando a assinatura há 12 dias" e o aviso no Painel
+    const distrato = K.modelosDe(d, 'distrato')[0];
+    const { registro: docNina } = DL.registrarDocumento(d, nina.id, { tipo: 'distrato', modelo: distrato, valores: { data_saida: '2026-12-31' }, data: '2026-11-13' }, u);
+    docNina.gerado_em = '2026-11-13';
+    Object.assign(ids, { distratoNina: docNina.id });
 
     R.normalizar(d);
     d.revisao = (d.revisao || 0) + 1;

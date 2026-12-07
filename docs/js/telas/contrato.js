@@ -6,6 +6,7 @@ import { siglaEmpresa } from './faturas.js';
 import { botaoDesistenciaContrato } from './fichas.js';
 import { caixaNotificacoes } from './notificacoes.js';
 import { caixaProvasContrato } from './cobranca-provas.js';
+import { linkWhatsapp } from './horario.js';
 import { janela, podeUsuario } from '../app.js';
 import * as C from '../calculos.js';
 import * as K from '../contratos.js';
@@ -810,7 +811,7 @@ function caixaOutrosDocumentos(c) {
   const assinatura = (x) => {
     const ar = DL.ehNotificacaoComAr(x);
     return x.arquivo ? `${etiqueta(`${ar ? 'recebida (AR) em' : 'assinado em'} ${dataBr(x.assinado_em)}`, 'ok')}<br>${abrir(x)}${xAnexo('tirarArquivoDocumento', { id: x.id })}${prazos(x)}`
-      : `${etiqueta(ar ? 'aguardando o AR (carta com aviso de recebimento)' : 'aguardando a via assinada', 'aviso')}${opera() ? `<form data-form="anexarDocumentoLocacao" class="acoes" style="margin-top:4px"><input type="hidden" name="id" value="${x.id}">
+      : `${etiqueta(ar ? 'aguardando o AR (carta com aviso de recebimento)' : 'aguardando a via assinada', 'aviso')}${R.seloAguardando(x, C.hojeBrasilia(), { ar }) ? ` ${etiqueta(R.seloAguardando(x, C.hojeBrasilia(), { ar }), R.diasAguardandoAssinatura(x) > 7 ? 'perigo' : 'aviso')}` : ''}${opera() ? `<form data-form="anexarDocumentoLocacao" class="acoes" style="margin-top:4px"><input type="hidden" name="id" value="${x.id}">
       <input type="date" name="data" value="${C.hojeIso()}" style="width:auto" title="${ar ? 'Data do recebimento (a do AR)' : 'Data da assinatura'}">${F.atalhosData()}
       <label class="botao secundario pequeno enviar" title="${ar ? 'AR devolvido pelos Correios (PDF ou foto)' : 'Via assinada (PDF ou foto)'}"><span data-nome-escolhido>Anexar</span><input type="file" name="arquivo" accept="${ACEITA_DOCUMENTOS}" data-arquivo-doc></label>
       <button class="pequeno">${ar ? 'Anexar o AR' : 'Anexar assinado'}</button></form>` : ''}${prazos(x)}`;
@@ -841,7 +842,7 @@ function caixaAditivos(c) {
   return `<div class="cabecalho"><h3 id="aditivos">Termos aditivos</h3>${opera() ? `${link(`#/aditivo/novo?contrato=${c.id}`, 'Gerar termo aditivo')} ${link(`#/documento-gerar?contrato=${c.id}`, 'Outros documentos', 'botao secundario')}` : ''}</div>
     ${faltaTroca ?`<div class="alerta perigo">Obrigatório: termo aditivo da troca de titular (${esc(ant.inquilino_nome)} → ${esc(c.inquilino_nome)}). ${aguardando.some((a) => a.tipo === K.TIPO_ADITIVO_TROCA) ? 'Colha as assinaturas e anexe o arquivo assinado.' : `Gere o termo em ${opera() ? link(`#/aditivo/novo?contrato=${c.id}&tipo=troca`, '"Gerar termo aditivo"', '') : '"Gerar termo aditivo"'} ou registre o arquivo já assinado.`}</div>` : ''}
     ${aguardando.length ? `<div class="alerta aviso"><b>Aguardando assinatura:</b> imprima ou baixe o PDF, colha as assinaturas e anexe o arquivo assinado.
-      <div class="rolagem"><table>${aguardando.map((a) => `<tr><td class="nw">${dataBr(a.data)}</td><td>${esc(a.assunto)}</td>
+      <div class="rolagem"><table>${aguardando.map((a) => `<tr><td class="nw">${dataBr(a.data)}</td><td>${esc(a.assunto)}${R.seloAguardando(a) ? ` ${etiqueta(R.seloAguardando(a), R.diasAguardandoAssinatura(a) > 7 ? 'perigo' : 'aviso')}` : ''}</td>
       <td class="n nw">${a.tipo === K.TIPO_ADITIVO_VALOR ? `${botaoEmail('novo_valor', { contrato: c.id, aditivo: a.id }, '✉ E-mail: termo para assinar')} ` : ''}${ver(a)} ${opera() ? `${a.texto && a.tipo !== K.TIPO_ADITIVO_VALOR ? link(a.documento ? `#/documento-gerar?modelo=${a.modelo_doc}&contrato=${c.id}` : `#/aditivo/${a.id}`, 'Editar') : ''} ${botao('excluir', '×', { tabela: 'aditivos', id: a.id }, 'x-excluir', `Excluir o termo aditivo de ${dataBr(a.data)} (ainda não assinado)?`)}
         ${a.tipo === 'Troca de titular' || DL.ehProrrogacao(a) ? '' : botao('aditivoPerdido', 'Perdido', { id: a.id }, 'perigo pequeno', `Registrar o termo aditivo de ${dataBr(a.data)} como perdido (foi assinado, mas o papel se perdeu)? Passa a valer como assinado, sem o arquivo${a.dia_novo ? `: o vencimento muda para o dia ${a.dia_novo} a partir de ${dataBr(a.primeiro_vencimento)}` : ''}.${adm ? '' : ` O administrador vai analisar${a.dia_novo ? ' (a troca do dia só vale depois da confirmação)' : ''}.`}`)}` : ''}
       ${opera() ? `<form data-form="assinarAditivo" class="acoes" style="justify-content:flex-end;margin-top:4px"><input type="hidden" name="id" value="${a.id}">
@@ -946,7 +947,7 @@ export function telaContrato(c) {
     ${caixaAlertasDesligados(c, hoje, alertasDoContrato)}
     <div class="cartao"><h2>Identificação e contato</h2><div class="grade">
       ${item(pj ? 'Nome da empresa' : 'Nome', `<b>${esc(c.inquilino_nome || '-')}</b>`)}
-      ${item('Telefone', `${esc(c.inquilino_telefone || '-')}${c.inquilino_whatsapp && tel ? ` <a class="etiqueta ok" target="_blank" rel="noopener" href="https://wa.me/${tel.length <= 11 ? `55${tel}` : tel}">WhatsApp</a>` : ''}`)}
+      ${item('Telefone', `${esc(c.inquilino_telefone || '-')}${c.inquilino_whatsapp && tel ? ` ${linkWhatsapp(tel.length <= 11 ? `55${tel}` : tel, { rotulo: 'WhatsApp', classe: 'etiqueta ok' })}` : ''}`)}
       ${item('E-mail', c.inquilino_email ? `<a href="mailto:${esc(c.inquilino_email)}">${esc(c.inquilino_email)}</a>` : '-')}
       ${item('CPF / CNPJ', esc(c.inquilino_cpf || '-'))}${item('RG', esc(c.inquilino_rg || '-'))}
       ${c.responsavel_nome ? item('Outro contato', esc([c.responsavel_nome, c.responsavel_telefone, c.responsavel_email].filter(Boolean).join(' · '))) : ''}</div>

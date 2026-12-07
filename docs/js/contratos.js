@@ -833,6 +833,21 @@ export function dadosDoAditivo(d, c, a) {
   return dados;
 }
 
+/**
+ * O aluguel em vigor na data do documento (pacote 100mil, melhoria 27): com os reajustes e o novo valor negociado, e desde
+ * quando vale. Ex.: aluguel de R$ 2.500,00 reajustado para R$ 2.587,50 em 01/12/2027 → {aluguel_atual} "R$ 2.587,50 (dois mil...)",
+ * {aluguel_atual_desde} "01 de dezembro de 2027". Sem reajuste: o aluguel do contrato, desde o início.
+ */
+function aluguelNaData(d, c, data) {
+  const feitas = (d.correcoes || []).filter((x) => x.contrato_id === c.id && x.data_vigencia && x.data_vigencia <= data)
+    .sort((a, b) => a.data_vigencia.localeCompare(b.data_vigencia));
+  const ultima = feitas[feitas.length - 1];
+  const valor = ultima ? ultima.valor_novo || 0 : c.aluguel_inicial || 0;
+  const pct = c.bonificacao === false ? 0 : (c.desconto_pontualidade_percentual || 0);
+  const desde = ultima ? ultima.data_vigencia : c.data_entrada || c.vigencia_inicio;
+  return { aluguel_atual: valorComExtenso(valor), aluguel_atual_bonificado: valorComExtenso(valor - C.descontoPorPercentual(valor, pct)), aluguel_atual_desde: desde ? dataPorExtenso(desde) : '' };
+}
+
 /** Linha para preencher à mão, no lugar do campo deixado em branco ao gerar o documento. */
 export const LINHA_EM_BRANCO = '____________________';
 
@@ -858,6 +873,7 @@ export function dadosDoDocumento(d, c, tipo, valores = {}, { data, testemunhas =
     // sem data de término (prazo indeterminado) fica vazio: o texto usa [se data_fim] (busca de 24/11, DOC-04)
     data_fim: termino ? dataPorExtenso(termino) : '',
     fiadores_nomes: fiadores.map((f) => String(f.nome || '').toLocaleUpperCase('pt-BR')).join(', '),
+    ...aluguelNaData(d, c, data || C.hojeIso()),
   });
   for (const [chave, , formato, , quando] of (def ? def.campos : [])) {
     // campo que não vale para este contrato (ex.: transferência do empregador com empresa locatária) fica vazio
@@ -896,6 +912,33 @@ export function dadosDoDocumento(d, c, tipo, valores = {}, { data, testemunhas =
     dados.assinaturas = dados.assinaturas.filter((a) => ordem(a) >= 0 || /^TESTEMUNHA/.test(a.papel)).sort((a, b) => (ordem(a) < 0) - (ordem(b) < 0) || ordem(a) - ordem(b));
   }
   return dados;
+}
+
+/** Rótulo dos campos do contrato que podem sair em branco num documento (os do tipo vêm de TIPOS_DOCUMENTO). */
+const ROTULOS_EM_BRANCO = { caucao_valor: 'valor da caução', caucao_meses: 'quantos aluguéis vale a caução', caucao_meses_aluguel: 'quantos aluguéis vale a caução',
+  deposito_valor: 'valor do depósito de garantia', recebimento_ate: 'data limite para desocupar (dela sai a data do recebimento)' };
+
+/**
+ * O que vai sair como linha para preencher à mão (pacote 100mil, melhoria 22): os campos com "____" que aparecem de verdade no
+ * texto montado (o trecho de um [se] que não vale não conta), com o rótulo da tela, na ordem do texto, sem repetir.
+ * Ex.: distrato sem a data da entrega das chaves → ['Data da entrega das chaves'].
+ */
+export function camposEmBranco(texto, dados, tipo = '') {
+  const def = TIPOS_DOCUMENTO[tipo];
+  const rotulos = Object.fromEntries(((def && def.campos) || []).map(([k, r]) => [k, r]));
+  const marcados = {};
+  for (const [k, v] of Object.entries(dados.campos)) if (/_{5,}/.test(String(v ?? ''))) marcados[k] = `⟦${k}⟧`;
+  if (!Object.keys(marcados).length) return [];
+  const blocos = montarContrato(texto, { ...dados, campos: { ...dados.campos, ...marcados } });
+  const achados = [];
+  for (const b of blocos) {
+    for (const m of (b.runs || []).map((r) => r.t).join('').matchAll(/⟦([a-z_]+)⟧/gi)) {
+      const k = m[1].toLowerCase();
+      const rotulo = rotulos[k] || ROTULOS_EM_BRANCO[k] || k.replace(/_/g, ' ');
+      if (!achados.includes(rotulo)) achados.push(rotulo);
+    }
+  }
+  return achados;
 }
 
 /**

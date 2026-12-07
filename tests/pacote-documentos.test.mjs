@@ -185,7 +185,7 @@ test('A10: o exemplo de atraso do resumo segue a regra base_multa do contrato', 
 test('A11: os WhatsApp do link da ficha e do termo da reserva mostram o aviso fora do horário', () => {
   for (const arq of ['fichas.js', 'termo-reserva.js']) {
     const fonte = fs.readFileSync(new URL(`../docs/js/telas/${arq}`, import.meta.url), 'utf8');
-    assert.match(fonte, /import \{ avisoForaDoHorario \} from '\.\/horario\.js'/, arq);
+    assert.match(fonte, /import \{ avisoForaDoHorario[^}]*\} from '\.\/horario\.js'/, arq);
     assert.match(fonte, /html: `\$\{avisoForaDoHorario\(\)\}<p>Vale até/, arq);
   }
 });
