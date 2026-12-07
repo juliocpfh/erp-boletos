@@ -548,19 +548,21 @@ function janelaErro(texto) {
  * Devolve os campos marcados/preenchidos da janela ({ nome: [valores] }) ao confirmar, ou null ao cancelar.
  */
 /** ``ligar(dlg)``: liga os campos da janela (ex.: botão que mostra mais campos) depois de aberta. */
-export function janela({ titulo, html, sim = 'Confirmar', nao = 'Cancelar', forte = false, ligar = null }) {
+/** ``outro`` ({ nome, texto }): um segundo botão de confirmar, depois do principal (o Enter continua no principal); clicado, a resposta traz ``nome: ['1']``. */
+export function janela({ titulo, html, sim = 'Confirmar', nao = 'Cancelar', forte = false, ligar = null, outro = null }) {
   return new Promise((resolver) => {
     const dlg = document.createElement('dialog');
     dlg.className = `janela-erro janela-pergunta${forte ? ' forte' : ''}`;
     dlg.innerHTML = `<form method="dialog">${titulo ? `<h3>${esc(titulo)}</h3>` : ''}<div class="corpo">${html}</div>
-      <div class="acoes" style="justify-content:flex-end">${nao ? `<button type="button" class="secundario" data-nao>${esc(nao)}</button>` : ''}<button value="sim" class="${forte ? 'perigo' : ''}">${esc(sim)}</button></div></form>`;
+      <div class="acoes" style="justify-content:flex-end">${nao ? `<button type="button" class="secundario" data-nao>${esc(nao)}</button>` : ''}<button value="sim" class="${forte ? 'perigo' : ''}">${esc(sim)}</button>${outro ? `<button value="sim" data-outro="${esc(outro.nome)}">${esc(outro.texto)}</button>` : ''}</div></form>`;
     let resposta = null;
     // nao: null → janela de um botão só (ex.: "Fechar")
     if (nao) dlg.querySelector('[data-nao]').addEventListener('click', () => dlg.close());
-    dlg.querySelector('form').addEventListener('submit', () => {
+    dlg.querySelector('form').addEventListener('submit', (ev) => {
       const fd = new FormData(dlg.querySelector('form'));
       resposta = {};
       for (const [k, v] of fd.entries()) (resposta[k] = resposta[k] || []).push(v);
+      if (outro && ev.submitter && ev.submitter.dataset.outro) resposta[ev.submitter.dataset.outro] = ['1'];
     });
     const fim = () => { dlg.remove(); resolver(resposta); };
     // Voltar do aparelho (ou do navegador) fecha a janela como "Cancelar", como no visualizador de anexos: a abertura põe uma

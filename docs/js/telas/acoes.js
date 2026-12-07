@@ -41,6 +41,7 @@ import * as AS from '../assinatura.js';
 import { assinadoDoDocumento, baixarAssinaturaDoc, pedirAssinaturaDoc } from './assinatura-documentos.js';
 import * as REC from '../recibos.js';
 import { confirmarPagamentoBoleto } from './envios.js';
+import { camposQuandoPagou, ligarPagamento, perguntaQuandoPagou } from './cobrancas.js';
 import { siglaEmpresa } from './faturas.js';
 
 // --------------------------------------------------------------------------
@@ -747,6 +748,12 @@ function janelaMensagem(titulo, l, topo = '') {
           }
         });
       } });
+}
+
+/** Boletos que ficaram em R$ 0,00 por ressarcimento ou ajuste (não pela reserva): um aviso para conferir (pacote 100mil, melhoria 6). */
+export function avisarZerados(boletos) {
+  const textos = (boletos || []).map((cb) => R.motivoBoletoZerado(d(), cb)).filter(Boolean);
+  if (textos.length) aviso(textos.join(' '), 'aviso');
 }
 
 export const ACOES = {
@@ -1707,10 +1714,30 @@ export const ACOES = {
     setTimeout(() => { el.textContent = antes; }, 1500);
   },
 
+  /**
+   * Gera os boletos do mês e mostra só o que mudou em relação ao mês anterior, com o porquê (pacote 100mil, melhoria 5), e os
+   * que ficaram em R$ 0,00 por ressarcimento ou ajuste (melhoria 6). Ex.: "Ana: R$ 1.808,50 → R$ 1.866,00 (aluguel de R$ 2.000,00
+   * para R$ 2.064,00)".
+   */
   async gerarCobrancas({ comp }) {
-    const r = await alterar((db) => R.gerarCobrancas(db, comp, login()));
+    let ids = [];
+    const r = await alterar((db) => {
+      const antes = new Set(db.cobrancas.map((x) => x.id));
+      const g = R.gerarCobrancas(db, comp, login());
+      ids = db.cobrancas.filter((x) => !antes.has(x.id) && x.competencia === comp).map((x) => x.id); // os boletos gerados agora
+      return g;
+    });
     aviso(`${r.geradas} boleto(s) gerado(s) para ${compBr(comp)}.`);
     await mostrar();
+    const mudaram = R.resumoDosBoletosGerados(d(), ids);
+    if (!mudaram.length) return;
+    const zerados = mudaram.filter((x) => x.zerado);
+    const linha = (x) => `<li><b>${esc(x.nome)}</b>: ${x.antes === null ? '' : `${reais(x.antes)} → `}<b>${reais(x.depois)}</b> <span class="suave">(${esc(x.motivos.join('; '))})</span>${x.zerado ? `<br><span class="negativo">${esc(x.zerado)}</span>` : ''}</li>`;
+    await janela({ titulo: `Boletos de ${compBr(comp)}: o que mudou`, sim: 'Fechar', nao: null,
+      html: `<p>${C.plural(r.geradas, 'boleto gerado', 'boletos gerados')}. ${mudaram.length === r.geradas ? 'Todos' : `${mudaram.length} deles`} com valor diferente do mês anterior (valor em dia), para conferir antes de mandar:</p>
+        <ul>${mudaram.map(linha).join('')}</ul>
+        ${zerados.length ? `<p class="alerta aviso">${C.plural(zerados.length, 'boleto ficou', 'boletos ficaram')} em R$ 0,00 sem ser pela reserva: confira o ressarcimento ou o ajuste.</p>` : ''}
+        ${mudaram.length < r.geradas ? '<p class="suave">Os outros boletos têm o mesmo valor do mês anterior.</p>' : ''}` });
   },
 
   /** Painel: adia um alerta por 7 dias ("adiado") ou só hoje ("cuidando", com quem marcou; volta amanhã). Some do Painel e da página do inquilino até a data. */
@@ -1844,30 +1871,42 @@ export const ACOES = {
     const linha = (rotulo, valor) => `<tr><td>${rotulo}</td><td class="n">${valor}</td></tr>`;
     await janelaMensagem(`2ª via com o valor de hoje · ${c.inquilino_nome}`, v, `<table class="compacta" style="margin-bottom:8px">
         ${linha(`Valor do boleto (venceu em ${dataBr(cb.vencimento)})`, reais(v.original))}
-        ${v.multa ? linha(`Multa (${C.pct(cb.multa_percentual)})`, reais(v.multa)) : ''}${v.juros ? linha(`Juros (${C.pct(cb.juros_mensal_percentual)} ao mês, ${C.plural(v.dias, 'dia')})`, reais(v.juros)) : ''}
+        ${v.multa ? linha(`Multa (${C.pct(cb.multa_percentual)} sobre ${reais(v.base)}${v.fora ? `, ${esc(v.fora)}` : ''})`, reais(v.multa)) : ''}${v.juros ? linha(`Juros (${C.pct(cb.juros_mensal_percentual)} ao mês sobre ${reais(v.base)}, ${C.plural(v.dias, 'dia')})`, reais(v.juros)) : ''}
         <tr class="total"><td>Para pagar hoje, ${dataBr(hoje)}</td><td class="n maior">${reais(v.valor)}</td></tr></table>
       <p class="acoes">${botao('copiar', `Copiar o valor (${reais(v.valor, false)})`, { texto: reais(v.valor, false) }, 'secundario pequeno')}<span class="suave">Não emite boleto novo no banco: amanhã o valor muda.</span></p>`);
   },
 
-  /** Tela de Boletos: confirma o pagamento numa janela (os mesmos campos da página do boleto), sem o formulário na linha. */
+  /**
+   * Tela de Boletos: confirma o pagamento numa janela (os mesmos campos da página do boleto), sem o formulário na linha. O valor
+   * acompanha as datas digitadas e o vencido pergunta quando pagou, com "Pago em dia" (pacote 100mil, melhorias 1 a 3);
+   * "Confirmar e ir para o próximo" já abre a janela do próximo boleto em aberto da lista (melhoria 4).
+   */
   async pagarBoleto({ id }) {
     const cb = buscar('cobrancas', id);
     if (!cb || cb.data_pagamento) throw new C.ErroUsuario('Este boleto já foi pago ou excluído (talvez por outra pessoa). Atualize a página.');
     const c = buscar('contratos', cb.contrato_id);
     const i = c ? buscar('imoveis', c.imovel_id) : null;
     const hoje = C.hojeIso();
-    const sim = C.liquidar(cb, hoje);
+    // a ordem da lista na tela (filtro, busca e ordenação de quem está olhando): o próximo é o de baixo
+    const ordem = [...document.querySelectorAll('[data-acao="pagarBoleto"]')].map((b) => Number(b.dataset.id));
+    const proximo = () => ordem.slice(ordem.indexOf(cb.id) + 1).find((x) => { const o = buscar('cobrancas', x); return o && R.aCobrar(o); });
+    const pergunta = perguntaQuandoPagou(cb, hoje);
     const resp = await janela({ titulo: `Confirmar pagamento · ${c ? c.inquilino_nome : ''}`,
-      html: `<p class="suave" style="margin-bottom:8px">${i ? `${esc(i.nome)} · ` : ''}boleto ${compBr(cb.competencia)}, vencimento ${dataBr(cb.vencimento)}. Se pago hoje: <b>${reais(sim.valor_devido)}</b>${sim.pontual ? '' : ` (${C.plural(sim.dias_atraso, 'dia')} de atraso)`}.</p>
-        <p><label>Dia em que o dinheiro entrou na conta</label><input type="date" name="data" value="${hoje}" required>${atalhosData()}</p>
-        <p><label>Pagou em (só se atrasou)</label><input type="date" name="pagou">${atalhosData()}<span class="ajuda">Em branco: o dia em que o dinheiro entrou</span></p>
-        <p><label>Valor recebido (opcional)</label><input name="valor" inputmode="decimal" placeholder="0,00"></p>
-        <p><label class="check-mini"><input type="checkbox" name="em_dia" value="1"> pagou em dia (o banco só compensou depois: sem multa e juros)</label></p>`,
-      sim: 'Confirmar pagamento' });
+      html: `<p class="suave" style="margin-bottom:8px">${i ? `${esc(i.nome)} · ` : ''}boleto ${compBr(cb.competencia)}, vencimento ${dataBr(cb.vencimento)}.</p>
+        ${pergunta ? `<p><label>Quando pagou? Dia em que o inquilino pagou</label>${camposQuandoPagou(cb, hoje)}<span class="ajuda">Venceu em ${dataBr(cb.vencimento)}: multa e juros até o dia em que pagou. "Pago em dia": pagou até o vencimento e o banco só compensou depois.</span></p>` : ''}
+        <p><label>Dia em que o dinheiro entrou na conta</label><input type="date" name="data" value="${hoje}" max="${hoje}" required>${atalhosData()}</p>
+        <p><label>Valor recebido (opcional)</label><input name="valor" inputmode="decimal" data-dinheiro placeholder="0,00"></p>
+        <p class="alerta info" data-previsto="${cb.id}" aria-live="polite"></p>`,
+      sim: 'Confirmar pagamento', ligar: ligarPagamento,
+      outro: proximo() ? { nome: 'proximo', texto: 'Confirmar e ir para o próximo' } : null });
     if (!resp) return;
     const f = new FormData();
     for (const [k, v] of Object.entries(resp)) f.set(k, v[0]);
-    await confirmarPagamentoBoleto(cb.id, f);
+    const feito = await confirmarPagamentoBoleto(cb.id, f);
+    if (!feito || !resp.proximo) return;
+    const prox = proximo();
+    if (prox) await ACOES.pagarBoleto({ id: prox });
+    else aviso('Não há mais boletos em aberto nesta lista.', 'info');
   },
 
   async estornar({ id }) {
@@ -1880,6 +1919,7 @@ export const ACOES = {
   async recalcularMes({ comp }) {
     const n = await alterar((db) => R.recalcularCobrancas(db, (cb) => cb.competencia === comp, login()));
     aviso(n ? `${n} boleto(s) recalculado(s).` : 'Os boletos já estavam de acordo com o cadastro.');
+    avisarZerados(d().cobrancas.filter((cb) => cb.competencia === comp));
     await mostrar();
   },
 
@@ -1889,6 +1929,7 @@ export const ACOES = {
       R.recalcularCobrancas(db, (cb) => cb.id === Number(id), login());
     });
     aviso('Boleto recalculado pelo cadastro.');
+    avisarZerados([buscar('cobrancas', id)]);
     await mostrar();
   },
 

@@ -17,7 +17,7 @@ import { avisoBackupSeguro, telaBackupSeguro, telaDados, telaEmpresas, telaHisto
 import { lerAvisosAoAbrir, telaBanco } from './telas/banco.js';
 import { telaFormulario } from './telas/cadastros.js';
 import { crescer, ligarCamposAutomaticos, ligarIndiceBancoCentral } from './telas/campos.js';
-import { telaCobranca, telaCobrancas } from './telas/cobrancas.js';
+import { ligarPagamento, telaCobranca, telaCobrancas } from './telas/cobrancas.js';
 import { ACEITA_DOCUMENTOS, acertarNomesUmaVez, apagarDocumentosVencidosDasFichas, alertaAdiado, alertaArquivosFaltando, alertaDesligado, botao, botaoDesligarAlerta, conferirArquivosUmaVez, buscar, caixaHistorico, classeAlerta, classeEstilo, competenciaPadrao, d, etiqueta, gruposDeAlertas, limparSemImovel, link, naoEncontrado, organizarPastasUmaVez, nomeAlerta, listaArquivos, opera, ordenar, PASTA_SEM_IMOVEL, pastasComArquivos, quitarPelaReservaNoVencimento, tabelaHistorico, trazerHerancasPendentes, ultimos } from './telas/comum.js';
 import { telaAceiteContatos, telaComunicacoes } from './telas/comunicacoes.js';
 import { ligarMensagem } from './telas/mensagens.js';
@@ -114,6 +114,7 @@ export const TELAS = {
     ligarRegua(raiz);
     ligarMensagem(raiz);
     ligarIndiceBancoCentral(raiz);
+    ligarPagamento(raiz); // confirmação do pagamento: valor das datas digitadas e "Pago em dia" (pacote 100mil, melhorias 1 e 3)
     // NFS-e mandada ao governo: a resposta passa para a NF ao abrir a tela de NFs (sem segurar o desenho)
     if (raiz.querySelector('[data-nfse-pendente]')) parteAdiada('nfse').then((m) => m.conferirRespostas({ silencioso: true })).then((n) => n && mostrar()).catch(() => {});
     if (raiz.querySelector('[data-busca-regras]')) parteAdiada('regras').then((m) => m.ligarBuscaRegras(raiz)).catch(() => {}); // só na tela das regras (já carregada)

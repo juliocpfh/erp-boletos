@@ -51,6 +51,9 @@ const ANTES = {
 // de cima para não encostar na linha da ficha, que a sessão da reserva muda ao mesmo tempo (junte as duas quando as PRs entrarem)
 // pacote de 06/12/2026: a vistoria de saída em até 48 "horas úteis" (como no contrato), não só "horas"
 ANTES['recibo:devolucao_chaves:João Teste'] = 'c7212285c6bb5744';
+// pacote 100mil, melhoria 7 (07/12/2026): o lembrete diz a conta da multa ("mais multa de 2% sobre R$ 2.500,00 = R$ 50,00 e juros de
+// 1% ao mês sobre o mesmo valor (R$ 0,83 por dia)"); só essa frase mudou
+ANTES.lembrete = 'c6bde6465b30ae1f';
 
 test('ANK/JCK de hoje: contratos, e-mails, recibos, lembrete e conta dos boletos saem idênticos aos de antes', () => {
   const agora = resumosGerados();

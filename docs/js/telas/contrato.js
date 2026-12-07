@@ -574,6 +574,9 @@ function geradoresDocumentos(c, cls = 'botao secundario pequeno') {
 export function situacaoBoleto(cb, hoje = C.hojeIso()) {
   if (R.aCobrar(cb) && C.vencido(cb.vencimento, hoje)) return etiqueta('Vencida', 'perigo');
   if (R.cobertoPelaReserva(cb)) return situacao(R.QUITADO_RESERVA);
+  // descontado da garantia: em qual cálculo e por quanto, ao passar o mouse (pacote 100mil, melhoria 8; o detalhe está na página do boleto)
+  const g = R.quitadoNaSaida(cb) ? R.descontoDaGarantia(d(), cb) : null;
+  if (g) return `<span title="${esc(`${g.tipo === 'saida' ? 'No cálculo final da saída' : 'Na devolução da garantia (troca de titular)'} de ${dataBr(g.data)}${g.valor !== null ? `, por ${reais(g.valor)}` : ''}`)}">${situacao(cb.situacao)}</span>`;
   return cb.pagou_em_dia ? `<span title="Pagou até o vencimento; o banco compensou depois">${situacao(cb.situacao)}</span>` : situacao(cb.situacao);
 }
 
