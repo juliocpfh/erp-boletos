@@ -124,12 +124,19 @@ export function telaInquilinos(q) {
         <td class="nw">${x.c.prazo_tipo === 'Indeterminado' ? `${(x.c.data_entrada || x.c.vigencia_inicio) ? `${dataBr((x.c.data_entrada || x.c.vigencia_inicio))} · ` : ''}${etiqueta('indeterminado', 'aviso')}` : `${dataBr((x.c.data_entrada || x.c.vigencia_inicio))} a ${dataBr(x.c.vigencia_fim)}`}</td><td class="n nw">${reais(R.aluguelAtual(d(), x.c))}</td>
         <td class="nw">${esc(x.c.garantia_tipo || '-')}${R.valorGarantia(d(), x.c) ? ` ${reais(R.valorGarantia(d(), x.c))}` : ''}</td></tr>`).join('') || `<tr><td colspan="6">${semAtivos()}</td></tr>`}</table>
       <p class="suave">O inquilino deixa de ser ativo (e de gerar boleto) pela saída: na página dele, "Saída do inquilino".</p></div>
-    <div class="cartao rolagem"><h2>Inativos e histórico de quem saiu (${anteriores.length})</h2><table><tr><th>Imóvel</th><th>Inquilino</th><th>Situação</th><th>Entrada</th><th>Saída</th><th class="n">Garantia corrigida</th><th class="n">Débitos</th><th class="n">Saldo</th></tr>
+    ${(() => {
+    // recolhida quando passa de 10 (07/12/2026): com os anos são centenas de linhas só para consulta; na busca vem aberta
+    const aberta = anteriores.length <= INATIVOS_ABERTOS_ATE || !!busca;
+    return `<details class="cartao rolagem" id="inativos"${aberta ? ' open' : ''}><summary><h2 style="display:inline">Inativos e histórico de quem saiu (${anteriores.length})</h2>${aberta ? '' : ' <span class="suave">· clique para ver</span>'}</summary>`;
+  })()}<table><tr><th>Imóvel</th><th>Inquilino</th><th>Situação</th><th>Entrada</th><th>Saída</th><th class="n">Garantia corrigida</th><th class="n">Débitos</th><th class="n">Saldo</th></tr>
       ${anteriores.map((x) => `<tr><td>${imovel(x)}</td><td>${nome(x)}</td><td class="nw">${situacao(x.c) || '-'}</td><td class="nw">${dataBr(x.c.data_entrada)}</td><td class="nw">${dataBr(x.c.data_saida)}</td>
         ${x.e ? `<td class="n">${reais(x.e.garantia_corrigida)}</td><td class="n">${reais(x.e.debitos)}</td><td class="n"><b>${reais(x.e.saldo)}</b></td>` : `<td colspan="3" class="suave">${R.fimDeVinculo(d(), x.c) ? `contrato continua com ${esc(R.continuadoPor(d(), x.c).inquilino_nome)}` : opera() && x.c.data_saida ? link(`#/novo/encerramentos?contrato=${x.c.id}`, 'Fazer cálculo final') : x.c.data_saida ? 'sem cálculo final' : '-'}</td>`}
 </tr>`).join('')
-      || '<tr><td colspan="8" class="suave">Nenhum inquilino inativo.</td></tr>'}</table></div>`;
+      || '<tr><td colspan="8" class="suave">Nenhum inquilino inativo.</td></tr>'}</table></details>`;
 }
+
+/** Até quantos inquilinos inativos a caixa "Inativos e histórico" vem aberta na lista de Inquilinos. */
+const INATIVOS_ABERTOS_ATE = 10;
 
 export function telaIptu(ano) {
   const hoje = C.hojeIso();

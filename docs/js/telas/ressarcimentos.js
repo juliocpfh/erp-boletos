@@ -71,7 +71,11 @@ export function telaRessarcimentos(q) {
     corpo = [...predios].map(([predio, ls]) => {
       const adm = [...new Set(ls.map((x) => x.i && x.i.administradora_nome).filter(Boolean))].join(', ');
       const falta = ls.filter((x) => !x.conferido).length;
-      return `<div class="cartao rolagem"><div class="cabecalho"><h2>${esc(predio)}</h2>${falta ? etiqueta(`${falta} a conferir`, 'aviso') : etiqueta('conferido', 'ok')}</div>
+      // "Conferido: sem taxa" para o prédio inteiro (07/12/2026): só quem está a conferir neste mês sem mês anterior pendente
+      const prontos = ls.filter((x) => !x.conferido && !x.faltaAntes && !x.antesDaEntrada);
+      const todos = opera() && prontos.length > 1
+        ? botao('condominioConferidoPredio', `Conferido: sem taxa para ${C.plural(prontos.length, 'inquilino', 'inquilinos')}`, { ids: prontos.map((x) => x.c.id).join(','), mes, predio }, 'secundario pequeno') : '';
+      return `<div class="cartao rolagem"><div class="cabecalho"><h2>${esc(predio)}</h2>${falta ? etiqueta(`${falta} a conferir`, 'aviso') : etiqueta('conferido', 'ok')}${todos ? ` <span class="acoes">${todos}</span>` : ''}</div>
         ${adm ? `<p class="suave">Administradora do condomínio: ${esc(adm)}</p>` : ''}
         <table>${cabeca('Imóvel / inquilino')}${ls.map((x) => linhaInquilino(x, true)).join('')}</table></div>`;
     }).join('');
