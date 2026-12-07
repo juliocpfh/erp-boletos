@@ -2,7 +2,7 @@
 
 ## ONDE PARAMOS (07/12/2026, noite: para o Claude retomar depois do /clear)
 
-**Melhorias do Pacote 100mil feitas (82 das 83; lista marcada em `MELHORIAS_100MIL.md`)**, em 11 PRs que esperam o aceite **nesta ordem** (cada uma testada com o kit e sem conflito com as outras):
+**Melhorias do Pacote 100mil feitas (82 das 83; lista marcada em `MELHORIAS_100MIL.md`).** Aceitas pelo dono em 07/12: #464 a #474 (as 10 abaixo e a documentação). Falta só o aceite da **#475** (NFS-e, 41–54, continua desligada). A **78 não será feita** (decisão do dono, 07/12: os dados ficam todos juntos num lugar só).
 1. **#464** segurança (65–72)
 2. **#465** boletos e pagamentos (1–8)
 3. **#466** saída (9–11, 14)
@@ -13,8 +13,8 @@
 8. **#471** nuvem e e-mails (56–64)
 9. **#472** rapidez e dados (73–77, 79–83; a **78 não foi feita**)
 10. **#473** multa da saída depois da renovação (item 12, decisão do dono de 07/12; pesquisa em `MULTA_SAIDA_RENOVACAO.md`)
-11. a da **NFS-e** (41–55, branch `claude/melhorias-nfse`; abre depois das outras)
-12. por último, a **PR de documentação** destas melhorias (`claude/docs-melhorias-100mil`).
+11. **#475** NFS-e (41–54; aberta depois da #464, com o choque resolvido)
+12. **#474** documentação destas melhorias (já aceita).
 
 Decisões de 07/12 (noite) em `DECISOES.md`: multa da saída depois da renovação (item 12), honorários do acordo continuam sobre a dívida (item 13), e-mails automáticos da régua só com "2% e 1%".
 
@@ -25,7 +25,8 @@ Decisões de 07/12 (noite) em `DECISOES.md`: multa da saída depois da renovaç�
 - [ ] Pendências → Cadastros incompletos: contratos com multa ou juros em 0% (corrigir ou Justificar).
 - [ ] **Contador (16/12):** as perguntas abaixo (bloco de 07/12) e a lista de `NFSE_NACIONAL.md`.
 - [ ] **C6:** o boleto que vence em 31/12 pode ser pago no 1º dia útil de janeiro sem acréscimo? Se sim, pôr "31/12" na regra nova "Dias sem atendimento nos bancos" (Sistema → Regras do sistema; começa vazia).
-- [ ] **Decidir se quer a 78** (histórico com mais de 2 anos guardado à parte; hoje é 63% do banco). Plano de 4 passos em `MELHORIAS_100MIL.md`.
+- [x] **78 decidida (07/12): não fazer.** O histórico continua junto com os outros dados (dividir o lugar dos dados é perigoso).
+- [ ] **Contador: quando começa a nota fiscal pelo governo (NFS-e nacional)?** Em 12/2026 ainda não se emite; talvez nem em 01/2027 (o dono não sabe como funciona). Perguntar: a partir de que mês a locação precisa da NFS-e nacional, se há prazo de adaptação, e o que fazer com a nota de hoje até lá. Até a resposta, a regra `nfse_nacional` fica **desligada** (a #475 só deixa pronto).
 
 ## ONDE PARAMOS (07/12/2026, tarde; histórico)
 
