@@ -46,6 +46,13 @@ export const DEFINICOES_REGRAS = [
   { chave: 'nfse_redutor_social', grupo: 'nfse', rotulo: 'Redutor social da locação residencial (R$ por imóvel por mês)', tipo: 'dinheiro', padrao: 60000, min: 0, max: 1000000,
     explica: 'Valor tirado da base do imposto em cada aluguel residencial, por imóvel e por mês (corrigido pelo IPCA todo ano: atualize aqui quando o governo publicar). O não residencial não tem. Ex.: aluguel residencial de R$ 2.000,00 → base R$ 1.400,00; aluguel de R$ 500,00 → base zero.',
     consequencia: 'Muda a base do imposto dos aluguéis residenciais nas notas mandadas daqui em diante.', lei: 'LC 214/2025, art. 260.' },
+  { chave: 'nfse_classificacao_residencial', grupo: 'nfse', rotulo: 'Classificação tributária do aluguel residencial com redutor social', tipo: 'opcao', padrao: '210003',
+    opcoes: [
+      ['210003', 'CST 210 / 210003: redução com redutor social (padrão do sistema)', 'A classificação da tabela geral do IBS e da CBS para a locação residencial com o redutor social. O redutor de R$ 600,00 também vai no ajuste tipo 04 da nota.'],
+      ['200027', 'CST 200 / 200027: só a redução de 70%', 'A única classificação que a tabela da NFS-e (Anexo VIII, out./2026) traz para o código 99.03.01. O redutor social continua indo no ajuste tipo 04 da nota. Use se o contador ou as notas de teste mostrarem que o governo recusa o 210003 ou conta o redutor duas vezes.'],
+    ],
+    explica: 'Qual classificação vai na NFS-e do aluguel residencial que tem o redutor social. Ex.: aluguel de R$ 2.000,00 → nos dois casos a base esperada é R$ 1.400,00 (o redutor vai no ajuste); muda só o código que o governo confere.',
+    consequencia: 'Vale para as notas mandadas daqui em diante. Decidir com o contador depois das notas de teste no ambiente do governo.', lei: 'LC 214/2025, arts. 260 e 261; NT SE/CGNFS-e nº 009 e Anexo VIII (correlação entre item, NBS e cClassTrib).' },
   // ------------------------------------------------------------------ aluguel
   { chave: 'reajuste_inicio', grupo: 'aluguel', rotulo: 'Mês do reajuste anual', tipo: 'opcao', padrao: 'mes_entrada',
     opcoes: [

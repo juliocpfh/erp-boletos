@@ -585,15 +585,23 @@ test('fila da NFS-e nacional: o site pede, o PC só vê as empresas do certifica
   assert.equal(lido.resultado.numero, '15');
   assert.equal(await (await equipe('GET', `nfse/${p.id}/nfse.xml`)).text(), nfse);
   assert.equal((await equipe('GET', `nfse/${p.id}/danfse.pdf`)).status, 200);
-  // nota emitida: não sai da fila, não se pede de novo e o PC não devolve outra resposta
+  // o XML vem do programa do PC: só para baixar, com sandbox (nunca abre como página na origem do sistema)
+  const xmlServido = await equipe('GET', `nfse/${p.id}/nfse.xml`);
+  assert.equal(xmlServido.headers.get('Content-Type'), 'application/octet-stream');
+  assert.match(xmlServido.headers.get('Content-Disposition'), /^attachment/);
+  assert.match(xmlServido.headers.get('Content-Security-Policy'), /sandbox/);
+  // nota emitida: não sai da fila, não se pede de novo (a resposta traz o pedido feito, para o site ligar à NF) e o PC não devolve outra resposta
   assert.equal((await equipe('DELETE', `nfse/${p.id}`)).status, 409);
-  assert.equal((await equipe('POST', 'nfse', JSON.stringify(pedidoNf))).status, 409);
+  const deNovo = await equipe('POST', 'nfse', JSON.stringify(pedidoNf));
+  assert.equal(deNovo.status, 409);
+  assert.equal((await deNovo.json()).pedido.id, p.id);
   assert.equal((await pc('PUT', `nfse/${p.id}/resultado`, JSON.stringify({ ok: true }))).status, 409);
   // cancelada no governo: a mesma NF pode pedir outra nota
   const ev = `<pedRegEvento xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.01"><infPedReg Id="PRE${chave}101101"><chNFSe>${chave}</chNFSe></infPedReg></pedRegEvento>`;
   assert.equal((await equipe('POST', 'nfse', JSON.stringify({ ...pedidoNf, tipo: 'cancelar', chave_acesso: 'curta', xml: ev }))).status, 400);
   const pc2 = (await (await equipe('POST', 'nfse', JSON.stringify({ ...pedidoNf, tipo: 'cancelar', chave_acesso: chave, xml: ev }))).json()).pedido;
-  assert.equal((await pc('PUT', `nfse/${pc2.id}/resultado`, JSON.stringify({ ok: true, chave_acesso: chave, xml_b64: b64('<evento/>') }))).status, 200);
+  assert.equal((await pc('PUT', `nfse/${pc2.id}/resultado`, JSON.stringify({ ok: true, chave_acesso: chave, xml_b64: b64('<evento/>') }))).status, 400, 'evento de fora da NFS-e não entra');
+  assert.equal((await pc('PUT', `nfse/${pc2.id}/resultado`, JSON.stringify({ ok: true, chave_acesso: chave, xml_b64: b64(`<evento xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.01"><infEvento Id="EVT${chave}"/></evento>`) }))).status, 200);
   assert.equal((await equipe('POST', 'nfse', JSON.stringify({ ...pedidoNf, tipo: 'cancelar', chave_acesso: chave, xml: ev }))).status, 409, 'não cancela duas vezes');
   assert.equal((await equipe('POST', 'nfse', JSON.stringify(pedidoNf))).status, 200, 'cancelada, pode emitir de novo');
   // sem crachá, a fila não abre

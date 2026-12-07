@@ -29,10 +29,32 @@ const INTERVALO_FAXINA_MS = 3600000; // sem alarme (testes, nuvem local): a faxi
 /** Campos da raiz que só o servidor controla (o aparelho não manda; mudam a cada gravação e dariam conflito à toa). */
 export const RAIZ_DO_SERVIDOR = ['formato', 'revisao', 'atualizado_em', 'atualizado_por', 'seq', 'revisao_so_sessao', 'historico', '_nuvem'];
 /**
- * Contadores que só andam com internet (número da NF): o lote só muda se o valor que o aparelho viu ainda for o atual;
- * senão o lote inteiro volta (409, `contador: true`) e o aparelho refaz com o número novo.
+ * Contadores que só andam com internet (número da NF; número da DPS da NFS-e nacional por empresa, ambiente e série): o lote só
+ * muda se o valor que o aparelho viu ainda for o atual; senão o lote inteiro volta (409, `contador: true`) e o aparelho refaz
+ * com o número novo. Sem isso, dois aparelhos davam o mesmo número de DPS a duas NFs (pacote 100mil, 06/12).
  */
-export const CONTADORES = ['proxima_fatura'];
+export const CONTADORES = ['proxima_fatura', 'nfse_numeros'];
+/**
+ * `nfse_numeros` ({ "<empresa>:<ambiente>:<série>": último número }): nenhum número volta nem some, para ninguém (o governo
+ * recusa a DPS com número repetido, e a de outra NF com o mesmo número seria tomada pela mesma nota). Devolve o texto do erro.
+ */
+export function numerosDpsInvalidos(antes, depois) {
+  if (!depois || typeof depois !== 'object' || Array.isArray(depois)) return 'Contador da NFS-e inválido.';
+  for (const [k, v] of Object.entries(depois)) {
+    if (!/^\d{1,12}:(restrita|producao):\d{1,5}$/.test(k) || !Number.isSafeInteger(v) || v < 1) return 'Contador da NFS-e inválido.';
+  }
+  const a = antes && typeof antes === 'object' ? antes : {};
+  for (const [k, v] of Object.entries(a)) {
+    if (Number(v) > 0 && !(Number(depois[k]) >= Number(v))) return 'O número da DPS da NFS-e nunca volta (o governo não aceita número repetido).';
+  }
+  return '';
+}
+/** O maior de cada número de DPS entre dois contadores (volta a backup nunca faz o número voltar). */
+export function maiorNumeroDps(a, b) {
+  const out = { ...(a && typeof a === 'object' ? a : {}) };
+  for (const [k, v] of Object.entries(b && typeof b === 'object' ? b : {})) if (Number.isSafeInteger(v)) out[k] = Math.max(Number(out[k]) || 0, v);
+  return out;
+}
 /** Segredos que nunca ficam nos dados (regra 8 do CLAUDE.md; normalizar também apaga). */
 const SEGREDOS = ['senha_ponte', 'ponte_url'];
 /** Campos da senha (os de camposDeSenha em docs/js/auth.js): qualquer papel troca a própria senha. */
@@ -391,6 +413,8 @@ export class Cofre {
       const usuariosDeHoje = manterUsuarios && !this.vazio() ? this.q("SELECT id, dados FROM registros WHERE tabela = 'usuarios' ORDER BY ordem") : null;
       // `tabelas` (o próximo código de cada uma) fica: as faixas já entregues aos aparelhos continuam valendo depois de
       // "Voltar para este dia" ou "Substituir…", senão dois aparelhos ganhariam os mesmos códigos (o próximo nunca volta)
+      // o número da DPS da NFS-e também fica (o maior entre hoje e a carga): número já mandado ao governo não se repete
+      const numerosDeHoje = this.q("SELECT valor FROM raiz WHERE campo = 'nfse_numeros'")[0];
       if (!this.vazio()) {
         for (const t of ['registros', 'raiz', 'historico', 'conflitos', 'excluidos']) this.sql.exec(`DELETE FROM ${t}`);
       }
@@ -413,6 +437,10 @@ export class Cofre {
         } else if (!RAIZ_DO_SERVIDOR.includes(chave)) {
           this.sql.exec('INSERT INTO raiz (campo, valor) VALUES (?, ?)', nomeCampo(chave), texto(semSegredos(valor)));
         }
+      }
+      if (numerosDeHoje) {
+        const juntos = maiorNumeroDps(d.nfse_numeros, JSON.parse(numerosDeHoje.valor));
+        this.sql.exec('INSERT INTO raiz (campo, valor) VALUES (?, ?) ON CONFLICT(campo) DO UPDATE SET valor = excluded.valor', 'nfse_numeros', texto(juntos));
       }
       this.controle('revisao', Number(d.revisao || 0));
       for (const k of ['atualizado_em', 'atualizado_por']) if (typeof d[k] === 'string') this.controle(k, d[k]);
@@ -765,7 +793,14 @@ export class Cofre {
     if (this.ehTabela(campo)) throw new ErroCofre(400, `"${campo}" é uma tabela: as mudanças vão registro a registro (a tabela inteira não pode ser trocada de uma vez).`);
     if (CONTADORES.includes(campo)) {
       const linha = this.q('SELECT valor FROM raiz WHERE campo = ?', campo)[0];
-      if (!igual(linha ? JSON.parse(linha.valor) : undefined, op.antes)) throw new ErroCofre(409, 'O número da NF mudou em outro aparelho: refaça com o número novo.', { contador: true });
+      const atual = linha ? JSON.parse(linha.valor) : undefined;
+      if (!igual(atual, op.antes)) throw new ErroCofre(409, campo === 'nfse_numeros' ? 'O número da NFS-e mudou em outro aparelho: refaça com o número novo.' : 'O número da NF mudou em outro aparelho: refaça com o número novo.', { contador: true });
+      if (campo === 'nfse_numeros') {
+        const erro = numerosDpsInvalidos(atual, op.depois);
+        if (erro) throw new ErroCofre(403, erro);
+        this.gravarRaiz(campo, op.depois, email);
+        return { ok: true };
+      }
       if (quem.papel !== 'admin') {
         const de = Number(op.antes); const para = Number(op.depois);
         if (!Number.isSafeInteger(para) || !(para > de) || para - de > MAX_SALTO_NF) throw new ErroCofre(403, 'Só o administrador volta ou pula a numeração da NF.');
