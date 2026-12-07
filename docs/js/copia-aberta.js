@@ -46,16 +46,36 @@ export const copiavel = (caminho) => !NAO_COPIAR.test(String(caminho || '').repl
 export function planoCopia(nuvem, anterior = {}) {
   const atual = {};
   const baixar = [];
+  // nomes que só diferem em maiúsculas ("Contrato.pdf" e "contrato.pdf") são dois arquivos na nuvem e um só no Windows
+  // (melhoria 64): cada um guarda o caminho dele no PC (`local`); o que chega depois ganha "(2)", e o de antes nunca muda de nome
+  const usados = new Set();
+  const novos = [];
   for (const a of nuvem) {
     if (!copiavel(a.caminho)) continue; // programa ou página: não vai aberto para o Windows (o anexo continua na nuvem)
     const info = { tamanho: a.tamanho, alterado: a.alterado || '' };
-    atual[a.caminho] = info;
     const ant = anterior[a.caminho];
-    if (!ant || ant.tamanho !== info.tamanho || (ant.alterado || '') !== info.alterado) baixar.push(a.caminho);
+    const local = ant ? localDe(a.caminho, ant).join('/') : '';
+    if (!ant || usados.has(local.toLowerCase())) { novos.push([a.caminho, info]); continue; }
+    usados.add(local.toLowerCase());
+    atual[a.caminho] = { ...info, local };
+    if (ant.tamanho !== info.tamanho || (ant.alterado || '') !== info.alterado) baixar.push(a.caminho);
+  }
+  for (const [c, info] of novos) {
+    const p = caminhoLocal(c);
+    let local = p.join('/');
+    for (let n = 2; usados.has(local.toLowerCase()); n += 1) local = [...p.slice(0, -1), comNumero(p.at(-1), n)].join('/');
+    usados.add(local.toLowerCase());
+    atual[c] = { ...info, local };
+    baixar.push(c);
   }
   const apagar = Object.keys(anterior).filter((c) => !(c in atual));
   return { baixar, apagar, atual };
 }
+
+/** "contrato.pdf" com o número 2 → "contrato (2).pdf" (sem extensão: "contrato (2)"). */
+export const comNumero = (nome, n) => { const i = nome.lastIndexOf('.'); return i > 0 ? `${nome.slice(0, i)} (${n})${nome.slice(i)}` : `${nome} (${n})`; };
+/** Partes do caminho do arquivo no PC: o guardado no registro (`local`) ou, nos registros de antes, o nome do Windows. */
+export const localDe = (caminho, info) => (info && typeof info.local === 'string' && info.local ? info.local.split('/').map(nomeWindows) : caminhoLocal(caminho));
 
 async function lerRegistro(dir) {
   try { return JSON.parse(await (await (await dir.getFileHandle(ARQUIVO_COPIA)).getFile()).text()); } catch { return null; }
@@ -101,7 +121,8 @@ async function pastaDe(dir, partes, criar) {
  * (pasta-nuvem.js, `daCopiaLocal`). Pode ser a versão da última atualização da cópia. Sem o arquivo, lança erro.
  */
 export async function lerDaCopia(dir, caminho) {
-  const p = caminhoLocal(caminho);
+  // o nome no PC pode ter ganho "(2)" (outro arquivo com o mesmo nome em outras maiúsculas): vale o guardado no registro
+  const p = localDe(caminho, (await lerRegistro(dir))?.arquivos?.[caminho]);
   const pai = await pastaDe(await dir.getDirectoryHandle(PASTA_COPIA), p.slice(0, -1), false);
   return (await pai.getFileHandle(p.at(-1))).getFile();
 }
@@ -122,7 +143,7 @@ export async function atualizarCopia(dir, { listar, ler, aoAndar = () => {}, por
   const total = baixar.length + apagar.length;
   const hoje = diaDeHoje(agora);
   for (const c of apagar) {
-    const p = caminhoLocal(c);
+    const p = localDe(c, arquivos[c]);
     try {
       const pai = await pastaDe(raiz, p.slice(0, -1), false);
       // guarda em "Apagados na nuvem/<hoje>/" antes de tirar da cópia (item 28)
@@ -144,7 +165,7 @@ export async function atualizarCopia(dir, { listar, ler, aoAndar = () => {}, por
   // entrando no registro só depois de gravado, e o registro é salvo a cada 50 (um salvar de cada vez)
   let proximo = 0; let salvando = Promise.resolve();
   const baixarUm = async (c) => {
-    const p = caminhoLocal(c);
+    const p = localDe(c, atual[c]);
     try {
       const blob = await ler(c);
       const w = await (await (await pastaDe(raiz, p.slice(0, -1), true)).getFileHandle(p.at(-1), { create: true })).createWritable();

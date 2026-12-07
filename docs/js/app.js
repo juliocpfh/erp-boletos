@@ -427,6 +427,7 @@ async function verificarMudancasExternas() {
 async function conferirMudancasExternas() {
   if (E.nuvem) {
     if (document.hidden) return;
+    if (await E.nuvem.releRecusas?.().catch(() => false)) atualizarFaixa(); // recusa recebida por outra aba (melhoria 62)
     await E.nuvem.sincronizar().catch(() => {}); // aoMudar avisa
     if (E.anexos) {
       await E.anexos.enviarFila().catch(() => {});
@@ -989,7 +990,9 @@ function atualizarFaixa() {
         + ` <button type="button" class="secundario mini" data-acao="recarregarPagina">Recarregar</button>`;
       return;
     }
-    el.innerHTML = `Dados na nuvem · ${n ? `<b>⏳ ${C.plural(n, 'mudança', 'mudanças')} esperando ${E.nuvem.online ? 'envio' : 'internet'}</b>` : (E.nuvem.online ? '✓ tudo enviado' : 'sem internet')}`
+    // há quanto tempo a mais velha espera (melhoria 61): "desde ontem 18h00" avisa que este aparelho está sem subir
+    const desde = N.esperaDesde([E.nuvem.pendentes?.[0]?.em, E.anexos?.fila?.[0]?.em].filter(Boolean).sort()[0]);
+    el.innerHTML = `Dados na nuvem · ${n ? `<b>⏳ ${C.plural(n, 'mudança', 'mudanças')} esperando ${E.nuvem.online ? 'envio' : 'internet'}${desde ? ` ${desde}` : ''}</b>` : (E.nuvem.online ? '✓ tudo enviado' : 'sem internet')}`
       + `${avisos.length ? ` · <a href="#/conflitos"><b>⚠ ${avisos.join(' e ')}</b></a>` : ''}`
       + ` · Última atualização: <b>${E.d.atualizado_em ? C.dataHoraBr(E.d.atualizado_em) : 'nenhuma ainda'}</b>${E.d.atualizado_por ? ` por <b>${esc(E.d.atualizado_por)}</b>` : ''}`;
     return;

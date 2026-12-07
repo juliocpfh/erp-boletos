@@ -7,7 +7,7 @@
 // E-mails agendados (fora do horário comercial, saem pelo cron do Worker): agendados.mjs, numa tabela própria.
 import { Aparelhos, ErroAparelho } from './aparelhos.mjs';
 import { ContaGmail } from './gmail-conta.mjs';
-import { EnviosAgendados } from './agendados.mjs';
+import { EnviosAgendados, agendadosParaBackup } from './agendados.mjs';
 import { faxinaDosLinks } from './ficha-publica.mjs';
 import { faxinaDosContatos } from './contatos-publico.mjs';
 import { faxinaDosAceites } from './aceite-reserva.mjs';
@@ -21,6 +21,7 @@ export const MAX_REGISTRO = 1024 * 1024; // um registro (a logo tem ~270 KB)
 export const MAX_FAIXA = 20000; // uma importação grande pede a faixa do tamanho dela antes de gravar (nuvem.js reservarFaixas)
 export const MAX_TABELAS_FAIXA = 200; // tabelas num pedido só de faixas (garantirFaixas em nuvem.js; hoje são ~60)
 export const DIAS_LOG = 60; // aparelho parado há mais tempo baixa tudo de novo
+export const MAX_REGISTROS_AVULSOS = 200; // registros num pedido de "só os que faltam" (rota registros; nuvem.js puxarAgora)
 export const MANTER_BACKUPS = 30;
 export const DIAS_EXCLUIDOS = 180; // cópia de registro apagado (para conflito "excluído") guardada por até 180 dias
 export const DIAS_CONFLITOS_RESOLVIDOS = 90;
@@ -286,6 +287,8 @@ export class Cofre {
       CREATE INDEX IF NOT EXISTS registros_ordem ON registros (ordem);
       CREATE INDEX IF NOT EXISTS conflitos_abertos ON conflitos (tabela, reg_id, campo) WHERE resolvido_em IS NULL;`);
     // os dois últimos índices entram também em cofre que já existia (IF NOT EXISTS: roda a cada abertura sem repetir)
+    // e-mail que o Gmail não aceitou fica no registro, marcado, e não conta no limite do dia (melhoria 60, 07/12/2026)
+    if (!this.sql.exec('PRAGMA table_info(emails_enviados)').toArray().some((c) => c.name === 'falhou')) this.sql.exec('ALTER TABLE emails_enviados ADD COLUMN falhou TEXT');
     this.maiorOrdem = null; // maior `ordem` de registros, guardada durante um lote (proximaOrdem)
     this.chaves = new Map(); // chaves únicas já lidas no lote: tabela → { porChave, porId }
     this.dono = ''; // e-mail do dono (DONO_EMAIL do Worker): com o cofre vazio, só ele faz a primeira carga
@@ -494,6 +497,26 @@ export class Cofre {
     d.historico = this.q('SELECT dados FROM historico ORDER BY n').map((r) => JSON.parse(r.dados));
     d._nuvem = { seq: this.ultimoSeq(), conflitos: this.conflitosAbertos(quem) };
     return d;
+  }
+
+  /**
+   * Só alguns registros, como estão agora (melhoria 63): o aparelho que recebe a alteração de um registro que a cópia dele não
+   * tem pede só esse, em vez do banco inteiro. `ids` = "tabela:código,tabela:código" (até MAX_REGISTROS_AVULSOS). O que não
+   * existe mais não vem (a exclusão chega depois, na fila). Usuários como no tudo (sem os dados de acesso de outros).
+   */
+  registrosAvulsos(ids, quem = null) {
+    const pedidos = String(ids || '').split(',').filter(Boolean);
+    if (!pedidos.length || pedidos.length > MAX_REGISTROS_AVULSOS) throw new ErroCofre(400, 'Parâmetro "ids" inválido.');
+    const registros = [];
+    for (const p of pedidos) {
+      const m = /^([a-z][a-z0-9_]{0,59}):(\d{1,15})$/.exec(p);
+      if (!m) throw new ErroCofre(400, 'Parâmetro "ids" inválido.');
+      const r = this.q('SELECT dados FROM registros WHERE tabela = ? AND id = ?', m[1], Number(m[2]))[0];
+      if (!r) continue;
+      const dados = JSON.parse(r.dados);
+      registros.push({ tabela: m[1], id: Number(m[2]), dados: m[1] === 'usuarios' ? this.usuarioParaAparelho(dados, quem) : dados });
+    }
+    return { registros };
   }
 
   /** O que mudou desde `desde` (para o aparelho se atualizar). Parado demais: { refazer: true } e ele baixa tudo. */
@@ -971,12 +994,23 @@ export class Cofre {
   registrarEmail({ para = [], assunto = '', anexos = [] } = {}, email) {
     this.exigir(email, 'operador');
     const inicioDoDia = new Date(Date.parse(`${hojeBrasilia(this.relogio())}T00:00:00-03:00`)).toISOString();
-    const n = Number(this.q('SELECT COUNT(*) AS n FROM emails_enviados WHERE por = ? AND em >= ?', String(email).toLowerCase(), inicioDoDia)[0].n);
+    const n = Number(this.q('SELECT COUNT(*) AS n FROM emails_enviados WHERE por = ? AND em >= ? AND falhou IS NULL', String(email).toLowerCase(), inicioDoDia)[0].n);
     if (n >= MAX_EMAILS_DIA) throw new ErroCofre(429, `Limite de ${MAX_EMAILS_DIA} e-mails por dia para este usuário. Tente amanhã ou fale com o administrador.`);
     this.sql.exec('INSERT INTO emails_enviados (por, em, para, assunto, anexos) VALUES (?, ?, ?, ?, ?)', String(email).toLowerCase(), this.agora(),
       (Array.isArray(para) ? para : []).map(String).join(', ').slice(0, 2000), String(assunto).slice(0, 300),
       JSON.stringify((Array.isArray(anexos) ? anexos : []).map((a) => String(a).slice(0, 200)).slice(0, 30)));
     return { ok: true, registro: Number(this.q('SELECT MAX(n) AS n FROM emails_enviados')[0].n) };
+  }
+
+  /**
+   * O Gmail não aceitou o e-mail registrado em `registro` (n de emails_enviados): a linha fica (quem tentou, para quem), marcada
+   * como falha, e deixa de contar no limite do dia. Só a linha da própria pessoa, de no máximo 1 hora atrás.
+   */
+  emailNaoSaiu({ registro } = {}, email) {
+    this.exigir(email, 'operador');
+    const desde = new Date(this.relogio().getTime() - 3600000).toISOString();
+    this.sql.exec('UPDATE emails_enviados SET falhou = ? WHERE n = ? AND por = ? AND em >= ? AND falhou IS NULL', this.agora(), Math.floor(Number(registro) || 0), String(email).toLowerCase(), desde);
+    return { ok: true };
   }
 
   /** Chave pública do backup seguro do administrador (cifrar-backup.mjs), ou null: os backups diários saem abertos. */
@@ -1248,11 +1282,11 @@ export function horaBrasiliaNoNome(agora = new Date()) {
 }
 
 /** Apaga do R2 os backups mais antigos que casam com `padrao`, deixando os `manter` mais recentes (nomes com a data: ordem alfabética = cronológica). */
-async function faxinaDeBackups(r2, padrao, manter) {
+async function faxinaDeBackups(r2, padrao, manter, prefixo = 'backups/imoveis-dados-') {
   const nomes = [];
   let cursor;
   do {
-    const r = await r2.list({ prefix: 'backups/imoveis-dados-', cursor });
+    const r = await r2.list({ prefix: prefixo, cursor });
     nomes.push(...r.objects.map((o) => o.key).filter((k) => padrao.test(k)));
     cursor = r.truncated ? r.cursor : undefined;
   } while (cursor);
@@ -1291,8 +1325,21 @@ export async function backupDoDia(cofre, r2, agora = new Date(), forcarNome = ''
     await faxinaDeBackups(r2, new RegExp(`^backups/imoveis-dados-\\d{4}-\\d{2}-\\d{2}(-\\d{2}h\\d{2}m\\d{2})?-${forcarNome}\\.(json|bkp)$`), MANTER_SUBSTITUICOES);
     return true;
   }
+  // a lista dos e-mails agendados esperando (tabela própria, fora dos dados) vai num arquivo ao lado, cifrado como o backup
+  // (melhoria 58); fora da tela dos backups (o nome não é imoveis-dados-…), o administrador baixa pelo backups/ do R2
+  const agendados = agendadosParaBackup(cofre);
+  if (agendados.length) {
+    const lista = new TextEncoder().encode(JSON.stringify({ dia, agendados }));
+    if (chave) {
+      await r2.put(`backups/agendados-${dia}.bkp`, await cifrarBackup(chave, lista, { tipo: 'agendados', origem: 'nuvem', arquivo: 'agendados.json' }), { httpMetadata: { contentType: 'application/octet-stream' } });
+      await r2.delete(`backups/agendados-${dia}.json`);
+    } else {
+      await r2.put(`backups/agendados-${dia}.json`, lista, { httpMetadata: { contentType: 'application/json' } });
+    }
+  }
   cofre.controle('ultimo_backup', dia);
   await faxinaDeBackups(r2, /^backups\/imoveis-dados-\d{4}-\d{2}-\d{2}\.(json|bkp)$/, MANTER_BACKUPS);
+  await faxinaDeBackups(r2, /^backups\/agendados-\d{4}-\d{2}-\d{2}\.(json|bkp)$/, MANTER_BACKUPS, 'backups/agendados-');
   return true;
 }
 
@@ -1398,8 +1445,10 @@ export class CofreDO {
         return new Response(texto, { status: 200, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
       }
       else if (rota === '/acessos' && request.method === 'GET') r = c.listarAcessos(Object.fromEntries(url.searchParams), email);
+      else if (rota === '/registros' && request.method === 'GET') r = c.registrosAvulsos(url.searchParams.get('ids'), c.exigir(email, 'consulta'));
       else if (rota === '/mudancas' && request.method === 'GET') r = c.mudancas(url.searchParams.get('desde'), c.exigir(email, 'consulta'), undefined, Number(url.searchParams.get('formato')) || 1);
       else if (rota === '/registrar-email' && request.method === 'POST') r = c.registrarEmail(await corpo(), email);
+      else if (rota === '/email-nao-saiu' && request.method === 'POST') r = c.emailNaoSaiu(await corpo(), email);
       else if (rota === '/agendados/novo' && request.method === 'POST') r = this.agendados.novo(await corpo(), email);
       else if (rota === '/agendados/lista' && request.method === 'GET') r = this.agendados.lista(email);
       else if (rota === '/agendados/mudar' && request.method === 'POST') r = this.agendados.mudar(await corpo(), email);
