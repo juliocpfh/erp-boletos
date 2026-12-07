@@ -478,6 +478,7 @@ export function inserir(d, tabela, dados, usuario, descricao, { historico = true
   d.seq[tabela] = proximoCodigo(d, tabela);
   const r = { id: d.seq[tabela], ...dados };
   d[tabela].push(r);
+  if (tabela === 'cobrancas') indiceBoletosMudou(d, r, 1);
   if (tabela === 'contratos') CR.lembrarContrato(r);
   if (historico) registrar(d, usuario, 'Inclusão', tabela, r.id, descricao, visivel(dados), vinculos(d, tabela, r));
   return r;
@@ -495,6 +496,7 @@ export function atualizar(d, tabela, id, dados, usuario, descricao) {
   }
   if (Object.keys(mudancas).length) {
     Object.assign(r, dados);
+    if (tabela === 'cobrancas' && 'contrato_id' in mudancas) indiceBoletos.delete(d.cobrancas);
     if (tabela === 'contratos' && 'perfil_regras_id' in mudancas) CR.lembrarContrato(r);
     const det = Object.fromEntries(Object.entries(mudancas).filter(([k]) => !OCULTOS.has(k)).map(([k, m]) => [k, (tabela === 'comunicados' || tabela === 'mensagens') && k === 'destinos'
       ? destinosParaHistorico(m.de, m.para) : { de: semPeso(tabela, k, m.de), para: semPeso(tabela, k, m.para) }]));
@@ -687,6 +689,7 @@ export function excluir(d, tabela, id, usuario, descricao) {
   const i = d[tabela].findIndex((r) => r.id === Number(id));
   if (i < 0) return;
   const [r] = d[tabela].splice(i, 1);
+  if (tabela === 'cobrancas') indiceBoletosMudou(d, r, -1);
   registrar(d, usuario, 'Exclusão', tabela, r.id, descricao, visivel(r), vinculos(d, tabela, r));
   if (tabela === 'cobrancas') soltarDoBoletoExcluido(d, r.id, usuario);
 }
@@ -933,8 +936,37 @@ export function caucaoSugerida(d, c, dataRef = C.hojeIso()) {
 
 /** Boleto à parte só com o complemento da caução: sem tarifa, sem NF, sem multa e juros, não é o boleto do aluguel do mês. */
 export const ehComplementoCaucao = (cb) => cb.caucao_complemento > 0;
+/**
+ * Boletos de um contrato sem varrer todos os boletos (pacote de 06/12/2026, A1: o Painel com 300 contratos e 10.800 boletos levava
+ * 0,7 s, quase tudo procurando o boleto de cada contrato). O índice vale para a lista de boletos em que foi montado e só até o fim
+ * desta rodada do código (como o de ``indiceFaturas``, um por desenho): outro clique ou mudança vinda da nuvem monta outro. Na
+ * mesma rodada, ``inserir``/``excluir`` de boletos o acompanham e ``atualizar`` do contrato_id o desmancha. Só para ler.
+ */
+const indiceBoletos = new WeakMap();
+export function boletosDoContrato(d, contratoId) {
+  const lista = d.cobrancas;
+  let ix = indiceBoletos.get(lista);
+  if (!ix || ix.n !== lista.length) {
+    const m = new Map();
+    for (const cb of lista) { const l = m.get(cb.contrato_id); if (l) l.push(cb); else m.set(cb.contrato_id, [cb]); }
+    const novo = { n: lista.length, m };
+    ix = novo;
+    indiceBoletos.set(lista, novo);
+    queueMicrotask(() => { if (indiceBoletos.get(lista) === novo) indiceBoletos.delete(lista); });
+  }
+  return ix.m.get(contratoId) || [];
+}
+/** Acompanha no índice dos boletos o boleto incluído (+1) ou excluído (-1); sem índice montado, nada a fazer. */
+function indiceBoletosMudou(d, cb, sinal) {
+  const ix = indiceBoletos.get(d.cobrancas);
+  if (!ix) return;
+  if (ix.n !== d.cobrancas.length - sinal) { indiceBoletos.delete(d.cobrancas); return; }
+  const l = ix.m.get(cb.contrato_id) || [];
+  if (sinal > 0) { l.push(cb); ix.m.set(cb.contrato_id, l); } else ix.m.set(cb.contrato_id, l.filter((x) => x !== cb));
+  ix.n = d.cobrancas.length;
+}
 /** Boleto do aluguel do contrato na competência (o do complemento da caução não conta). */
-export const boletoDoMes = (d, contratoId, comp) => d.cobrancas.find((x) => x.contrato_id === contratoId && x.competencia === comp && !ehBoletoAvulso(x)) || null;
+export const boletoDoMes = (d, contratoId, comp) => boletosDoContrato(d, contratoId).find((x) => x.contrato_id === contratoId && x.competencia === comp && !ehBoletoAvulso(x)) || null;
 /** Boleto de uma parcela de acordo de dívida (rotina D8): não é o aluguel do mês. */
 export const ehParcelaAcordo = (cb) => !!cb.acordo_parcela_de;
 /** Boleto do saldo devedor do cálculo final da saída (2026-11-20, ``saldo_saida_de`` = id do ``encerramentos``). */
@@ -1297,7 +1329,7 @@ const ignorados = (ignorar) => (typeof ignorar === 'function' ? ignorar : (cb) =
  */
 export function saldoReserva(d, contrato, ignorarCobranca = null, ignorarDevolucao = null) {
   const fora = ignorados(ignorarCobranca);
-  const usado = d.cobrancas.filter((cb) => cb.contrato_id === contrato.id && !fora(cb))
+  const usado = boletosDoContrato(d, contrato.id).filter((cb) => cb.contrato_id === contrato.id && !fora(cb))
     .reduce((s, cb) => s + (cb.reserva_utilizada || 0), 0);
   return Math.max((contrato.reserva_valor || 0) - usado - (contrato.reserva_abatida_valor || 0) - (contrato.reserva_usada_anterior || 0)
     - reservaAcertadaNaTroca(d, contrato, ignorarDevolucao), 0);
@@ -4657,7 +4689,7 @@ export function etapasDoAcordo(d, a) {
  * cancelado, emitido de novo, atualizado no banco ou pago. Ex.: "Boleto de 12/2026 de Maria Teste: emitido no banco com
  * vencimento 20/12/2026. Cancele no banco e emita de novo com vencimento 10/12/2026".
  */
-export const boletosParaReemitir = (d, c) => d.cobrancas.filter((cb) => cb.contrato_id === c.id && cb.reemitir_banco && !cb.data_pagamento
+export const boletosParaReemitir = (d, c) => boletosDoContrato(d, c.id).filter((cb) => cb.contrato_id === c.id && cb.reemitir_banco && !cb.data_pagamento
   && cb.banco && cb.banco.situacao === 'emitido' && (cb.banco.vencimento || cb.reemitir_banco.vencimento_banco) === cb.reemitir_banco.vencimento_banco
   && cb.reemitir_banco.vencimento_banco !== cb.vencimento);
 function alertaReemitirNoBanco(d, c) {

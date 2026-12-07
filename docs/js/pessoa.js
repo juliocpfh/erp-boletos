@@ -188,7 +188,11 @@ function vinculos(d, p) {
     if (x.tabela === 'contratos') { usar(`contrato de ${nomeC(r)} (como ${x.campo.replace(/_?(cpf|cnpj|documento)$/, '').replace(/_/g, ' ') || 'parte'})`, fimContrato(r)); continue; }
     if (x.tabela === 'fichas') { usar(`ficha de ${r.inquilino_nome || 'interessado'} (como fiador)`, (d.contratos || []).find((c) => Number(c.ficha_id) === r.id)?.data_saida || r.decisao_data || r.data_recebida || null); continue; }
     if (r.contrato_id) { const c = contrato(r.contrato_id); usar(`${x.tabela === 'fiadores' ? 'fiador do contrato' : `${R.TABELAS[x.tabela] || x.tabela} do contrato`} de ${nomeC(c)}`, fimContrato(c)); continue; }
-    usar(`${R.TABELAS[x.tabela] || x.tabela} nº ${r.id}`, r.data || r.data_emissao || r.vencimento || r.decisao_data || null);
+    // a data mais nova do registro; o pagamento por Pix pelo C6 só tem a do pagamento (vencimento vazio): sem ela, ficava "Ainda
+    // vale" para sempre e a pessoa nunca podia ser apagada (pacote de 06/12/2026, A4)
+    const datas = [r.data, r.data_emissao, r.vencimento, r.decisao_data, r.data_pagamento, r.pago_em]
+      .filter((v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v)).map((v) => v.slice(0, 10)).sort();
+    usar(`${R.TABELAS[x.tabela] || x.tabela} nº ${r.id}`, datas.at(-1) || null);
   }
   return out;
 }
@@ -238,6 +242,20 @@ function camposDoPapel(r, campo) {
   return Object.keys(r).filter((k) => k === campo || (pre && k.startsWith(pre)) || (suf && k.endsWith(suf)));
 }
 
+/** O texto sem o nome da pessoa (sem diferença de maiúsculas nem de acentos; espaços seguidos contam como um). */
+function semONome(texto, nome) {
+  const base = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  // a busca é feita no texto sem acentos (mesmo tamanho, letra a letra, quando o texto já vem sem marcas combinadas)
+  const t = texto.normalize('NFC');
+  const semAcento = base(t);
+  if (semAcento.length !== t.length) return texto;
+  const partes = base(nome).split(/\s+/).filter(Boolean).map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  const achar = new RegExp(partes.join('\\s+'), 'g');
+  let out = ''; let de = 0;
+  for (const m of semAcento.matchAll(achar)) { out += `${t.slice(de, m.index)}(nome apagado)`; de = m.index + m[0].length; }
+  return de ? out + t.slice(de) : texto;
+}
+
 /**
  * Apaga tudo da pessoa (só depois do prazo: situacaoParaApagar): os registros dela e os ligados a eles saem do banco, os campos
  * dela nos registros de outros ficam vazios, e as linhas do histórico desses registros saem. Fica UMA linha no histórico, sem
@@ -261,8 +279,20 @@ export function apagarPessoa(d, cpf, usuario, hoje = C.hojeIso()) {
       // dentro de uma lista (ex.: fichas.fiadores): o item dela sai da lista (marcado aqui; as marcas saem depois do laço)
       let lista = r; for (const k of partes.slice(0, -2)) lista = lista?.[k];
       const i = Number(partes.at(-2));
-      if (Array.isArray(lista) && Number.isInteger(i)) lista[i] = SAI;
+      const dono = lista?.[partes.at(-2)];
       const set = camposLimpos.get(`${x.tabela}:${x.id}`) || new Set(); set.add(partes[0]); camposLimpos.set(`${x.tabela}:${x.id}`, set);
+      if (Array.isArray(lista) && Number.isInteger(i)) lista[i] = SAI;
+      else if (dono && typeof dono === 'object' && !Array.isArray(dono)) {
+        // dentro de um objeto que é a pessoa (`contrapartida` do extrato, `beneficiario` do pagamento pelo banco): todos os campos
+        // dele ficam vazios (nome, documento, banco, conta, chave) e o nome sai também da descrição do registro (pacote de 06/12/2026,
+        // A3; antes o registro entrava em "limpos" sem nada ser apagado)
+        const nome = typeof dono.nome === 'string' ? dono.nome.trim() : '';
+        for (const k of Object.keys(dono)) dono[k] = null;
+        for (const k of ['descricao', 'titulo']) {
+          const novo = nome.length >= 3 && typeof r[k] === 'string' ? semONome(r[k], nome) : r[k];
+          if (novo !== r[k]) { r[k] = novo; set.add(k); }
+        }
+      }
     } else {
       const campos = camposDoPapel(r, x.campo);
       for (const k of campos) r[k] = null;
