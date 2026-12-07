@@ -227,6 +227,12 @@ export async function abrirArquivo(dir, nome) {
   return (await dir.getFileHandle(nome)).getFile();
 }
 
+/** Abrir para a pessoa ver (botão do anexo): na nuvem, no celular, fica guardado 7 dias para abrir sem internet (pasta-nuvem.js). */
+export async function abrirParaVer(dir, nome) {
+  const h = await dir.getFileHandle(nome);
+  return h.abrirParaVer ? h.abrirParaVer() : h.getFile();
+}
+
 /**
  * Lê o arquivo inteiro na hora (o OneDrive pode estar baixando ou sincronizando, e o arquivo muda entre abrir e ler:
  * "the state had changed since it was read from disk"). Tenta de novo algumas vezes antes de desistir.

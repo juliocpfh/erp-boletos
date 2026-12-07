@@ -674,6 +674,7 @@ const FORMATOS_PARAMETRO = {
   perfil: /^(\d+|novo)$/, regras: /^\d+$/, // Regras do sistema: a regra especial aberta; Novo contrato: preencher com uma regra especial
   exemplo: /^1$/, // Modelos de documentos: o PDF de exemplo do modelo (pessoa fictícia)
   gmail: /^[a-z-]{1,20}$/, // Sistema → Comunicação E-mail: aviso da volta do Google ao conectar o Gmail (AVISOS_VOLTA_GMAIL de nuvem/worker.mjs)
+  valor: /^\d[\d.]{0,12}(,\d{1,2})?$/, // Comprovante recebido pelo Compartilhar: procurar o boleto pelo valor (ex.: 1.350,00)
 };
 
 /** Parâmetros conhecidos que vieram fora do formato (sanearParametros os tira). Ex.: { comp: '2026-13', contrato: '7' } → ['comp']. */

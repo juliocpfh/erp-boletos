@@ -60,8 +60,25 @@ self.addEventListener('install', (ev) => {
 });
 
 self.addEventListener('activate', (ev) => {
-  ev.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== NOVA).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  ev.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE && k !== NOVA && k !== COMPARTILHADO).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
+
+// Comprovante compartilhado com o aplicativo pelo celular (melhoria 32, 07/12/2026; share_target do manifest, só Android): o
+// arquivo fica à parte (COMPARTILHADO, o mesmo nome de docs/js/compartilhado.js) até a tela #/comprovante-recebido pegá-lo e
+// apagá-lo; nada vai ao site. Só um arquivo de cada vez (o novo troca o anterior), até MAX_COMPARTILHADO.
+const COMPARTILHADO = 'imoveis-compartilhado';
+const MAX_COMPARTILHADO = 20 * 1024 * 1024;
+async function receberCompartilhado(req) {
+  try {
+    const dados = await req.formData();
+    const arq = dados.getAll('arquivo').find((f) => f && typeof f !== 'string' && f.size && f.size <= MAX_COMPARTILHADO);
+    if (arq) {
+      const c = await caches.open(COMPARTILHADO);
+      await c.put(new URL('./__compartilhado', self.registration.scope).href, new Response(arq, { headers: { 'Content-Type': arq.type || 'application/octet-stream', 'X-Nome': encodeURIComponent(arq.name || 'comprovante') } }));
+    }
+  } catch { /* nada guardado: a tela diz que nenhum arquivo chegou */ }
+  return Response.redirect(new URL('./#/comprovante-recebido', self.registration.scope).href, 303);
+}
 
 /** A resposta da promessa, ou null se ela não chegar em `ms` (continua por fora; erro depois do prazo é ignorado). */
 function comPrazo(promessa, ms) {
@@ -441,6 +458,7 @@ async function emSegundoPlano() {
 self.addEventListener('fetch', (ev) => {
   const req = ev.request;
   const url = new URL(req.url);
+  if (req.method === 'POST' && url.origin === self.location.origin && url.pathname.endsWith('/__compartilhar')) { ev.respondWith(receberCompartilhado(req)); return; }
   if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.includes('/api/') || url.pathname.includes('/cdn-cgi/') || FORA_DA_COPIA.test(url.pathname)) return;
   if (url.pathname.endsWith('/__versao-publicada') || url.pathname.endsWith('/__para-baixar')) return;
   if (req.mode === 'navigate') {

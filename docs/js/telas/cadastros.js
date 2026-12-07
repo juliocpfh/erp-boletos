@@ -9,6 +9,7 @@ import { resultadoVistoriaSaida, textoReparo, TIPO_ADITIVO_TROCA } from '../cont
 import * as F from '../formularios.js';
 import { esc } from '../formularios.js';
 import * as R from '../regras.js';
+import { chaveRascunho } from '../rascunhos.js';
 import { confirmarAvisos, conferirAvulsa, conferirBoleto, conferirContrato, conferirIptu, conferirLeitura, conferirRenovacao, conferirRessarcimento, conferirSeguro, dataNoFuturo } from './avisos.js';
 import { CAMPOS_GARANTIA_HERDADA, CAMPOS_VALORES_HERDADOS, ENDERECO_DO_IMOVEL, enderecoInquilino } from './campos.js';
 import { ACEITA_DOCUMENTOS, arquivoSumiu, botao, buscar, d, encerrarLinksDaFicha, etiqueta, extensao, guardarGuiasSoltas, levarDocumentosDaFicha, memoria, naoEncontrado, nomePastaContrato, nomePastaFicha, opera, PASTA_FICHAS, pastaFichaLivre, ordenar, pastaDoEscopo, pastaPaiContrato, renomearNoDisco, salvarAssinado, semAcentoArquivo, trazerHeranca, trazerHerancaAssinada, cienciaDaTroca, registrarCiencia } from './comum.js';
@@ -1452,6 +1453,9 @@ export function telaFormulario(tabela, registro, q, estado) {
   }
 }
 
+/** Cadastros longos com rascunho no aparelho (o Android fecha o aplicativo ao abrir a câmera ou o WhatsApp): solicitação, fiador e cálculo final da saída. */
+export const COM_RASCUNHO = ['solicitacoes', 'fiadores', 'encerramentos'];
+
 function montarFormulario(cfg, tabela, registro, q, estado) {
   const campos = cfg.campos(registro, q);
   let valores = estado ? estado.valores : F.paraFormulario(campos, registro && cfg.valores ? cfg.valores(registro, q) : registro);
@@ -1466,8 +1470,10 @@ function montarFormulario(cfg, tabela, registro, q, estado) {
   const avisoTexto = cfg.aviso ? cfg.aviso(registro, q) : '';
   // contrato do formulário: os campos de mês de um boleto mostram o vencimento pelo cadastro dele (ligarMesesDoBoleto)
   const contratoRef = Number(tabela === 'contratos' ? registro && registro.id : (registro && registro.contrato_id) || (q && q.contrato)) || '';
+  // formulário longo: o que foi digitado fica guardado no aparelho até salvar ou desistir (melhoria 40, rascunhos.js)
+  const rascunho = COM_RASCUNHO.includes(tabela) ? ` data-rascunho-form="${esc(chaveRascunho(tabela, registro ? registro.id : 'novo', contratoRef))}"` : '';
   return `<h1>${esc(cfg.titulo(registro, q))}</h1>${avisoTexto ? `<div class="alerta info">${esc(avisoTexto)}</div>` : ''}${cfg.topo ? cfg.topo(registro, q) : ''}
-    <form class="cartao" data-form="cadastro" ${base !== null && base !== undefined ? `data-base="${base}"` : ''}${contratoRef ? ` data-contrato-ref="${contratoRef}"` : ''}>
+    <form class="cartao" data-form="cadastro" ${base !== null && base !== undefined ? `data-base="${base}"` : ''}${contratoRef ? ` data-contrato-ref="${contratoRef}"` : ''}${rascunho}>
       ${F.camposHtml(campos, valores, estado ? estado.erros : {}, { compacto: !!cfg.compacto })}${cfg.extraHtml ? cfg.extraHtml(registro, q) : ''}
       <p class="acoes" style="margin-top:16px"><button>Salvar</button><a class="botao secundario" href="${esc(cfg.voltar(registro, q))}">Voltar</a></p></form>`;
 }

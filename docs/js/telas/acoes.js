@@ -1,5 +1,5 @@
 // ACOES: o que cada botão faz (data-acao="nome"), com os auxiliares de PDF, Excel, exclusão (TABELAS_EXCLUSAO) e reajuste.
-import { alterar, atualizarCopiaAberta, aviso, confirmar, podeSairDaTela, backupCompletoSeguro, baixar, bibliotecasPdf, conectarSeguro, E, escolherPasta, excelJs, ir, janela, jsPdf, jsZip, login, mostrar, naFilaSegura, pastaSeguraDeTeste, podeUsuario, reabrirPastaLembrada, sair, statusDoBotao } from '../app.js';
+import { alterar, atualizarCopiaAberta, aviso, confirmar, podeSairDaTela, backupCompletoSeguro, baixar, bibliotecasPdf, compartilharArquivo, conectarSeguro, E, escolherPasta, excelJs, ir, janela, jsPdf, jsZip, login, mostrar, naFilaSegura, pastaSeguraDeTeste, podeUsuario, reabrirPastaLembrada, sair, statusDoBotao } from '../app.js';
 import * as S from '../armazenamento.js';
 import { PAPEIS } from '../auth.js';
 import * as B from '../backup-seguro.js';
@@ -32,6 +32,7 @@ import { ACOES_ICONE } from './icone.js';
 import { alertasAbertos } from './comum.js';
 import { ACOES_PASTA } from './arquivo-impresso.js';
 import { ACOES_NOTIFICACOES } from './notificacoes.js';
+import { ACOES_COMPARTILHADO } from './compartilhado.js';
 import { ACOES_PROVAS, caixaCobrancaHtml, escolhaDaCobranca } from './cobranca-provas.js';
 import { ACOES_COMUNICACOES } from './comunicacoes.js';
 import { ACOES_MENSAGENS } from './mensagens.js';
@@ -42,6 +43,7 @@ import { assinadoDoDocumento, baixarAssinaturaDoc, pedirAssinaturaDoc } from './
 import * as REC from '../recibos.js';
 import { confirmarPagamentoBoleto } from './envios.js';
 import { siglaEmpresa } from './faturas.js';
+import { textoDoBoletoParaMandar } from './cobrancas.js';
 
 // --------------------------------------------------------------------------
 // Botões
@@ -802,6 +804,30 @@ export const ACOES = {
     if (!el) throw new Error('Documento não encontrado.');
     aviso('Gerando o PDF…', 'info');
     baixar(await pdfNaLarguraDaFolha(el, [], { margemLado: 15 }), `${nome || 'Documento'}.pdf`.replace(/[\\/:*?"<>|]/g, '-'));
+  },
+
+  /** O mesmo PDF do "Baixar PDF", mandado pela lista do Compartilhar do celular (WhatsApp, e-mail…) com o texto pronto (melhoria 31). */
+  async compartilharPdfTela({ seletor, nome, texto }) {
+    const el = document.querySelector(seletor);
+    if (!el) throw new Error('Documento não encontrado.');
+    aviso('Gerando o PDF…', 'info');
+    await compartilharArquivo(await pdfNaLarguraDaFolha(el, [], { margemLado: 15 }), `${nome || 'Documento'}.pdf`.replace(/[\\/:*?"<>|]/g, '-'), texto || '');
+  },
+
+  /** "×" do comprovante do pagamento recebido (melhoria 32): tira o anexo do boleto e apaga o arquivo. */
+  async removerComprovantePagamento({ id }) {
+    await alterarApagandoAnexos((db) => R.anexarComprovantePagamento(db, Number(id), null, login()));
+    aviso('Comprovante tirado do boleto.', 'ok');
+    await mostrar();
+  },
+
+  /** PDF do boleto emitido no banco (anexado ao boleto) pela lista do Compartilhar, com o mês, o vencimento e o valor no texto. */
+  async compartilharBoletoPdf({ id }) {
+    const cb = buscar('cobrancas', Number(id));
+    if (!cb || !cb.boleto_pdf) throw new C.ErroUsuario('Este boleto não tem mais o PDF anexado (talvez outra pessoa o tirou). Atualize a página.');
+    const arq = await S.abrirParaVer(await pastaDoEscopo('contrato', R.pastaDoBoletoPdf(cb)), cb.boleto_pdf);
+    const c = buscar('contratos', cb.contrato_id);
+    await compartilharArquivo(new Blob([arq], { type: 'application/pdf' }), cb.boleto_pdf, textoDoBoletoParaMandar(cb, c));
   },
 
   /** PDF do documento que está na tela (contrato, vistoria, recibo das chaves), com o rodapé e "Página X de Y" em todas as folhas. */
@@ -2515,7 +2541,7 @@ export const ACOES = {
   // um .html/.svg anexado abriria como página na origem do sistema, com acesso à sessão e à pasta. Os outros tipos são baixados.
   async abrirArquivo({ escopo, id, nome }) {
     let arq;
-    try { arq = await S.abrirArquivo(await pastaDoEscopo(escopo, Number(id)), nome); } catch (e) {
+    try { arq = await S.abrirParaVer(await pastaDoEscopo(escopo, Number(id)), nome); } catch (e) {
       // arquivo apagado ou movido da pasta por fora do sistema: explica em vez do erro do navegador em inglês (links-pc-009)
       if (e && e.name === 'NotFoundError') throw new C.ErroUsuario(`O arquivo "${nome}" não está mais na pasta (foi apagado ou movido por fora do sistema). Tire-o com o × e anexe de novo.`);
       throw e;
@@ -2831,6 +2857,6 @@ export const ACOES = {
 };
 
 // Banco (extrato, comprovantes e pagamentos pelo C6): botões em telas/banco.js
-Object.assign(ACOES, ACOES_BANCO, ACOES_FICHAS, ACOES_PENDENCIAS, ACOES_TERMO, ACOES_ICONE, ACOES_EMAILS, ACOES_PASTA, ACOES_NOTIFICACOES, ACOES_COMUNICACOES, ACOES_MENSAGENS, ACOES_PROVAS, ACOES_AGENDADOS);
+Object.assign(ACOES, ACOES_BANCO, ACOES_FICHAS, ACOES_PENDENCIAS, ACOES_TERMO, ACOES_ICONE, ACOES_EMAILS, ACOES_PASTA, ACOES_NOTIFICACOES, ACOES_COMUNICACOES, ACOES_MENSAGENS, ACOES_PROVAS, ACOES_AGENDADOS, ACOES_COMPARTILHADO);
 // telas raras (nuvem, regras do sistema, régua, dados de uma pessoa): carregadas no 1º clique (PARTES_ADIADAS, telas/comum.js)
 Object.assign(ACOES, adiados('acoes'));

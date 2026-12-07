@@ -11,6 +11,8 @@ import { encaixarFaturas } from './fatura.js';
 import { esc } from './formularios.js';
 import * as N from './nuvem.js';
 import { AnexosNuvem } from './pasta-nuvem.js';
+import { CACHE_COMPARTILHADO } from './compartilhado.js';
+import { apagarRascunhoForm, apagarRascunhosDaTela, ehRascunhoForm, limparRascunhosVencidos, naoRecuperarUmaVez } from './rascunhos.js';
 import { Cofrinho, guardarCifrado } from './cofrinho.js';
 import * as R from './regras.js';
 import { TELAS, FORMULARIOS, ACOES } from './telas.js';
@@ -102,6 +104,7 @@ async function abrirSessao(u) {
  * o que ajustar; entra na fila de gravação como qualquer mudança.
  */
 function rotinaDeAbertura() {
+  limparRascunhosVencidos(); // rascunhos de formulário de mais de 7 dias (melhoria 40)
   if (!E.d || !pode(E.usuario, 'operador')) return;
   const quem = E.usuario.login;
   if (!R.rotinaDeAbertura(E.d, quem, { soConferir: true })) return;
@@ -666,6 +669,38 @@ export function baixar(blob, nome) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
 }
 
+/**
+ * O aparelho manda arquivo pela lista do "Compartilhar" (celular: WhatsApp, e-mail…)? Melhoria 31, 07/12/2026: o link do
+ * WhatsApp (wa.me) só leva texto; com isto o PDF do boleto, do recibo ou do demonstrativo vai anexado.
+ */
+export function podeCompartilharArquivo() {
+  try {
+    return !!(globalThis.navigator?.canShare && navigator.canShare({ files: [new File(['%PDF-'], 'documento.pdf', { type: 'application/pdf' })] }));
+  } catch { return false; }
+}
+
+/**
+ * Abre a lista do "Compartilhar" do aparelho com o arquivo (e o texto, quando há). Sem suporte, baixa o arquivo. O navegador só
+ * abre a lista logo depois de um toque: se o PDF demorou a ficar pronto, pede um toque de novo ("Compartilhar agora").
+ * Devolve true se a pessoa escolheu para onde mandar.
+ */
+export async function compartilharArquivo(blob, nome, texto = '') {
+  const dados = { files: [new File([blob], nome, { type: blob.type || 'application/pdf' })], title: nome, ...(texto ? { text: texto } : {}) };
+  if (!podeCompartilharArquivo() || !navigator.canShare(dados)) { baixar(blob, nome); return false; }
+  for (let vez = 0; vez < 2; vez += 1) {
+    try {
+      await navigator.share(dados);
+      return true;
+    } catch (e) {
+      if (e && e.name === 'AbortError') return false; // fechou a lista sem escolher
+      if (!(e && e.name === 'NotAllowedError') || vez) break;
+      if (!(await confirmar(`O PDF "${nome}" está pronto.`, { titulo: 'Compartilhar o PDF', sim: 'Compartilhar agora', nao: 'Só baixar' }))) break;
+    }
+  }
+  baixar(blob, nome);
+  return false;
+}
+
 const scripts = {};
 export function carregarScript(url, global) {
   if (window[global]) return Promise.resolve(window[global]);
@@ -740,6 +775,9 @@ export async function abrirNuvem() {
   E.anexos.daCopiaLocal = (partes) => (partes[0] === S.PASTA_ARQUIVOS && E.seguro?.dir ? CA.lerDaCopia(E.seguro.dir, partes.slice(1).join('/')) : null);
   E.pasta = E.anexos.raiz(); // anexos pela mesma interface da pasta do computador
   await E.anexos.carregarFila();
+  // celular: o anexo aberto fica guardado (cifrado) 7 dias para abrir sem internet; ao abrir, saem os mais velhos (melhoria 39)
+  E.anexos.recentesLigados = !!globalThis.matchMedia?.('(max-width: 760px), (hover: none) and (pointer: coarse)').matches;
+  E.anexos.limparRecentes().catch(() => {});
   // quem passou pelo login da internet (null sem internet). Não segura a abertura (com sinal fraco eram até 10 s de tela em branco,
   // com os dados já no aparelho): a resposta chega por trás e só o login com senha espera por ela (`entrar`)
   E.emailNuvem = null;
@@ -915,7 +953,7 @@ export function renovarUsuario() {
 }
 
 /** Chaves do localStorage com dado pessoal que saem ao Sair (testemunhas com CPF, anexos vistos, envio do contrato para assinar). */
-export const GUARDADOS_DO_LOGIN = (k) => k === 'testemunhas_contrato' || k === CLIPES_GUARDADOS || /^assinatura-contrato-/.test(k);
+export const GUARDADOS_DO_LOGIN = (k) => k === 'testemunhas_contrato' || k === CLIPES_GUARDADOS || /^assinatura-contrato-/.test(k) || ehRascunhoForm(k);
 /** Apaga do navegador o que `GUARDADOS_DO_LOGIN` aponta (navegador sem armazenamento: nada a apagar). */
 export function esquecerDadosDoNavegador(armazem = globalThis.localStorage) {
   try {
@@ -939,6 +977,7 @@ export async function sair() {
     await E.nuvem.sincronizar().catch(() => {});
     await E.anexos?.enviarFila().catch(() => {});
     const nada = !E.nuvem.pendentesQtd() && !(E.anexos?.fila?.length);
+    await E.anexos?.limparRecentes({ tudo: true }).catch(() => {}); // anexos abertos guardados no celular saem do aparelho
     await E.cofrinho.sair();
     if (nada) { await E.cofrinho.cru.apagar('base'); await E.cofrinho.cru.apagar('base-seq'); }
   }
@@ -947,6 +986,8 @@ export async function sair() {
   // CPF, `assinatura-contrato-<id>`; decisão do dono de 25/11/2026) e os nomes dos anexos vistos
   await esquecerSenhaDaPonte().catch(() => {});
   esquecerDadosDoNavegador();
+  // comprovante recebido pelo Compartilhar e ainda não usado (melhoria 32): sai do aparelho
+  try { await globalThis.caches?.delete(CACHE_COMPARTILHADO); } catch { /* sem cache */ }
   // na nuvem, sair também encerra o login da internet (Cloudflare Access): senão, no mesmo navegador, o /api continuaria aberto
   if (E.nuvem && typeof location !== 'undefined' && location.protocol === 'https:' && !['localhost', '127.0.0.1'].includes(location.hostname)) location.href = '/cdn-cgi/access/logout';
 }
@@ -1374,7 +1415,10 @@ document.addEventListener('submit', async (ev) => {
   const alterado = !!form.dataset.alterado;
   delete form.dataset.alterado;
   try {
+    const rascunho = form.dataset.rascunhoForm;
+    if (rascunho) naoRecuperarUmaVez(rascunho); // voltou com erro: o formulário redesenhado continua o que foi digitado
     const resposta = await FORMULARIOS[form.dataset.form](form, rotaAtual());
+    if (rascunho && !(resposta && resposta.erros)) { apagarRascunhoForm(rascunho); naoRecuperarUmaVez(null); } // salvo: o rascunho sai (melhoria 40)
     if (resposta && resposta.erros) {
       // arquivo escolhido (ex.: comprovante da reserva): o redesenho do formulário o perdia sem avisar; volta ao campo novo
       const arquivos = typeof form.querySelectorAll === 'function'
@@ -1393,6 +1437,7 @@ document.addEventListener('submit', async (ev) => {
       aviso(marcarCamposComErro(), 'erro');
     }
   } catch (e) {
+    naoRecuperarUmaVez(null);
     logarErro(e);
     aviso(e.message, 'erro');
     if (botao) botao.disabled = false;
@@ -1455,7 +1500,10 @@ export async function podeSairDaTela() {
   if (!formularioAlterado()) return true;
   const sair = await confirmar('Você mudou este formulário e ainda não salvou. Se sair agora, o que foi digitado se perde.',
     { titulo: 'Sair sem salvar?', sim: 'Sair sem salvar', nao: 'Continuar aqui', forte: true });
-  if (sair) for (const f of document.querySelectorAll('[data-alterado]')) delete f.dataset.alterado;
+  if (sair) {
+    apagarRascunhosDaTela(); // desistiu: o rascunho guardado do formulário sai junto
+    for (const f of document.querySelectorAll('[data-alterado]')) delete f.dataset.alterado;
+  }
   return sair;
 }
 
