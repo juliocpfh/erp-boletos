@@ -35,7 +35,7 @@ export default [
       await t.esperarTexto('Painel');
       t.conferir(await fechamento() === ev1, 'o mesmo fechamento e calendário ao voltar', '');
       await t.abrir('#/fechamento?mes=2026-11');
-      await t.esperarTexto('Fechamento de 11/2026');
+      await t.esperarTexto('Fechamento de dezembro de 2026 (referente a novembro de 2026)');
       const f = await t.texto();
       t.conferir(/Gerar os boletos de 11\/2026/.test(f) && /numerar as NFs de 11\/2026/.test(f), 'Fechamento de 11/2026 com as etapas', f.slice(0, 300));
     },

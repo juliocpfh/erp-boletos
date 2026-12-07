@@ -2536,15 +2536,25 @@ export function conferirDivergencia(cb, r, valorPago, valorNf, justificativa) {
  * R$ 2.000,00 → recusado. O complemento da caução só aceita o valor exato do boleto.
  */
 export const MOTIVO_PAGO_A_MENOS = (recebido, devido, extrato = false) => `O valor recebido (${C.reais(recebido)}) é menor que o devido (${C.reais(devido)}). Não existe pagamento em parte: o boleto continua em aberto${extrato ? ' e o dinheiro fica no extrato sem destino' : ''}. Para quitar, faça um acordo (tela de acordos).`;
-export function conferirValorRecebido(cb, valorPago, devido, { extrato = false } = {}) {
+export function conferirValorRecebido(cb, valorPago, devido, { extrato = false, aceitarMenor = false } = {}) {
   if (valorPago === null || valorPago === undefined) return;
   // (zero só no boleto de R$ 0,00, ex.: mês de carência sem nada a cobrar)
   if (!Number.isFinite(valorPago) || valorPago < 0 || (valorPago === 0 && devido > 0)) throw new C.ErroUsuario('Informe o valor que entrou na conta (maior que zero).');
   if (ehComplementoCaucao(cb) && valorPago !== devido) throw new C.ErroUsuario(`O complemento da caução só é pago pelo valor exato do boleto (${C.reais(devido)}); entrou ${C.reais(valorPago)}. Nada foi salvo.`);
-  if (valorPago < devido) throw new C.ErroUsuario(MOTIVO_PAGO_A_MENOS(valorPago, devido, extrato));
+  if (valorPago < devido && !aceitarMenor) throw new C.ErroUsuario(MOTIVO_PAGO_A_MENOS(valorPago, devido, extrato));
 }
 
-export function registrarPagamento(d, cobrancaId, dataContabil, valorPago, usuario, { pagouEmDia = false, dataPagou = null, valorNf = null, justificativa = '' } = {}) {
+/**
+ * Valor menor aceito com justificativa (pedido do dono, 07/12/2026): só na confirmação feita pela pessoa (a baixa pelo banco e
+ * a baixa em lote continuam recusando). A diferença NÃO é cobrada depois (não vai ao próximo boleto nem aos débitos da saída):
+ * fica anotada no boleto (``valor_a_menos``) com o motivo, e a NF sai pelo cálculo normal (ou digitada, se a pessoa mudar).
+ * Ex.: boleto de R$ 2.008,50 (R$ 2.000,00 + tarifa R$ 8,50), o inquilino pagou por Pix R$ 2.000,00 para não pagar a tarifa →
+ * aceito com "pagou por Pix sem a tarifa", R$ 8,50 a menos, NF do aluguel como sempre (a tarifa nunca entra na NF).
+ * O complemento da caução continua só pelo valor exato.
+ */
+export const pagoAMenosDo = (cb) => (cb && cb.data_pagamento && cb.valor_a_menos > 0 ? cb.valor_a_menos : 0);
+
+export function registrarPagamento(d, cobrancaId, dataContabil, valorPago, usuario, { pagouEmDia = false, dataPagou = null, valorNf = null, justificativa = '', aceitarMenor = false } = {}) {
   const cb = buscar(d, 'cobrancas', cobrancaId);
   if (emAcordo(cb)) throw new C.ErroUsuario(MOTIVO_EM_ACORDO(cb, 'não recebe pagamento'));
   // já pago: um segundo registro apagaria o primeiro (data, valor e situação); para corrigir, desfaça o pagamento antes
@@ -2558,7 +2568,9 @@ export function registrarPagamento(d, cobrancaId, dataContabil, valorPago, usuar
   const pelaReserva = cobertoPelaReserva(cb);
   if (pelaReserva) { pagouEmDia = true; dataPagou = null; }
   const r = previstoNoPagamento(cb, dataContabil, { pagouEmDia, dataPagou });
-  conferirValorRecebido(cb, valorPago, r.valor_devido);
+  const aMenos = aceitarMenor && valorPago !== null && valorPago !== undefined && valorPago < r.valor_devido && !ehComplementoCaucao(cb) ? r.valor_devido - valorPago : 0;
+  if (aMenos && !String(justificativa || '').trim()) throw new C.ErroUsuario(`Recebido ${C.reais(valorPago)}, menor que o devido (${C.reais(r.valor_devido)}): informe a justificativa. Nada foi salvo.`);
+  conferirValorRecebido(cb, valorPago, r.valor_devido, { aceitarMenor: !!aMenos });
   const compensadoDepois = pagouEmDia && dataContabil > cb.vencimento && !pelaReserva;
   const caucao = ehComplementoCaucao(cb);
   const saldoSaida = ehSaldoSaida(cb); // boleto do saldo da saída: sem NF, como o complemento da caução
@@ -2566,16 +2578,17 @@ export function registrarPagamento(d, cobrancaId, dataContabil, valorPago, usuar
   // anotada como "falta devolver" (a mesma conta do pago a mais pelo extrato, pagoAMaisDo). Ex.: devido R$ 3.000,00,
   // recebido R$ 3.100,00 → NF pelo cálculo e R$ 100,00 a devolver. NF digitada diferente: é o cálculo manual de antes.
   const aMais = valorPago !== null && valorPago !== undefined && valorPago > r.valor_devido && !caucao && (valorNf === null || valorNf === r.valor_nf) ? valorPago - r.valor_devido : 0;
-  const manual = valorNf !== null && !caucao && !saldoSaida && !aMais;
+  const manual = valorNf !== null && !caucao && !saldoSaida && !aMais && !(aMenos && valorNf === r.valor_nf);
   if (manual) conferirDivergencia(cb, r, valorPago, valorNf, justificativa);
   atualizar(d, 'cobrancas', cb.id, {
     data_pagamento: dataContabil, data_pagou: pagouEmDia ? null : (dataPagou || null), valor_pago: valorPago ?? r.valor_devido,
     dias_atraso: r.dias_atraso, multa: r.multa, juros: r.juros, valor_nf: caucao || saldoSaida ? 0 : manual ? valorNf : r.valor_nf, pagou_em_dia: compensadoDepois,
-    situacao: pelaReserva ? QUITADO_RESERVA : r.pontual ? 'Paga em dia' : 'Paga com atraso', nf_manual: manual, divergencia: manual ? String(justificativa).trim() : null,
-    ...(aMais ? { valor_a_mais: aMais } : {}),
+    situacao: pelaReserva ? QUITADO_RESERVA : r.pontual ? 'Paga em dia' : 'Paga com atraso', nf_manual: manual, divergencia: manual || aMenos ? String(justificativa).trim() : null,
+    ...(aMais ? { valor_a_mais: aMais } : {}), ...(aMenos ? { valor_a_menos: aMenos } : {}),
   }, usuario, `${pelaReserva ? 'Quitação pela reserva registrada' : compensadoDepois ? `Pagamento confirmado (pagou em dia, entrou em ${C.dataBr(dataContabil)})` : 'Pagamento confirmado'}: boleto ${ehParcelaAcordo(cb) ? `do acordo ${cb.acordo_parcela || ''}`.trim() : C.compBr(cb.competencia)} de ${buscar(d, 'contratos', cb.contrato_id)?.inquilino_nome || 'inquilino'}${manual
     ? `. Recebido ${C.reais(valorPago)}, previsto ${C.reais(r.valor_devido)}; NF digitada ${C.reais(valorNf)} (calculada ${C.reais(r.valor_nf)}). Justificativa: ${String(justificativa).trim()}` : ''}${aMais
-    ? `. Recebido ${C.reais(valorPago)}, previsto ${C.reais(r.valor_devido)}: ${C.reais(aMais)} a devolver ao inquilino (a NF não muda)${String(justificativa || '').trim() ? `. Motivo: ${String(justificativa).trim()}` : ''}` : ''}`);
+    ? `. Recebido ${C.reais(valorPago)}, previsto ${C.reais(r.valor_devido)}: ${C.reais(aMais)} a devolver ao inquilino (a NF não muda)${String(justificativa || '').trim() ? `. Motivo: ${String(justificativa).trim()}` : ''}` : ''}${aMenos && !manual
+    ? `. Recebido ${C.reais(valorPago)}, previsto ${C.reais(r.valor_devido)}: aceito com ${C.reais(aMenos)} a menos, que não será cobrado. Justificativa: ${String(justificativa).trim()}` : ''}`);
   // complemento da caução pago: soma na caução atual (parcelas, em qualquer ordem); a data nunca fica antes da última correção
   if (caucao) {
     const c = buscar(d, 'contratos', cb.contrato_id);
@@ -2703,7 +2716,7 @@ export function estornarPagamento(d, cobrancaId, usuario) {
     // quitação pela reserva desfeita: a reserva continua cobrindo o boleto, que volta a "Quitado pela reserva" (sem a NF)
     juros: null, valor_nf: null, pagou_em_dia: false, situacao: cb ? situacaoSemPagamento({ ...cb, data_pagamento: null, situacao: 'Em aberto' }) : 'Em aberto',
     nf_manual: false, divergencia: null, movimentacao_id: null, pagamento_c6: null,
-    ...(cb && (cb.valor_a_mais || cb.valor_devolvido) ? { valor_a_mais: null, valor_devolvido: null } : {}) }, usuario, 'Pagamento desfeito');
+    ...(cb && (cb.valor_a_mais || cb.valor_devolvido) ? { valor_a_mais: null, valor_devolvido: null } : {}), ...(cb && cb.valor_a_menos ? { valor_a_menos: null } : {}) }, usuario, 'Pagamento desfeito');
   if (cb) reabrirNotificacoesDeAtraso(d, cb.contrato_id, usuario);
   // confirmado pelo extrato: a movimentação volta a "sem destino" (também a entrada a mais e a devolução ao inquilino ligadas a ele).
   // O comprovante sai junto, como no "Desfazer destino" (``desvincularMovimentacao``): a pasta dele vem do imóvel, que sai; a tela

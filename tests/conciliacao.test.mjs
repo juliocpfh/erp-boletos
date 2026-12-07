@@ -807,3 +807,20 @@ test('data do movimento: a do banco, de Brasília, nunca a de Londres; depois do
   const ofx2 = OFX_TESTE.replace('<DTPOSTED>20260930205632[-3:BRT]', '<DTPOSTED>20261011023000[0:GMT]');
   assert.ok(Z.lerOfx(ofx2).lancamentos.some((l) => l.data === '2026-10-10'));
 });
+
+test('extrato com valor menor (07/12/2026): pergunta antes; aceito, vai para a justificativa e grava a diferença sem cobrar depois', () => {
+  const { d, cb2 } = base();
+  // boleto em dia R$ 1.318,50 (com tarifa R$ 3,50); entrou Pix de R$ 1.315,00 em 10/08, sem a tarifa
+  const { novas: [ent] } = importar(d, 'ank', [entrada('m1', '2026-08-10', '1315.00')]);
+  const p = Z.vincularMovimentacao(d, ent.id, { classificacao: 'boleto', cobranca_id: cb2.id, perguntarMenor: true }, 'julio');
+  assert.deepEqual([p.menor, p.previsto, p.recebido], [true, 131850, 131500]);
+  assert.equal(R.buscar(d, 'movimentacoes_banco', ent.id).classificacao, null);
+  const dv = Z.vincularMovimentacao(d, ent.id, { classificacao: 'boleto', cobranca_id: cb2.id, aceitarMenor: true }, 'julio');
+  assert.equal(dv.divergente, true);
+  // página do boleto (FORMULARIOS.pagamentoNf): justificativa obrigatória, NF no valor calculado
+  assert.throws(() => R.registrarPagamento(d, cb2.id, '2026-08-10', 131500, 'julio', { aceitarMenor: true }), /justificativa/);
+  R.registrarPagamento(d, cb2.id, '2026-08-10', 131500, 'julio', { aceitarMenor: true, justificativa: 'Pix sem a tarifa', valorNf: C.liquidar(cb2, '2026-08-10').valor_nf });
+  Z.ligarMovimentacaoAoBoleto(d, ent.id, cb2.id, 'julio');
+  const cb = R.buscar(d, 'cobrancas', cb2.id);
+  assert.deepEqual([cb.valor_pago, cb.valor_a_menos, cb.nf_manual, cb.movimentacao_id], [131500, 350, false, ent.id]);
+});
