@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-0DtrLdUT4mm4SlQ+I4NbYx2RUxvxsPD/705r/M/Gj+0=' 'sha256-LeAB5UvsZWWdGavFgDMrUHMf080XeZrA5T1aleGOF6g='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-0DtrLdUT4mm4SlQ+I4NbYx2RUxvxsPD/705r/M/Gj+0=' 'sha256-BChismmytarMfOeErxK267iIuc78jkBEyCgXB1laro0='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="referrer" content="no-referrer">
-<meta name="fontes" content="464494b753694c6c">
+<meta name="fontes" content="f9c6624ec7ffc35f">
 <title>Administração de Imóveis</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>">
 <style>:root {
@@ -7157,6 +7157,7 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     pendentesDeFatura: () => pendentesDeFatura,
     percentualBonificacao: () => percentualBonificacao,
     perdaHerdada: () => perdaHerdada,
+    perdidosNaVolta: () => perdidosNaVolta,
     periodoCarencia: () => periodoCarencia,
     periodoDaMultaSaida: () => periodoDaMultaSaida,
     podeRemoverComprovanteGarantia: () => podeRemoverComprovanteGarantia,
@@ -7310,6 +7311,7 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     textoLembrete: () => textoLembrete,
     textoMultaNotificacao: () => textoMultaNotificacao,
     textoParte: () => textoParte,
+    textoPerdidosNaVolta: () => textoPerdidosNaVolta,
     textoSemBoleto: () => textoSemBoleto,
     tirarArquivoSeguro: () => tirarArquivoSeguro,
     titularidadeDevolvida: () => titularidadeDevolvida,
@@ -9392,6 +9394,26 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     const n = Number(d2 && d2.proxima_fatura);
     if (!Number.isSafeInteger(n) || n < 1) return "";
     return `O número da próxima NF continua ${numeroFatura(n)}: números de NF nunca voltam, ${dia ? `mesmo voltando o sistema para ${dataBr(dia)}` : "mesmo trocando os dados da nuvem pelos da pasta"}.`;
+  }
+  function perdidosNaVolta(d2, desde) {
+    const t = Date.parse(desde);
+    const r = { lancamentos: 0, nfs: 0, nfse: 0, emails: 0 };
+    if (!d2 || !Number.isFinite(t)) return r;
+    for (const h of d2.historico || []) {
+      if (!(Date.parse(h?.quando) > t)) continue;
+      r.lancamentos += 1;
+      if (h.acao === "Inclusão" && h.tabela === "faturas") r.nfs += 1;
+      if (h.acao === "Inclusão" && h.tabela === "envios_email") r.emails += 1;
+    }
+    r.nfse = (d2.faturas || []).filter((f) => f?.nfse && Date.parse(f.nfse.autorizada_em || "") > t).length;
+    return r;
+  }
+  function textoPerdidosNaVolta(p2, dia) {
+    if (!p2 || !p2.lancamentos) return "";
+    const n = (q, um, varios) => `${q.toLocaleString("pt-BR")} ${q === 1 ? um : varios}`;
+    const partes = [p2.nfs && n(p2.nfs, "NF", "NFs"), p2.nfse && n(p2.nfse, "nota do governo (NFS-e)", "notas do governo (NFS-e)"), p2.emails && n(p2.emails, "e-mail registrado", "e-mails registrados")].filter(Boolean);
+    const entre = partes.length ? `, entre eles ${partes.length > 1 ? `${partes.slice(0, -1).join(", ")} e ${partes[partes.length - 1]}` : partes[0]}` : "";
+    return `Depois de ${dataBr(dia)} foram feitos ${n(p2.lancamentos, "lançamento", "lançamentos")}${entre}: tudo isso some do sistema.${p2.nfse ? " As notas do governo continuam valendo no site da NFS-e: depois da volta, confira cada uma." : ""}`;
   }
   function exigirSemNfse(fs, oQue) {
     const presa = fs.find(nfseVale);
@@ -18351,12 +18373,28 @@ Não mova nem renomeie os arquivos desta pasta. chave-do-backup.json é a chave:
   function planoCopia(nuvem, anterior = {}) {
     const atual = {};
     const baixar2 = [];
+    const usados = /* @__PURE__ */ new Set();
+    const novos = [];
     for (const a of nuvem) {
       if (!copiavel(a.caminho)) continue;
       const info = { tamanho: a.tamanho, alterado: a.alterado || "" };
-      atual[a.caminho] = info;
       const ant = anterior[a.caminho];
-      if (!ant || ant.tamanho !== info.tamanho || (ant.alterado || "") !== info.alterado) baixar2.push(a.caminho);
+      const local4 = ant ? localDe(a.caminho, ant).join("/") : "";
+      if (!ant || usados.has(local4.toLowerCase())) {
+        novos.push([a.caminho, info]);
+        continue;
+      }
+      usados.add(local4.toLowerCase());
+      atual[a.caminho] = { ...info, local: local4 };
+      if (ant.tamanho !== info.tamanho || (ant.alterado || "") !== info.alterado) baixar2.push(a.caminho);
+    }
+    for (const [c, info] of novos) {
+      const p2 = caminhoLocal(c);
+      let local4 = p2.join("/");
+      for (let n = 2; usados.has(local4.toLowerCase()); n += 1) local4 = [...p2.slice(0, -1), comNumero(p2.at(-1), n)].join("/");
+      usados.add(local4.toLowerCase());
+      atual[c] = { ...info, local: local4 };
+      baixar2.push(c);
     }
     const apagar = Object.keys(anterior).filter((c) => !(c in atual));
     return { baixar: baixar2, apagar, atual };
@@ -18399,7 +18437,7 @@ Não mova nem renomeie os arquivos desta pasta. chave-do-backup.json é a chave:
     return p2;
   }
   async function lerDaCopia(dir, caminho) {
-    const p2 = caminhoLocal(caminho);
+    const p2 = localDe(caminho, (await lerRegistro(dir))?.arquivos?.[caminho]);
     const pai = await pastaDe(await dir.getDirectoryHandle(PASTA_COPIA), p2.slice(0, -1), false);
     return (await pai.getFileHandle(p2.at(-1))).getFile();
   }
@@ -18416,7 +18454,7 @@ Não mova nem renomeie os arquivos desta pasta. chave-do-backup.json é a chave:
     const total = baixar2.length + apagar.length;
     const hoje3 = diaDeHoje(agora);
     for (const c of apagar) {
-      const p2 = caminhoLocal(c);
+      const p2 = localDe(c, arquivos[c]);
       try {
         const pai = await pastaDe(raiz, p2.slice(0, -1), false);
         const arq = await (await pai.getFileHandle(p2.at(-1))).getFile();
@@ -18440,7 +18478,7 @@ Não mova nem renomeie os arquivos desta pasta. chave-do-backup.json é a chave:
     let proximo = 0;
     let salvando = Promise.resolve();
     const baixarUm = async (c) => {
-      const p2 = caminhoLocal(c);
+      const p2 = localDe(c, atual[c]);
       try {
         const blob = await ler3(c);
         const w = await (await (await pastaDe(raiz, p2.slice(0, -1), true)).getFileHandle(p2.at(-1), { create: true })).createWritable();
@@ -18471,7 +18509,7 @@ Não mova nem renomeie os arquivos desta pasta. chave-do-backup.json é a chave:
     await faxinaApagados(dir, diasApagados, agora);
     return { baixados: baixar2.length - falhas, apagados: apagar.length, falhas, total: Object.keys(arquivos).length };
   }
-  var PASTA_COPIA, ARQUIVO_COPIA, PASTA_APAGADOS, DIAS_APAGADOS, diaDeHoje, diasVencidos, EM_PARALELO, PROIBIDOS, RESERVADOS, caminhoLocal, NAO_COPIAR, copiavel, caminhoNoPc;
+  var PASTA_COPIA, ARQUIVO_COPIA, PASTA_APAGADOS, DIAS_APAGADOS, diaDeHoje, diasVencidos, EM_PARALELO, PROIBIDOS, RESERVADOS, caminhoLocal, NAO_COPIAR, copiavel, comNumero, localDe, caminhoNoPc;
   var init_copia_aberta = __esm({
     "docs/js/copia-aberta.js"() {
       PASTA_COPIA = "Arquivos dos imoveis";
@@ -18489,6 +18527,11 @@ Não mova nem renomeie os arquivos desta pasta. chave-do-backup.json é a chave:
       caminhoLocal = (caminho) => caminho.split("/").map(nomeWindows);
       NAO_COPIAR = /\.(html?|xht(ml)?|svgz?|xml|xsl|xslt|mht|mhtml|m?js|jse|exe|com|bat|cmd|ps1|psm1|vbs|vbe|wsf|wsh|hta|lnk|scr|msi|msp|dll|cpl|pif|reg|jar|url|scf|inf|chm|application|appx|msix|gadget|iso|img|vhdx?)$/i;
       copiavel = (caminho) => !NAO_COPIAR.test(String(caminho || "").replace(/[. ]+$/, ""));
+      comNumero = (nome, n) => {
+        const i = nome.lastIndexOf(".");
+        return i > 0 ? `${nome.slice(0, i)} (${n})${nome.slice(i)}` : `${nome} (${n})`;
+      };
+      localDe = (caminho, info) => info && typeof info.local === "string" && info.local ? info.local.split("/").map(nomeWindows) : caminhoLocal(caminho);
       caminhoNoPc = (reg) => {
         const c = String(reg?.caminho_no_pc || "");
         return c.length < 400 && /^([A-Za-z]:\\|\\\\[^\\])/.test(c) && !/[\0-\x1f<>"|?*]/.test(c.slice(2)) ? c : "";
@@ -18737,6 +18780,18 @@ Não mova nem renomeie os arquivos desta pasta. chave-do-backup.json é a chave:
   });
 
   // docs/js/nuvem.js
+  function esperaDesde(em, agora = Date.now()) {
+    const t = Date.parse(em || "");
+    if (!Number.isFinite(t) || agora - t < ESPERA_PARA_AVISAR) return "";
+    const p2 = partesBrasilia(t);
+    const h = partesBrasilia(agora);
+    const dia = (x) => `${x.year}-${x.month}-${x.day}`;
+    const ontem = partesBrasilia(Date.parse(`${dia(h)}T12:00:00-03:00`) - 864e5);
+    const hora = `${p2.hour}h${p2.minute}`;
+    if (dia(p2) === dia(h)) return `desde hoje ${hora}`;
+    if (dia(p2) === dia(ontem)) return `desde ontem ${hora}`;
+    return `desde ${p2.day}/${p2.month}${p2.year !== h.year ? `/${p2.year}` : ""} ${hora}`;
+  }
   function canon(v) {
     if (v === void 0) return "null";
     if (v === null || typeof v !== "object") return JSON.stringify(v);
@@ -18882,18 +18937,19 @@ Não mova nem renomeie os arquivos desta pasta. chave-do-backup.json é a chave:
     } else if (m.tipo === "historico") (d2.historico ||= []).push(m.dados);
     return d2;
   }
-  function faltaRegistro(d2, mudancas) {
+  function registrosQueFaltam(d2, mudancas) {
     const naPagina = /* @__PURE__ */ new Map();
+    const faltam = /* @__PURE__ */ new Set();
     for (const m of mudancas) {
       const k = `${m.tabela}:${m.id}`;
       if (m.tipo === "registro") naPagina.set(k, true);
       else if (m.tipo === "exclusao") naPagina.set(k, false);
       else if (m.tipo === "campos") {
         const existe = naPagina.has(k) ? naPagina.get(k) : (d2[m.tabela] || []).some((x) => x.id === m.id);
-        if (!existe) return true;
+        if (!existe) faltam.add(k);
       }
     }
-    return false;
+    return [...faltam];
   }
   function dividirLote(l, { maximo = PARTE_MAXIMA, bytes: bytes2 = PARTE_BYTES } = {}) {
     const pesos = l.ops.map((o) => JSON.stringify(o).length);
@@ -19064,7 +19120,7 @@ Não mova nem renomeie os arquivos desta pasta. chave-do-backup.json é a chave:
       apagar: (k) => op("readwrite", (s) => s.delete(k))
     };
   }
-  var RAIZ_DO_SERVIDOR, CONTADORES, MAX_SESSOES, FAIXA, RESERVA_MINIMA, MAX_FAIXA, ErroNuvem, igual, ehTabela, RECUSAS_PARA_CAUSA, AGRUPAR_ENVIO, PARTE_MAXIMA, PARTE_BYTES, NOMES_PROIBIDOS, seqDe, SOB_DEMANDA, valorFixo, raizProibida, ehContador, idsDaFila, passageiro, TEMPO_LIMITE, TEMPO_LIMITE_ANEXO, FATOR_BANCO_INTEIRO, BYTES_POR_SEGUNDO_LENTO, TEMPO_LIMITE_MAXIMO, respostaPerdida, REENVIOS_CONTADOR, ESPERA_REENVIO, limiteDeTempo, erroDeRede, aleatorio2, Sincronia, saudeDaAbertura, REAPROVEITAR_SAUDE, travaDoNavegador;
+  var RAIZ_DO_SERVIDOR, CONTADORES, MAX_SESSOES, FAIXA, RESERVA_MINIMA, MAX_FAIXA, ESPERA_PARA_AVISAR, FMT_ESPERA, partesBrasilia, ErroNuvem, igual, ehTabela, RECUSAS_PARA_CAUSA, AGRUPAR_ENVIO, PARTE_MAXIMA, PARTE_BYTES, NOMES_PROIBIDOS, seqDe, SOB_DEMANDA, valorFixo, raizProibida, MAX_REGISTROS_AVULSOS, ehContador, idsDaFila, passageiro, TEMPO_LIMITE, TEMPO_LIMITE_ANEXO, FATOR_BANCO_INTEIRO, BYTES_POR_SEGUNDO_LENTO, TEMPO_LIMITE_MAXIMO, respostaPerdida, REENVIOS_CONTADOR, ESPERA_REENVIO, limiteDeTempo, erroDeRede, aleatorio2, Sincronia, saudeDaAbertura, REAPROVEITAR_SAUDE, travaDoNavegador;
   var init_nuvem = __esm({
     "docs/js/nuvem.js"() {
       RAIZ_DO_SERVIDOR = ["formato", "revisao", "atualizado_em", "atualizado_por", "seq", "revisao_so_sessao", "historico", "_nuvem"];
@@ -19073,6 +19129,9 @@ Não mova nem renomeie os arquivos desta pasta. chave-do-backup.json é a chave:
       FAIXA = 1e3;
       RESERVA_MINIMA = 200;
       MAX_FAIXA = 2e4;
+      ESPERA_PARA_AVISAR = 10 * 60 * 1e3;
+      FMT_ESPERA = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+      partesBrasilia = (t) => Object.fromEntries(FMT_ESPERA.formatToParts(new Date(t)).map((x) => [x.type, x.value]));
       ErroNuvem = class extends Error {
         constructor(mensagem, status = 0, extra = {}) {
           super(mensagem);
@@ -19092,6 +19151,7 @@ Não mova nem renomeie os arquivos desta pasta. chave-do-backup.json é a chave:
       SOB_DEMANDA = Symbol("copia-sob-demanda");
       valorFixo = (c, k, v) => Object.defineProperty(c, k, { value: v, writable: true, configurable: true, enumerable: true });
       raizProibida = (d2, campo2, valor, tabelas) => typeof campo2 !== "string" || RAIZ_DO_SERVIDOR.includes(campo2) || NOMES_PROIBIDOS.includes(campo2) || !!tabelas?.has?.(campo2) || Array.isArray(d2[campo2]) && ehTabela(d2[campo2]) || Array.isArray(valor) && valor.length > 0 && ehTabela(valor);
+      MAX_REGISTROS_AVULSOS = 200;
       ehContador = (o) => o.op === "raiz" && CONTADORES.includes(o.campo);
       idsDaFila = (fila2) => fila2.map((l) => l.id).join(" ");
       passageiro = (e) => !e.status || e.status === 401 || e.status === 408 || e.status === 429 || e.status >= 500;
@@ -19729,6 +19789,21 @@ Não mova nem renomeie os arquivos desta pasta. chave-do-backup.json é a chave:
             return r;
           });
         }
+        /**
+         * Relê a lista de recusas guardada no aparelho (melhoria 62): a recusa recebida por outra aba do mesmo navegador aparece em
+         * Conflitos e na faixa do topo sem recarregar. Devolve true se a lista mudou.
+         */
+        async releRecusas() {
+          let lista3 = null;
+          try {
+            lista3 = await this.guardar.ler("recusas");
+          } catch {
+            return false;
+          }
+          if (!Array.isArray(lista3) || canon(lista3) === canon(this.recusas)) return false;
+          this.recusas = lista3;
+          return true;
+        }
         /** As mudanças de uma recusa (null se não estão mais no aparelho, ou se foi recusada antes de esta versão guardá-las). */
         async lerRecusa(id) {
           if (!this.recusas.some((r) => (r.id || r.lote) === id)) return null;
@@ -19776,15 +19851,29 @@ Não mova nem renomeie os arquivos desta pasta. chave-do-backup.json é a chave:
               mudou = false;
               break;
             }
-            if (r.mudancas.length || Number(r.seq) !== desde) {
-              mudou = true;
-              this.invalidar();
+            const faltam = registrosQueFaltam(this.base, r.mudancas);
+            let avulsos = null;
+            if (faltam.length && faltam.length <= MAX_REGISTROS_AVULSOS) {
+              try {
+                avulsos = (await this.api("GET", `registros?ids=${encodeURIComponent(faltam.join(","))}`))?.registros;
+              } catch {
+                avulsos = null;
+              }
+              if (seqDe(this.base) !== desde) continue;
             }
-            if (faltaRegistro(this.base, r.mudancas)) {
+            if (faltam.length && !Array.isArray(avulsos)) {
               await this.baixarTudoAgora();
               externo = true;
               mudou = false;
               break;
+            }
+            if (r.mudancas.length || Number(r.seq) !== desde) {
+              mudou = true;
+              this.invalidar();
+            }
+            for (const x of avulsos || []) {
+              const t = this.base[x.tabela] ||= [];
+              if (x?.dados && !t.some((y) => y.id === x.id)) t.push(x.dados);
             }
             for (const m of r.mudancas) {
               aplicarMudanca(this.base, m, tabelas);
@@ -24786,6 +24875,17 @@ ${DICA_DOCUMENTOS}`].join("\n");
     if (!r.ok) throw new ErroUsuario(d2.erro || `Erro ${r.status} na nuvem.`);
     return d2;
   }
+  function chaveDoAgendamento({ para, cco = "", assunto = "", texto: texto3 = "", quando: quando4 = "", descricao: descricao2 = "", anexos = [] } = {}) {
+    return JSON.stringify([
+      String(para || ""),
+      String(cco || ""),
+      String(assunto || ""),
+      String(texto3 || ""),
+      String(quando4 || ""),
+      String(descricao2 || ""),
+      (anexos || []).map((a) => [String(a?.nome || ""), String(a?.base64 || "").length])
+    ]);
+  }
   async function agendarEmail({ para, cco = "", assunto, texto: texto3, anexos = [], html = "", imagens = [], quando: quando4, registro = {}, descricao: descricao2 = "" } = {}) {
     if (!String(para || "").trim()) throw new ErroUsuario("Informe o e-mail do destinatário.");
     const total = anexos.reduce((s, a) => s + (a?.blob?.size || 0), 0);
@@ -24795,8 +24895,12 @@ ${DICA_DOCUMENTOS}`].join("\n");
       if (!a?.blob) throw new ErroUsuario(`Anexo sem arquivo: ${a?.nome || ""}`);
       lista3.push({ nome: String(a.nome || a.blob.name || "anexo"), tipo: a.blob.type || "application/octet-stream", base64: await base64DoBlob(a.blob) });
     }
-    const d2 = await pedirAgendados("agendar", { tempo: TEMPO_ENVIO, corpo: { para: String(para), cco: String(cco || ""), assunto: String(assunto || ""), texto: String(texto3 || ""), anexos: lista3, ...html ? { html: String(html), imagens } : {}, quando: String(quando4), registro, descricao: String(descricao2 || "") } });
-    return { ok: true, id: String(d2.id || ""), quando: String(d2.quando || quando4) };
+    const chave = chaveDoAgendamento({ para, cco, assunto, texto: texto3, quando: quando4, descricao: descricao2, anexos: lista3 });
+    const id = idsEmTentativa.get(chave) || codigoDoAgendado();
+    idsEmTentativa.set(chave, id);
+    const d2 = await pedirAgendados("agendar", { tempo: TEMPO_ENVIO, corpo: { id, para: String(para), cco: String(cco || ""), assunto: String(assunto || ""), texto: String(texto3 || ""), anexos: lista3, ...html ? { html: String(html), imagens } : {}, quando: String(quando4), registro, descricao: String(descricao2 || "") } });
+    idsEmTentativa.delete(chave);
+    return { ok: true, id: String(d2.id || id), quando: String(d2.quando || quando4), repetido: !!d2.repetido };
   }
   async function listaAgendados() {
     if (local3() || !cfg4.online()) return null;
@@ -24806,7 +24910,7 @@ ${DICA_DOCUMENTOS}`].join("\n");
       return null;
     }
   }
-  var MAX_BYTES_ANEXOS, TEMPO_ESTADO, TEMPO_ENVIO, SEM_INTERNET, cfg4, estadoGuardado, ehJson2, local3, desconectarGmail, SEM_NUVEM, mudarAgendado, cancelarAgendado;
+  var MAX_BYTES_ANEXOS, TEMPO_ESTADO, TEMPO_ENVIO, SEM_INTERNET, cfg4, estadoGuardado, ehJson2, local3, desconectarGmail, SEM_NUVEM, idsEmTentativa, codigoDoAgendado, mudarAgendado, cancelarAgendado;
   var init_gmail = __esm({
     "docs/js/gmail.js"() {
       init_calculos();
@@ -24821,6 +24925,8 @@ ${DICA_DOCUMENTOS}`].join("\n");
       local3 = () => globalThis.location && !/^https?:$/.test(globalThis.location.protocol);
       desconectarGmail = () => pedirGmail("desconectar");
       SEM_NUVEM = "Agendar só funciona no sistema na nuvem, com o Gmail ligado.";
+      idsEmTentativa = /* @__PURE__ */ new Map();
+      codigoDoAgendado = () => [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
       mudarAgendado = async (id, quando4) => (await pedirAgendados("agendados/mudar", { corpo: { id, quando: quando4 } })).agendado;
       cancelarAgendado = (id) => pedirAgendados("agendados/cancelar", { corpo: { id } });
     }
@@ -27232,6 +27338,7 @@ Confirma o envio?`, { titulo: "Enviar os e-mails da régua", sim: `${agendar ? "
     const conflitos = todos.filter((c) => !ehPastaDerivada(c));
     const linhaPasta = (c) => `<tr><td>${esc(nomeDoRegistro(c))}</td><td><b>pasta dos arquivos</b></td><td colspan="2">${esc(`Os dois aparelhos mudaram o que dá o nome da pasta (${valorTexto2(c.atual)} / ${valorTexto2(c.proposto)}). Ela acompanha o que ficou gravado no cadastro.`)}</td>
     <td>${podeUsuario("admin") ? botao("acertarPastaConflito", "Acertar a pasta", { tabela: c.tabela, id: c.reg_id }, "secundario pequeno") : ""}</td></tr>`;
+    await E.nuvem.releRecusas?.().catch(() => false);
     const recusas = await Promise.all(E.nuvem.recusas.map(async (r) => ({ ...r, id: r.id || r.lote, ops: await E.nuvem.lerRecusa(r.id || r.lote).catch(() => null) })));
     const naoEnviados = E.anexos?.naoEnviados || [];
     const pode2 = podeUsuario("admin");
@@ -27517,11 +27624,12 @@ Confirma o envio?`, { titulo: "Enviar os e-mails da régua", sim: `${agendar ? "
           if (!dia) throw new Error("Backup desconhecido.");
           if (E.nuvem.pendentesQtd()) throw Object.assign(new Error("Ainda há mudanças deste aparelho esperando para ir à nuvem. Espere enviar (ou conecte à internet) antes de voltar para um backup."), { esperado: true });
           const momento = momentoDoBackup(dia, motivo, hora);
+          const perdidos = textoPerdidosNaVolta(perdidosNaVolta(E.d, `${dia}T${hora || (motivo ? "00:00" : "03:00")}:00-03:00`), dia);
           const ok = await janela({
             titulo: `Voltar os dados para ${dataBr(dia)}?`,
             forte: true,
             sim: "Voltar para este dia",
-            html: `<p>Os dados da nuvem voltam a ser como estavam <b>${esc(momento)}</b>, em todos os aparelhos. <b>Tudo o que foi lançado depois ${motivo ? "dessa substituição" : `das 3h de ${dataBr(dia)}`} se perde</b> (os anexos ficam).</p>${avisoNumeroNfNaVolta(E.d, dia) ? `<div class="alerta info">${esc(avisoNumeroNfNaVolta(E.d, dia))}</div>` : ""}<p>Antes, o servidor guarda uma cópia de como está agora (aparece na lista como "cópia feita logo antes de substituir").</p>`
+            html: `<p>Os dados da nuvem voltam a ser como estavam <b>${esc(momento)}</b>, em todos os aparelhos. <b>Tudo o que foi lançado depois ${motivo ? "dessa substituição" : `das 3h de ${dataBr(dia)}`} se perde</b> (os anexos ficam).</p>${perdidos ? `<div class="alerta aviso" data-perdidos-na-volta>${esc(perdidos)}</div>` : ""}${avisoNumeroNfNaVolta(E.d, dia) ? `<div class="alerta info">${esc(avisoNumeroNfNaVolta(E.d, dia))}</div>` : ""}<p>Antes, o servidor guarda uma cópia de como está agora (aparece na lista como "cópia feita logo antes de substituir").</p>`
           });
           if (!ok) return;
           const arquivo = await abrirArquivo(await pastaBackups(), nome);
@@ -49110,6 +49218,7 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
   async function conferirMudancasExternas() {
     if (E.nuvem) {
       if (document.hidden) return;
+      if (await E.nuvem.releRecusas?.().catch(() => false)) atualizarFaixa();
       await E.nuvem.sincronizar().catch(() => {
       });
       if (E.anexos) {
@@ -49608,7 +49717,8 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
         el.innerHTML = `Dados na nuvem · <b>⚠ Seu acesso pela internet venceu: recarregue para entrar de novo (código no e-mail).</b>${n ? ` As ${n} mudança(s) estão guardadas neste aparelho e sobem em seguida.` : ""} <button type="button" class="secundario mini" data-acao="recarregarPagina">Recarregar</button>`;
         return;
       }
-      el.innerHTML = `Dados na nuvem · ${n ? `<b>⏳ ${plural(n, "mudança", "mudanças")} esperando ${E.nuvem.online ? "envio" : "internet"}</b>` : E.nuvem.online ? "✓ tudo enviado" : "sem internet"}${avisos.length ? ` · <a href="#/conflitos"><b>⚠ ${avisos.join(" e ")}</b></a>` : ""} · Última atualização: <b>${E.d.atualizado_em ? dataHoraBr(E.d.atualizado_em) : "nenhuma ainda"}</b>${E.d.atualizado_por ? ` por <b>${esc(E.d.atualizado_por)}</b>` : ""}`;
+      const desde = esperaDesde([E.nuvem.pendentes?.[0]?.em, E.anexos?.fila?.[0]?.em].filter(Boolean).sort()[0]);
+      el.innerHTML = `Dados na nuvem · ${n ? `<b>⏳ ${plural(n, "mudança", "mudanças")} esperando ${E.nuvem.online ? "envio" : "internet"}${desde ? ` ${desde}` : ""}</b>` : E.nuvem.online ? "✓ tudo enviado" : "sem internet"}${avisos.length ? ` · <a href="#/conflitos"><b>⚠ ${avisos.join(" e ")}</b></a>` : ""} · Última atualização: <b>${E.d.atualizado_em ? dataHoraBr(E.d.atualizado_em) : "nenhuma ainda"}</b>${E.d.atualizado_por ? ` por <b>${esc(E.d.atualizado_por)}</b>` : ""}`;
       return;
     }
     el.innerHTML = `Pasta dos dados: <b>${esc(E.pasta.name)}</b> · Última atualização: <b>${E.d.atualizado_em ? dataHoraBr(E.d.atualizado_em) : "nenhuma ainda"}</b>${E.d.atualizado_por ? ` por <b>${esc(E.d.atualizado_por)}</b>` : ""} · tudo é salvo automaticamente na pasta${window.VERSAO_OFFLINE ? ` · versão PC de ${window.VERSAO_OFFLINE.split("-").reverse().join("/")}` : ""}`;
