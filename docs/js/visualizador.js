@@ -105,9 +105,12 @@ export async function visualizar(blob, nome, tipo, baixar) {
       const vista = pagina.getViewport({ scale: escala * nitidez });
       const caixa = document.createElement('div');
       caixa.className = 'vis-pagina';
-      // largura e altura fixas: o tamanho não muda quando o desenho termina nem quando a imagem é solta
-      caixa.style.width = `${Math.floor(vista.width / nitidez)}px`;
-      caixa.style.height = `${Math.floor(vista.height / nitidez)}px`;
+      // largura fixa e a proporção da folha: o tamanho não muda quando o desenho termina nem quando a imagem é solta, e ao girar o
+      // celular (deitado → em pé) a folha diminui inteira, sem esticar (06/12/2026: com a altura em px, o CSS só diminuía a largura)
+      const w = Math.floor(vista.width / nitidez); const h = Math.floor(vista.height / nitidez);
+      caixa.style.width = `${w}px`;
+      if (window.CSS?.supports?.('aspect-ratio', '1 / 1')) caixa.style.aspectRatio = `${w} / ${h}`;
+      else caixa.style.height = `${h}px`;
       corpo.appendChild(caixa);
       paginas.push({ pagina, vista, caixa, tela: null, tarefa: null, perto: false });
     }

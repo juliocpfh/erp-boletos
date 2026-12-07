@@ -111,22 +111,30 @@ const ORDENS_BOLETO = {
 };
 
 /**
- * Baixa em lote separada por vencimento: só dá para confirmar juntos boletos que vencem no mesmo dia. Grupo já vencido pode ser
- * confirmado como "pagaram em dia" (o banco compensou depois) ou "pagaram atrasado em <dia>" (multa e juros até esse dia, no valor previsto).
+ * Baixa em lote separada por vencimento: só dá para confirmar juntos boletos que vencem no mesmo dia. Boleto vencido pede, cada um,
+ * o dia em que pagaram, ou "Pago em dia" (pagou até o vencimento e o banco compensou depois: sem multa e juros). Decisão do dono de
+ * 07/12/2026: antes, sem marcar "pagaram atrasado" no grupo, a baixa era em dia e a multa e os juros sumiam sem pergunta.
  */
 function caixaBaixaLote(lista, hoje) {
   const abertos = lista.filter((x) => R.aCobrar(x.cb));
   if (!abertos.length) return '';
   const grupos = [...new Set(abertos.map((x) => x.cb.vencimento))].sort().map((v) => [v, abertos.filter((x) => x.cb.vencimento === v)]);
+  const linha = (x, vencido) => {
+    const caixa = `<label class="check-mini"><input type="checkbox" name="ids" value="${x.cb.id}"> ${esc(x.i.nome)} · ${esc(x.c.inquilino_nome)} · ${reais(x.t.a_pagar_pontual)}</label>`;
+    if (!vencido) return caixa;
+    return `<div class="linha-baixa" data-linha-baixa="${x.cb.id}">${caixa}
+      <span class="nw">pagou em <input type="date" name="pagou_${x.cb.id}" max="${hoje}" style="width:auto" aria-label="Dia em que ${esc(x.c.inquilino_nome)} pagou"></span>
+      <label class="check-mini" title="Pagou até o vencimento (o banco compensou depois): sem multa e juros"><input type="checkbox" name="emdia_${x.cb.id}" value="1"> Pago em dia</label></div>`;
+  };
   return `<details class="cartao baixa-lote"><summary><b>Baixa em lote</b> <span class="suave">· ${abertos.length} em aberto, separada por vencimento · clique para expandir</span></summary>
     ${grupos.map(([v, xs]) => `<form data-form="baixaLote" class="grupo-baixa">
       <div class="cabecalho"><div><b>Vencimento ${dataBr(v)}</b> ${C.vencido(v, hoje) ? etiqueta('vencido', 'perigo') : ''} <span class="suave">${xs.length} em aberto · ${reais(xs.reduce((t, x) => t + x.t.a_pagar_pontual, 0))}</span></div>
         <label class="check-mini"><input type="checkbox" data-marcar-grupo> marcar todos deste vencimento</label></div>
-      <div class="lista-baixa">${xs.map((x) => `<label class="check-mini"><input type="checkbox" name="ids" value="${x.cb.id}"> ${esc(x.i.nome)} · ${esc(x.c.inquilino_nome)} · ${reais(x.t.a_pagar_pontual)}</label>`).join('')}</div>
+      ${C.vencido(v, hoje) ? '<p class="suave">Vencido: para cada boleto marcado, informe o dia em que pagou (multa e juros até esse dia, como na baixa de um boleto só) ou marque "Pago em dia" se pagou até o vencimento.</p>' : ''}
+      <div class="lista-baixa">${xs.map((x) => linha(x, C.vencido(v, hoje))).join('')}</div>
       <div class="acoes">entraram em <input type="date" name="data" value="${hoje}" style="width:auto">${F.atalhosData()}
-        ${C.vencido(v, hoje) ? `<label class="check-mini" title="Pagaram depois do vencimento: multa e juros até o dia em que pagaram"><input type="checkbox" name="atrasado" value="1" data-mostra="pagou-${v}"> pagaram atrasado, em</label> <input type="date" name="pagou" value="${hoje}" style="width:auto" data-grupo-mostra="pagou-${v}" hidden>` : ''}
         <button class="pequeno">Confirmar os marcados</button></div></form>`).join('')}
-    <p class="suave">Sem "pagaram atrasado", a baixa é como pagos em dia (sem multa e juros). Valor recebido diferente do previsto: confirme um a um, pelo botão da linha.</p></details>`;
+    <p class="suave">Valor recebido diferente do previsto: confirme um a um, pelo botão da linha.</p></details>`;
 }
 
 /** Filtros da tela de Boletos (parâmetro ``filtro``): os três primeiros olham todos os meses; "pagos" e "todos" só o mês escolhido. */
@@ -252,10 +260,11 @@ function tabelaBoletos(lista, hoje, ordem, url, opcoes = {}) {
   const selecionados = `${botao('imprimirDemonstrativos', 'Imprimir demonstrativos selecionados', { comp }, 'botao')}
       ${opera() ? botao('excluirBoletosSelecionados', 'Excluir boletos selecionados', { comp }, 'perigo') : ''}`;
   const impressao = `${selecionados} ${todos}`;
+  // "Selecionar todos" fica na linha de títulos, que some no celular (a tabela vira cartões): lá ele vem fora da tabela (06/12/2026)
   return `${lista.length ? `<div class="acoes barra-nf lote-topo">${impressao} <a class="botao secundario" href="#/faturas">Tela NF</a></div>
       <div class="acoes barra-nf">${link('#/inadimplencia', 'Inadimplência')} <label class="suave" for="ordem-boletos">Ordenar por:</label> <select id="ordem-boletos" data-ordem-boletos="${esc(url({ ordem: '' }).replace(/&ordem=&?/, '&').replace(/[?&]$/, ''))}" style="width:auto">${[['vencimento', 'Data de vencimento'], ['imovel', 'Nome do imóvel'], ['inquilino', 'Nome do inquilino'], ['valor', 'Valor (maior para menor)']]
     .map(([k, t]) => `<option value="${k}" ${ordem === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>` : ''}
-    <div class="cartao rolagem"><table class="cobrancas responsiva">
+    <div class="cartao rolagem">${lista.length ? '<label class="so-celular marcar-todos-celular"><input type="checkbox" data-marcar-todas="boleto"> Selecionar todos</label>' : ''}<table class="cobrancas responsiva">
       <tr><th><input type="checkbox" data-marcar-todas="boleto" title="Selecionar todos"></th><th>Imóvel / inquilino</th><th>Vencimento</th><th class="n">Pontual</th><th class="n">Após vencimento</th><th>Situação</th><th>Multa e juros</th><th class="n">Valor NF</th><th>NF</th></tr>
       ${lista.map(({ cb, c, i, t, fs }) => `<tr class="${R.geraNf(c) ? '' : 'linha-controle'}">
         <td><label class="check-mini"><input type="checkbox" data-boleto="${cb.id}" title="Selecionar (imprimir o demonstrativo ou excluir)"><span class="so-celular suave"> marcar (imprimir ou excluir)</span></label></td>

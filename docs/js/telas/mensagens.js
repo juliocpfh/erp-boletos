@@ -174,12 +174,12 @@ async function mostrarPrevia(msg, lista) {
   const { html, logo: lg } = await htmlDe(t.texto);
   const problemas = lista.map((x) => {
     const y = textosDe(msg, x);
-    const avisos = [y.falta.length && `falta no cadastro: ${y.falta.join(', ')}`, msg.texto && !x.email && 'sem e-mail', msg.whatsapp && !CM.telefoneWhats(x.telefone) && 'sem celular'].filter(Boolean);
+    const avisos = [y.falta.length && MS.textoDaFalta(y.falta), msg.texto && !x.email && 'sem e-mail', msg.whatsapp && !CM.telefoneWhats(x.telefone) && 'sem celular'].filter(Boolean);
     return avisos.length ? `<li><b>${esc(x.nome)}</b>: ${esc(avisos.join('; '))}</li>` : '';
   }).join('');
   await janela({
     titulo: `Como fica (com os dados de ${p.nome})`, sim: 'Fechar', nao: null,
-    html: `${problemas ? `<div class="alerta aviso" data-problemas-mensagem><b>Atenção:</b><ul>${problemas}</ul><span class="suave">Quem tem dado faltando não recebe até corrigir o cadastro (ou tirar o campo do texto).</span></div>` : ''}
+    html: `${problemas ? `<div class="alerta aviso" data-problemas-mensagem><b>Atenção:</b><ul>${problemas}</ul><span class="suave">Quem tem dado faltando não recebe até o dado ser completado (no cadastro da pessoa, ou nesta mensagem se for da empresa) ou o campo sair do texto.</span></div>` : ''}
       ${msg.texto ? `<p><b>Assunto:</b> <span data-previa-assunto>${esc(t.assunto)}</span></p>
       <div data-previa-email style="max-height:380px;overflow:auto;border:1px solid var(--borda);border-radius:8px">${corpoDoEmail(html, lg)}</div>` :'<p class="suave">Sem e-mail (só WhatsApp).</p>'}
       ${msg.whatsapp ? `<h3>WhatsApp</h3><pre class="texto-modelo" data-previa-whats>${esc(t.whatsapp)}</pre>` : ''}
@@ -205,7 +205,7 @@ async function enviarEmails(msg, alvos) {
     try {
       if (!p.email) throw new C.ErroUsuario('sem e-mail no cadastro');
       const t = textosDe(msg, p);
-      if (t.falta.length) throw new C.ErroUsuario(`falta um dado no cadastro (${t.falta.join(', ')}): o e-mail não foi enviado`);
+      if (t.falta.length) throw new C.ErroUsuario(`${MS.textoDaFalta(t.falta)}: o e-mail não foi enviado`);
       const { html, logo: lg } = await htmlDe(t.texto);
       const m = { para: p.email, assunto: t.assunto, texto: t.texto, html, imagens: imagemDaLogo(lg) };
       const registro = { chave: 'mensagem', contrato_id: x.contrato_id || null, ficha_id: null, aditivo_id: null, mensagem_id: msg.id, para: m.para, assunto: m.assunto };
@@ -236,7 +236,7 @@ async function filaWhatsapp(msgId, fila) {
     const p = x ? MS.pessoaDoDestino(d(), x) : null;
     if (!p) continue;
     const t = textosDe(msg, p);
-    if (t.falta.length) { aviso(`${p.nome}: falta um dado no cadastro (${t.falta.join(', ')}). Pulado.`, 'aviso'); continue; }
+    if (t.falta.length) { aviso(`${p.nome}: ${MS.textoDaFalta(t.falta)}. Pulado.`, 'aviso'); continue; }
     const tel = CM.telefoneWhats(p.telefone);
     let abriu = false;
     const resp = await janela({

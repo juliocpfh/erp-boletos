@@ -50,12 +50,13 @@ export const MODELOS = {
     assunto: 'Aviso da administração ({imovel_curto})',
     texto: `Olá, {nome}.
 
-Escreva aqui o aviso.
+[escreva aqui o aviso]
 
 Qualquer dúvida, estamos à disposição.
 
 ${FECHO}`,
-    whatsapp: 'Olá, {nome}! Aqui é a {empresas}. Escreva aqui o aviso. Qualquer dúvida, ligue para {telefone_empresa}.',
+    // entre colchetes (06/12/2026): sem eles, "Escreva aqui o aviso." passava pelo bloqueio e saía para todos
+    whatsapp: 'Olá, {nome}! Aqui é a {empresas}. [escreva aqui o aviso] Qualquer dúvida, ligue para {telefone_empresa}.',
   },
   manutencao: {
     nome: 'Manutenção ou falta de água/luz',
@@ -98,7 +99,27 @@ ${FECHO}`,
 /** Texto "[x]" que a equipe deixou para completar no modelo (ex.: "[data]"): a mensagem não sai com ele. */
 export function marcasParaCompletar(texto) {
   const t = String(texto || '').replace(/\[(se [^\]]+|senão|fim|preencher: [a-z_]+)\]/g, '');
-  return [...new Set((t.match(/\[[^\]\n]{1,40}\]/g) || []))];
+  const marcas = [...new Set((t.match(/\[[^\]\n]{1,40}\]/g) || []))];
+  // o modelo "Aviso geral" de antes de 06/12/2026 dizia "Escreva aqui o aviso." sem colchetes (e há modelos salvos a partir dele)
+  if (/escreva aqui o aviso/i.test(t) && !marcas.some((m) => /escreva aqui o aviso/i.test(m))) marcas.push('"Escreva aqui o aviso."');
+  return marcas;
+}
+
+/** Campos que vêm da própria mensagem (preenchidos na tela da Nova mensagem), e não do cadastro da pessoa. */
+const DA_MENSAGEM = new Set(['email_empresa', 'telefone_empresa']);
+
+/** Nome do campo para a pessoa ler. Ex.: 'telefone_empresa' → 'telefone da empresa'. */
+const nomeDoCampo = (n) => { const r = (CAMPOS.find((c) => c.campo === n) || {}).rotulo || n; return r.charAt(0).toLowerCase() + r.slice(1); };
+
+/**
+ * O que falta, dito sem o nome técnico e separando o que é da mensagem do que é do cadastro da pessoa (06/12/2026). Ex.:
+ * ['telefone_empresa', 'aluguel'] → 'falta o telefone da empresa nesta mensagem; falta no cadastro da pessoa: aluguel atual (cheio)'.
+ */
+export function textoDaFalta(falta) {
+  const daMensagem = (falta || []).filter((n) => DA_MENSAGEM.has(n));
+  const doCadastro = (falta || []).filter((n) => !DA_MENSAGEM.has(n));
+  return [daMensagem.length && `falta o ${daMensagem.map(nomeDoCampo).join(' e o ')} nesta mensagem`,
+    doCadastro.length && `falta no cadastro da pessoa: ${doCadastro.map(nomeDoCampo).join(', ')}`].filter(Boolean).join('; ');
 }
 
 /** Campos {x} do texto que o sistema não conhece. Ex.: "Olá, {nomee}" → ['nomee']. */
@@ -165,12 +186,32 @@ export function novaMensagem(d, { titulo, assunto, texto, whatsapp, email_empres
     const m = marcasParaCompletar(t);
     if (m.length) throw new C.ErroUsuario(`Complete o texto antes: ${m.join(', ')}.`);
   }
+  // telefone e e-mail da empresa vêm desta tela: sem eles, ninguém receberia (06/12/2026; antes salvava e cada pessoa era
+  // pulada com "falta um dado no cadastro (telefone_empresa)")
+  const usados = `${assunto || ''}\n${texto || ''}\n${whatsapp || ''}`;
+  const semDaEmpresa = [['telefone_empresa', telefone_empresa, 'Telefone da empresa'], ['email_empresa', email_empresa, 'E-mail da empresa']]
+    .filter(([campo, valor]) => new RegExp(`\\{${campo}\\}`, 'i').test(usados) && !String(valor || '').trim());
+  if (semDaEmpresa.length) {
+    throw new C.ErroUsuario(`Preencha ${semDaEmpresa.map((x) => `"${x[2]}"`).join(' e ')}, aqui nesta tela, ou tire ${semDaEmpresa.length > 1 ? 'esses campos' : 'esse campo'} do texto: sem ${semDaEmpresa.length > 1 ? 'eles' : 'ele'}, a mensagem não sai para ninguém.`);
+  }
   return {
-    titulo: String(titulo || '').trim() || String(assunto || '').trim() || 'Mensagem aos inquilinos',
+    titulo: String(titulo || '').trim() || tituloDoAssunto(assunto, hoje) || 'Mensagem aos inquilinos',
     assunto: String(assunto || '').trim(), texto: String(texto || '').trim(), whatsapp: String(whatsapp || '').trim(),
     email_empresa: String(email_empresa || '').trim(), telefone_empresa: String(telefone_empresa || '').trim(),
     criado_em: new Date().toISOString(), destinos,
   };
+}
+
+/**
+ * Nome da mensagem sem nome digitado: o assunto sem os campos {x}, que não dizem nada na lista (06/12/2026). Ex.: "Aviso da
+ * administração ({imovel_curto})" em 25/11/2026 → "Aviso da administração (25/11/2026)"; "Lembrete: aluguel vence no dia
+ * {dia_vencimento}" → "Lembrete: aluguel vence no dia … (25/11/2026)"; "Boas festas!" → "Boas festas!".
+ */
+export function tituloDoAssunto(assunto, hoje = C.hojeIso()) {
+  const a = String(assunto || '').trim();
+  if (!/\{[A-Za-z_]+\}/.test(a)) return a;
+  const limpo = a.replace(/\(\s*\{[A-Za-z_]+\}\s*\)/g, '').replace(/\{[A-Za-z_]+\}/g, '…').replace(/\s+/g, ' ').replace(/[\s:,;.\-–]+$/, '').trim();
+  return limpo.replace(/[…\s]/g, '') ? `${limpo} (${C.dataBr(hoje)})` : '';
 }
 
 /** Situação de uma pessoa da mensagem. */

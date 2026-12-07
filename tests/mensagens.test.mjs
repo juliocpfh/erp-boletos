@@ -96,3 +96,37 @@ test('e-mail agendado: sai pela nuvem e marca a pessoa; cancelado volta a "não 
   assert.ok(AG.desfazerAgendamento(d, { efeito: { tipo: 'mensagem', mensagem_id: msg.id, destino: 'f5' } }, 'ag-f5', 'teste'));
   assert.equal(MS.situacaoDe(R.buscar(d, 'mensagens', msg.id).destinos[1]).texto, 'Não enviado');
 });
+
+test('modelo "Aviso geral" sem mexer não sai; texto antigo "Escreva aqui o aviso." também barra (06/12/2026)', () => {
+  const d = banco();
+  const aviso = MS.MODELOS.aviso;
+  for (const dados of [{ texto: aviso.texto, whatsapp: '' }, { texto: '', whatsapp: aviso.whatsapp }, { texto: aviso.texto, whatsapp: aviso.whatsapp }]) {
+    assert.throws(() => MS.novaMensagem(d, { assunto: aviso.assunto, ...dados, ...EMPRESA, chaves: ['c12'] }, HOJE), /Complete o texto antes: \[escreva aqui o aviso\]/);
+  }
+  // modelo salvo pela equipe a partir do texto de antes (sem colchetes)
+  assert.throws(() => MS.novaMensagem(d, { assunto: 'Aviso', texto: '', whatsapp: 'Olá, {nome}! Escreva aqui o aviso. Até.', ...EMPRESA, chaves: ['c12'] }, HOJE), /Complete o texto antes: "Escreva aqui o aviso\."/);
+  // completo, sai
+  assert.doesNotThrow(() => MS.novaMensagem(d, { assunto: aviso.assunto, texto: aviso.texto.replace('[escreva aqui o aviso]', 'A água será desligada amanhã.'), whatsapp: '', ...EMPRESA, chaves: ['c12'] }, HOJE));
+});
+
+test('sem o telefone (ou o e-mail) da empresa usado no texto: não salva, e o aviso diz onde completar, sem nome técnico (06/12/2026)', () => {
+  const d = banco();
+  const salvar = (dados) => MS.novaMensagem(d, { assunto: 'Aviso', texto: 'Olá, {nome}. Ligue {telefone_empresa}.', whatsapp: '', ...EMPRESA, chaves: ['c12'], ...dados }, HOJE);
+  assert.throws(() => salvar({ telefone_empresa: '' }), (e) => /Preencha "Telefone da empresa", aqui nesta tela, ou tire esse campo do texto/.test(e.message) && !/telefone_empresa/.test(e.message));
+  assert.throws(() => salvar({ telefone_empresa: '', email_empresa: '', texto: 'Ligue {telefone_empresa} ou escreva para {EMAIL_EMPRESA}.' }), /"Telefone da empresa" e "E-mail da empresa"/);
+  assert.doesNotThrow(() => salvar({ telefone_empresa: '', texto: 'Olá, {nome}.' }), 'sem o campo no texto, o telefone não faz falta');
+  // mensagem antiga, salva sem o telefone: a falta é dita pelo nome, separando a mensagem do cadastro da pessoa
+  assert.equal(MS.textoDaFalta(['telefone_empresa']), 'falta o telefone da empresa nesta mensagem');
+  assert.equal(MS.textoDaFalta(['telefone_empresa', 'aluguel']), 'falta o telefone da empresa nesta mensagem; falta no cadastro da pessoa: aluguel atual (cheio)');
+  assert.equal(MS.textoDaFalta(['dia_vencimento']), 'falta no cadastro da pessoa: dia do vencimento');
+});
+
+test('sem nome, o título é o assunto sem os campos {x}, com a data (06/12/2026)', () => {
+  const d = banco();
+  const msg = MS.novaMensagem(d, { assunto: 'Aviso da administração ({imovel_curto})', texto: 'Olá, {nome}.', ...EMPRESA, chaves: ['c12'] }, HOJE);
+  assert.equal(msg.titulo, 'Aviso da administração (26/11/2026)');
+  assert.equal(MS.tituloDoAssunto(MS.MODELOS.vencimento.assunto, HOJE), 'Lembrete: aluguel vence no dia … (26/11/2026)');
+  assert.equal(MS.tituloDoAssunto('Boas festas!', HOJE), 'Boas festas!');
+  assert.equal(MS.tituloDoAssunto('{nome}', HOJE), '');
+  assert.equal(MS.novaMensagem(d, { titulo: 'Elevador', assunto: 'Aviso ({imovel_curto})', texto: 'x', ...EMPRESA, chaves: ['c12'] }, HOJE).titulo, 'Elevador');
+});
