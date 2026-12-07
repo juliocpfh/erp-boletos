@@ -2186,6 +2186,63 @@ export function gerarCobrancas(d, comp, usuario) {
 }
 
 /**
+ * Boleto que ficou em R$ 0,00 sem ser pela reserva (pacote 100mil, melhoria 6): o ressarcimento ou o ajuste do mês do tamanho do
+ * boleto. Devolve o texto do aviso, ou '' (boleto com valor, pago, em acordo, descontado da garantia, em carência ou zerado pela
+ * reserva, que já tem o aviso dela). Ex.: boleto de R$ 1.808,50 e ressarcimento de R$ 2.500,00 → "O boleto de 11/2026 de Ana
+ * ficou em R$ 0,00 por causa do ressarcimento de R$ 2.500,00: confira."
+ */
+export function motivoBoletoZerado(d, cb) {
+  if (!cb || boletoTravado(cb) || cb.situacao === 'Carência' || ehBoletoAvulso(cb)) return '';
+  const t = totais(cb);
+  if (t.a_pagar_pontual > 0 || t.total_pontual > 0) return ''; // com valor, ou zerado só pela reserva
+  const porque = [(cb.ressarcimento || 0) > 0 && `do ressarcimento de ${C.reais(cb.ressarcimento)}`, (cb.outros || 0) < 0 && `do ajuste de −${C.reais(-cb.outros)}`].filter(Boolean);
+  const c = buscar(d, 'contratos', cb.contrato_id);
+  return `O boleto de ${C.compBr(cb.competencia)}${c ? ` de ${c.inquilino_nome}` : ''} ficou em R$ 0,00${porque.length ? ` por causa ${porque.join(' e ')}` : ''}: confira.`;
+}
+
+/**
+ * Resumo dos boletos gerados (pacote 100mil, melhoria 5): só os que mudaram em relação ao boleto do mês anterior do mesmo
+ * contrato, com o porquê. [{ cobranca, nome, antes (null: primeiro boleto), depois, motivos: [texto], zerado }] em centavos.
+ * Ex.: Ana R$ 1.808,50 → R$ 1.866,00 com "aluguel de R$ 2.000,00 para R$ 2.064,00"; Diego "primeiro boleto, proporcional: 15/30 dias".
+ */
+export function resumoDosBoletosGerados(d, ids) {
+  const lista = [];
+  for (const id of ids || []) {
+    const cb = buscar(d, 'cobrancas', id);
+    if (!cb) continue;
+    const c = buscar(d, 'contratos', cb.contrato_id);
+    const ant = boletoDoMes(d, cb.contrato_id, C.somarMeses(cb.competencia, -1));
+    const depois = totais(cb).a_pagar_pontual;
+    const antes = ant ? totais(ant).a_pagar_pontual : null;
+    const motivos = [];
+    const prop = (x) => (x.dias_cobrados && x.dias_mes && x.dias_cobrados < x.dias_mes ? `${x.dias_cobrados}/${x.dias_mes} dias` : '');
+    const mudou = (k) => ant && (ant[k] || 0) !== (cb[k] || 0);
+    const de = (k, rotulo) => `${rotulo} de ${C.reais(ant[k] || 0)} para ${C.reais(cb[k] || 0)}`;
+    // sem boleto do aluguel no mês anterior: o primeiro do contrato, ou o anterior faltou (em acordo, excluído…)
+    const primeiro = !ant && !boletosDoContrato(d, cb.contrato_id).some((x) => x.competencia < cb.competencia && !ehBoletoAvulso(x));
+    if (!ant) motivos.push(`${primeiro ? 'primeiro boleto' : `sem boleto de ${C.compBr(C.somarMeses(cb.competencia, -1))} para comparar`}${prop(cb) ? `, proporcional: ${prop(cb)}` : ''}`);
+    else {
+      if (mudou('aluguel_mensal')) motivos.push(`aluguel de ${C.reais(ant.aluguel_mensal || 0)} para ${C.reais(cb.aluguel_mensal || 0)} (reajuste ou novo valor)`);
+      if (prop(cb) !== prop(ant)) motivos.push(prop(cb) ? `proporcional: ${prop(cb)}` : `mês inteiro (o anterior era proporcional: ${prop(ant)})`);
+      if (!mudou('aluguel_mensal') && !prop(cb) && !prop(ant) && mudou('desconto')) motivos.push(de('desconto', 'bonificação'));
+      if (mudou('iptu')) motivos.push(de('iptu', 'IPTU'));
+      if (mudou('seguro')) motivos.push(de('seguro', 'seguro'));
+      if (mudou('taxa_boleto')) motivos.push(de('taxa_boleto', 'tarifa do boleto'));
+      if (!mudou('aluguel_mensal') && !prop(cb) && !prop(ant) && mudou('fci')) motivos.push(de('fci', 'FCI'));
+      if (mudou('ressarcimento')) motivos.push(de('ressarcimento', 'ressarcimento do condomínio'));
+      if (mudou('outros')) motivos.push(de('outros', 'ajuste e outros'));
+      if (mudou('reserva_utilizada')) motivos.push(de('reserva_utilizada', 'reserva usada'));
+      if (!!cb.carencia !== !!ant.carencia) motivos.push(cb.carencia ? 'carência' : 'fim da carência');
+    }
+    const zerado = motivoBoletoZerado(d, cb);
+    if (ant && antes === depois && !zerado) continue;
+    if (ant && !motivos.length) motivos.push('outros valores');
+    lista.push({ cobranca: cb, nome: c ? c.inquilino_nome : '', antes, depois, motivos, zerado });
+  }
+  return lista.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+
+/**
  * Campos que o recálculo atualiza (o ajuste do mês, as observações e o vencimento alterado à mão ficam). A reserva
  * (``reserva_utilizada``) não está aqui: ela liga os meses do contrato e é redistribuída por ``realocarReserva`` no fim.
  */
@@ -4123,6 +4180,25 @@ export function encerrarContrato(d, contratoId, dados, usuario, hoje = null) {
   // a notificação de aluguel em atraso desses boletos se fecha (Resolvida), como no pagamento (pedido do dono de 25/11/2026)
   baixarNotificacoesDeAtraso(d, c.id, usuario, 'descontado(s) da garantia');
   return r;
+}
+
+/**
+ * Onde o boleto descontado da garantia entrou e por quanto (pacote 100mil, melhoria 8): { tipo: 'saida' | 'troca', registro,
+ * contrato_id, data, valor (centavos; null se a linha foi mudada à mão na descrição dos débitos), linha }; null se não foi
+ * descontado. O valor é o da linha "Aluguel 11/2026 em aberto: R$ 1.808,50 …" gravada no cálculo. Ex.: boleto de 11/2026 no
+ * cálculo final da saída de 30/11/2026 → { tipo: 'saida', data: '2026-11-30', valor: 180850 }.
+ */
+export function descontoDaGarantia(d, cb) {
+  if (!cb || !quitadoNaSaida(cb)) return null;
+  const tipo = cb.quitado_saida ? 'saida' : 'troca';
+  const registro = cb.quitado_saida ? buscar(d, 'encerramentos', cb.quitado_saida) : buscar(d, 'devolucoes_garantia', cb.quitado_devolucao);
+  if (!registro) return null;
+  const inicio = `${nomeDebitoSaida(cb)} em aberto: `;
+  const linha = String(registro.debitos_descricao || '').split('\n').map((l) => l.trim()).find((l) => l.startsWith(inicio)) || '';
+  const m = linha.slice(inicio.length).match(/^R\$\s?[\d.]+,\d{2}/);
+  let valor = null;
+  try { valor = m ? C.centavos(m[0]) : null; } catch { valor = null; }
+  return { tipo, registro, contrato_id: registro.contrato_id, data: tipo === 'saida' ? registro.data_saida : registro.data, valor, linha };
 }
 
 /** Boletos em aberto do contrato que o texto dos débitos do cálculo final desconta (linha "Aluguel 10/2026 em aberto: …" mantida). */
@@ -9810,6 +9886,30 @@ function boletoNoTexto(d, cb) {
   return { c, i, nome, oQue, onde: i ? ` (${i.nome})` : '' };
 }
 
+/**
+ * Sobre quanto incidem a multa e os juros, para o texto ao inquilino (pacote 100mil, melhoria 7): a base de ``C.totaisCobranca``
+ * (sem a tarifa do boleto, o FCI e a multa da notificação), com o que ficou de fora dito. Ex.: boleto de R$ 1.808,50 (aluguel
+ * R$ 1.800,00 + tarifa R$ 8,50), 2% e 1% → { base: 180000, multa: 3600, jurosDia: 60, fora: 'o boleto sem a tarifa' }.
+ */
+export function baseDaMulta(cb) {
+  const t = totais(cb);
+  const fora = [];
+  if (t.base_multa < t.a_pagar_sem_desconto) {
+    if ((cb.taxa_boleto || 0) > 0) fora.push('a tarifa');
+    if ((cb.fci || 0) > 0) fora.push('o FCI');
+    if ((cb.multas_notificacao || []).length) fora.push('a multa da notificação');
+    if ((cb.diferencas_cobradas || []).length || (cb.encargos_cobranca || []).length) fora.push('as diferenças e encargos já cobrados');
+  }
+  const textoFora = fora.length && t.base_multa < t.a_pagar_sem_desconto ? `o boleto sem ${fora.length > 1 ? `${fora.slice(0, -1).join(', ')} e ${fora[fora.length - 1]}` : fora[0]}` : '';
+  return { base: t.base_multa, multa: C.arred((t.base_multa * (cb.multa_percentual || 0)) / 100), jurosDia: C.jurosAoDia(t.base_multa, cb.juros_mensal_percentual), fora: textoFora };
+}
+
+/** "multa de 2% sobre R$ 1.800,00 (o boleto sem a tarifa) = R$ 36,00 e juros de 1% ao mês sobre o mesmo valor (R$ 0,60 por dia)". */
+function textoDaMulta(cb) {
+  const b = baseDaMulta(cb);
+  return `multa de ${C.pct(cb.multa_percentual)} sobre ${C.reais(b.base)}${b.fora ? ` (${b.fora})` : ''} = ${C.reais(b.multa)} e juros de ${C.pct(cb.juros_mensal_percentual)} ao mês sobre o mesmo valor (${C.reais(b.jurosDia)} por dia)`;
+}
+
 export function textoLembrete(d, cb, hoje = C.hojeIso()) {
   const { c, nome, oQue, onde } = boletoNoTexto(d, cb);
   const t = totais(cb);
@@ -9823,15 +9923,15 @@ export function textoLembrete(d, cb, hoje = C.hojeIso()) {
   if (fase === 'antes') {
     const quando = cb.vencimento > hoje ? `vence em ${C.dataBr(cb.vencimento)}` : cb.vencimento === hoje ? `vence hoje, ${C.dataBr(cb.vencimento)}` : `venceu em ${C.dataBr(cb.vencimento)}`;
     linhas.push(`Lembrete: o boleto ${oQue}${onde} ${quando}${naoUtil}, no valor de ${C.reais(t.a_pagar_pontual)}${bonificacao}.`);
-    if (!semMultaJuros(cb)) linhas.push(`${adiado ? `Depois de ${C.dataBr(limite)}` : 'Após o vencimento'}: ${C.reais(t.a_pagar_sem_desconto)} mais multa de ${C.pct(cb.multa_percentual)} e juros de ${C.pct(cb.juros_mensal_percentual)} ao mês.`);
+    if (!semMultaJuros(cb)) linhas.push(`${adiado ? `Depois de ${C.dataBr(limite)}` : 'Após o vencimento'}: ${C.reais(t.a_pagar_sem_desconto)} mais ${textoDaMulta(cb)}.`);
   } else if (fase === 'dia') {
     linhas.push(adiado ? `Lembrete: o boleto ${oQue}${onde} venceu em ${C.dataBr(cb.vencimento)}, que não é dia útil, e pode ser pago sem multa até hoje, ${C.dataBr(limite)}, no valor de ${C.reais(t.a_pagar_pontual)}${bonificacao}.`
       : `Lembrete: o boleto ${oQue}${onde} vence hoje, ${C.dataBr(cb.vencimento)}, no valor de ${C.reais(t.a_pagar_pontual)}${bonificacao}.`);
-    if (!semMultaJuros(cb)) linhas.push(`A partir de amanhã: ${C.reais(t.a_pagar_sem_desconto)} mais multa de ${C.pct(cb.multa_percentual)} e juros de ${C.pct(cb.juros_mensal_percentual)} ao mês.`);
+    if (!semMultaJuros(cb)) linhas.push(`A partir de amanhã: ${C.reais(t.a_pagar_sem_desconto)} mais ${textoDaMulta(cb)}.`);
   } else {
     const r = C.liquidar(cb, hoje);
     linhas.push(`O boleto ${oQue}${onde}, com vencimento em ${C.dataBr(cb.vencimento)}, consta em aberto (${C.plural(r.dias_atraso, 'dia')} de atraso).`);
-    linhas.push(semMultaJuros(cb) ? `Valor: ${C.reais(r.valor_devido)}.` : `Valor para pagamento hoje (${C.dataBr(hoje)}): ${C.reais(r.valor_devido)} (${C.reais(t.a_pagar_sem_desconto)} + multa ${C.reais(r.multa)} + juros ${C.reais(r.juros)}). Em outro dia o valor muda: se precisar, pedimos que nos avise para atualizarmos.`);
+    linhas.push(semMultaJuros(cb) ? `Valor: ${C.reais(r.valor_devido)}.` : `Valor para pagamento hoje (${C.dataBr(hoje)}): ${C.reais(r.valor_devido)} (${C.reais(t.a_pagar_sem_desconto)} + multa ${C.reais(r.multa)} + juros ${C.reais(r.juros)}; multa de ${C.pct(cb.multa_percentual)} e juros de ${C.pct(cb.juros_mensal_percentual)} ao mês sobre ${C.reais(baseDaMulta(cb).base)}${baseDaMulta(cb).fora ? `, ${baseDaMulta(cb).fora}` : ''}). Em outro dia o valor muda: se precisar, pedimos que nos avise para atualizarmos.`);
     linhas.push('Se o pagamento já foi feito, por favor desconsidere esta mensagem e, se possível, nos envie o comprovante.');
   }
   const b = cb.banco || null;
@@ -9856,9 +9956,11 @@ export function segundaVia(d, cb, hoje = C.hojeIso()) {
   const r = C.liquidar(cb, hoje);
   const original = r.valor_devido - r.multa - r.juros;
   const linhas = [`Olá, ${nome}!`, '', `Segue a 2ª via do boleto ${oQue}${onde}, que venceu em ${C.dataBr(cb.vencimento)} (${C.plural(r.dias_atraso, 'dia')} de atraso), com o valor atualizado para pagamento hoje, ${C.dataBr(hoje)}:`, ''];
+  // a conta da multa e dos juros com a base (sem a tarifa: pacote 100mil, melhoria 7): o inquilino não calcula sobre o boleto inteiro
+  const base = baseDaMulta(cb);
   linhas.push(`Valor do boleto: ${C.reais(original)}`);
-  if (r.multa) linhas.push(`Multa (${C.pct(cb.multa_percentual)}): ${C.reais(r.multa)}`);
-  if (r.juros) linhas.push(`Juros (${C.pct(cb.juros_mensal_percentual)} ao mês, ${C.plural(r.dias_atraso, 'dia')}): ${C.reais(r.juros)}`);
+  if (r.multa) linhas.push(`Multa (${C.pct(cb.multa_percentual)} sobre ${C.reais(base.base)}${base.fora ? `, ${base.fora}` : ''}): ${C.reais(r.multa)}`);
+  if (r.juros) linhas.push(`Juros (${C.pct(cb.juros_mensal_percentual)} ao mês sobre ${C.reais(base.base)}, ${C.plural(r.dias_atraso, 'dia')}): ${C.reais(r.juros)}`);
   linhas.push(`Total para pagar hoje: ${C.reais(r.valor_devido)}`, '', 'Este valor vale para pagamento hoje. Em outro dia ele muda: se for pagar depois, nos avise para atualizarmos.',
     'Se o pagamento já foi feito, por favor desconsidere esta mensagem e, se possível, nos envie o comprovante.');
   const b = cb.banco || null;
@@ -9866,7 +9968,7 @@ export function segundaVia(d, cb, hoje = C.hojeIso()) {
   if (b && b.linha_digitavel) linhas.push('', `Linha digitável do boleto: ${b.linha_digitavel}`);
   const assinatura = assinaturaLembrete(d, c);
   linhas.push('', 'Qualquer dúvida, estamos à disposição.', ...(assinatura ? ['', assinatura] : []));
-  return { dias: r.dias_atraso, original, multa: r.multa, juros: r.juros, valor: r.valor_devido,
+  return { dias: r.dias_atraso, original, multa: r.multa, juros: r.juros, valor: r.valor_devido, base: base.base, fora: base.fora,
     assunto: `2ª via: boleto ${oQue}${onde} com o valor de ${C.dataBr(hoje)}`, texto: linhas.join('\n'),
     email: (c && c.inquilino_email) || '', telefone: ((c && c.inquilino_telefone) || '').replace(/\D/g, '') };
 }

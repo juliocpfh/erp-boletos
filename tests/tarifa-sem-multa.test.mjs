@@ -37,7 +37,9 @@ test('atrasado: multa e juros sobre R$ 1.900,00, sem a tarifa, em todo lugar', (
   // 2ª via com o valor do dia
   const via = R.segundaVia(d, cb, '2026-12-20');
   assert.deepEqual([via.original, via.multa, via.juros, via.valor], [190850, 3800, 630, 195280]);
-  assert.match(via.texto, /Multa \(2%\): R\$ 38,00/);
+  // a conta com a base, sem a tarifa (pacote 100mil, melhoria 7): o inquilino não calcula sobre o boleto inteiro
+  assert.match(via.texto, /Multa \(2% sobre R\$ 1\.900,00, o boleto sem a tarifa\): R\$ 38,00/);
+  assert.match(via.texto, /Juros \(1% ao mês sobre R\$ 1\.900,00, 10 dias\): R\$ 6,30/);
   // régua de cobrança por e-mail
   const fila = RE.filaRegua(d, '2026-12-20').filter((x) => x.cobranca.id === cb.id && x.dias > 0);
   for (const x of fila) assert.equal(x.valor, C.liquidar(cb, '2026-12-20').valor_devido);

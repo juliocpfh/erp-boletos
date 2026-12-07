@@ -56,19 +56,82 @@ function diferencaHtml(cb) {
 }
 
 /**
- * Confirmação do pagamento: data contábil (entrada no banco, vira a data da NF), "pagou em dia" (compensou depois,
- * sem multa e juros) e, se atrasou de verdade, o dia em que pagou (multa e juros até esse dia, como o banco cobra).
+ * Quando o inquilino pagou (pacote 100mil, melhoria 3, 07/12/2026): uma pergunta só, do mesmo jeito da baixa em lote (decisão do
+ * dono de 07/12/2026). Boleto vencido pede o dia em que pagou ou "Pago em dia" (pagou até o vencimento e o banco compensou
+ * depois: sem multa e juros); um apaga o outro (``ligarPagamento``), e sem nenhum dos dois nada é salvo. Não vencido: não pergunta
+ * (pagou em dia). Complemento da caução: não pergunta (não tem multa e juros). ``true`` = a pergunta aparece.
+ */
+export const perguntaQuandoPagou = (cb, hoje = C.hojeIso()) => !R.ehComplementoCaucao(cb) && C.vencido(cb.vencimento, hoje);
+
+/** Os campos da pergunta (o dia em que pagou e "Pago em dia"), para a página do boleto e a janela da lista de Boletos. */
+export function camposQuandoPagou(cb, hoje = C.hojeIso()) {
+  const ate = C.limitePagamento(cb.vencimento) !== cb.vencimento ? `${dataBr(cb.vencimento)}, que não é dia útil: vale até ${dataBr(C.limitePagamento(cb.vencimento))}` : dataBr(cb.vencimento);
+  return `<input type="hidden" name="pergunta_quando" value="1"><input type="date" name="pagou" max="${hoje}" required aria-label="Dia em que o inquilino pagou">${F.atalhosData()}
+    <label class="check-mini" title="Pagou até o vencimento (${ate}) e o banco compensou depois: sem multa e juros, com a bonificação"><input type="checkbox" name="em_dia" value="1"> Pago em dia</label>`;
+}
+
+/**
+ * Valor previsto para as datas digitadas (pacote 100mil, melhoria 1): acompanha "Pagou em", "Pago em dia" e o dia em que o
+ * dinheiro entrou, pela mesma conta da confirmação (``R.previstoNoPagamento``). Ex.: boleto de R$ 2.000,00 vencido em 10/11 e
+ * pago em 12/11 → com 2 dias de multa e juros; com "Pago em dia", o valor em dia. Sem resposta ainda: o de hoje e o em dia.
+ */
+export function textoPrevisto(cb, { data = '', pagou = '', emDia = false, pergunta = false } = {}, hoje = C.hojeIso()) {
+  const ok = (x) => /^\d{4}-\d{2}-\d{2}$/.test(x || '');
+  if (pergunta && !emDia && !ok(pagou)) {
+    const h = C.liquidar(cb, hoje);
+    return `Informe quando pagou. Se pagou hoje: <b>${reais(h.valor_devido)}</b> (${C.plural(h.dias_atraso, 'dia')} de atraso); se pagou até o vencimento: <b>${reais(R.totais(cb).a_pagar_pontual)}</b>.`;
+  }
+  const dataOk = ok(data) ? data : hoje;
+  const p = R.previstoNoPagamento(cb, dataOk, { pagouEmDia: emDia, dataPagou: ok(pagou) ? pagou : null });
+  const dia = emDia ? cb.vencimento : ok(pagou) ? pagou : dataOk;
+  const conta = p.pontual ? 'em dia' : R.semMultaJuros(cb) ? `${C.plural(p.dias_atraso, 'dia')} de atraso, sem multa e juros` : `${C.plural(p.dias_atraso, 'dia')} de atraso: multa ${reais(p.multa)} e juros ${reais(p.juros)}`;
+  return `Valor para pagamento ${emDia ? `até o vencimento (${dataBr(dia)})` : `em ${dataBr(dia)}`}: <b>${reais(p.valor_devido)}</b> (${conta}).`;
+}
+
+/**
+ * Liga os campos do pagamento (página do boleto e janela da lista): "Pago em dia" e o dia em que pagou se excluem (marcar um
+ * apaga o outro, para não se contradizerem) e a linha ``[data-previsto]`` mostra o valor das datas digitadas.
+ */
+export function ligarPagamento(raiz) {
+  for (const el of raiz.querySelectorAll('[data-previsto]')) {
+    const form = el.closest('form');
+    const cb = form && buscar('cobrancas', Number(el.dataset.previsto));
+    if (!cb) continue;
+    const campo = (n) => form.querySelector(`[name="${n}"]`);
+    const pagou = campo('pagou');
+    const emDia = campo('em_dia');
+    const pergunta = !!campo('pergunta_quando');
+    const desenhar = () => {
+      if (pagou && emDia) pagou.required = pergunta && !emDia.checked;
+      el.innerHTML = textoPrevisto(cb, { data: (campo('data') || {}).value, pagou: pagou ? pagou.value : '', emDia: !!(emDia && emDia.checked), pergunta });
+    };
+    if (pagou && emDia) {
+      pagou.addEventListener('input', () => { if (pagou.value && emDia.checked) emDia.checked = false; });
+      emDia.addEventListener('change', () => { if (emDia.checked) pagou.value = ''; });
+    }
+    form.addEventListener('input', desenhar);
+    form.addEventListener('change', desenhar);
+    desenhar();
+  }
+}
+
+/**
+ * Confirmação do pagamento: quando pagou (vencido: o dia, ou "Pago em dia"), o dia em que o dinheiro entrou na conta (data da
+ * NF) e o valor recebido (opcional). Os mesmos campos da janela "Confirmar pagamento" da lista de Boletos.
  */
 function formPagamento(cb) {
-  const emDia = `<label class="check-mini" title="Pagou até o vencimento e o banco só compensou depois: sem multa e juros, com desconto"><input type="checkbox" name="em_dia" value="1"> pagou em dia</label>`;
   const caucao = R.ehComplementoCaucao(cb);
   const contrato = buscar('contratos', cb.contrato_id);
+  const hoje = C.hojeIso();
+  const pergunta = perguntaQuandoPagou(cb, hoje);
+  const limite = C.limitePagamento(cb.vencimento) !== cb.vencimento ? ` (não é dia útil: vale até ${dataBr(C.limitePagamento(cb.vencimento))})` : '';
   // cada rótulo com o seu campo e os botões Hoje/Ontem num bloco (no celular, um por linha)
-  return `<form data-form="pagamento" data-id="${cb.id}" class="pagamento"><div class="campo-pagamento"><label>Dia em que o dinheiro entrou na conta</label> <input type="date" name="data" value="${C.hojeIso()}">${F.atalhosData()}</div>
-    ${caucao ? '' : `<div class="campo-pagamento"><label>Pagou em (se atrasou)</label> <input type="date" name="pagou" title="Opcional: dia em que o inquilino pagou. Em branco: o dia em que o dinheiro entrou">${F.atalhosData()}</div>`}
-    <div class="campo-pagamento"><label>Valor recebido (opcional)</label> <input name="valor" inputmode="decimal" data-dinheiro placeholder="0,00">${caucao ? '' : emDia}</div><button>Confirmar pagamento</button></form>
+  return `<form data-form="pagamento" data-id="${cb.id}" class="pagamento">${pergunta ? `<div class="campo-pagamento"><label>Quando pagou? Dia</label> ${camposQuandoPagou(cb, hoje)}</div>` : ''}
+    <div class="campo-pagamento"><label>Dia em que o dinheiro entrou na conta</label> <input type="date" name="data" value="${hoje}">${F.atalhosData()}</div>
+    <div class="campo-pagamento"><label>Valor recebido (opcional)</label> <input name="valor" inputmode="decimal" data-dinheiro placeholder="0,00"></div><button>Confirmar pagamento</button>
+    <p class="suave" style="flex-basis:100%;margin:4px 0 0" data-previsto="${cb.id}" aria-live="polite"></p></form>
     ${caucao ? `<p class="suave">Complemento da caução: sem NF e sem multa e juros. Só vale o valor exato do boleto (${reais(R.totais(cb).a_pagar_pontual)}); ao confirmar, a caução é corrigida.</p>`
-    : `<p class="suave">${R.geraNf(contrato) ? 'O dia em que o dinheiro entrou na conta é a data de emissão da NF, e pode ser alguns dias depois do pagamento.' : 'Boleto de controle (inquilino sem NF): o pagamento só fica registrado.'} Marque "pagou em dia" quando o inquilino pagou até o vencimento (${dataBr(cb.vencimento)}${C.limitePagamento(cb.vencimento) !== cb.vencimento ? `, que não é dia útil: vale até ${dataBr(C.limitePagamento(cb.vencimento))}` : ''}) e o banco compensou depois: sem multa e juros. Se atrasou de verdade, o banco já cobra multa e juros no boleto${R.geraNf(contrato) ? ' e a NF sai com esse valor a mais' : ''}; informe o dia em que pagou para os juros baterem com o banco. Valor menor que o devido não é aceito: não existe pagamento em parte (para quitar, faça um acordo).</p>`}`;
+    : `<p class="suave">${pergunta ? `Venceu em ${dataBr(cb.vencimento)}${limite}: informe o dia em que o inquilino pagou (multa e juros até esse dia, como o banco cobra${R.geraNf(contrato) ? '; a NF sai com esse valor a mais' : ''}) ou marque "Pago em dia" se pagou até o vencimento e o banco só compensou depois (sem multa e juros). ` : ''}${R.geraNf(contrato) ? 'O dia em que o dinheiro entrou na conta é a data de emissão da NF, e pode ser alguns dias depois do pagamento.' : 'Boleto de controle (inquilino sem NF): o pagamento só fica registrado.'} Valor menor que o devido não é aceito: não existe pagamento em parte (para quitar, faça um acordo).</p>`}`;
 }
 
 /**
@@ -471,6 +534,19 @@ function caixaPdfBanco(cb) {
   return `<div class="cartao" id="pdf-banco"><h2>Boleto emitido no banco (PDF)</h2>${anexo}${envio}</div>`;
 }
 
+/**
+ * Boleto descontado da garantia (pacote 100mil, melhoria 8): em qual cálculo entrou, em que data e por quanto, com o link para
+ * o cálculo. Ex.: "Descontado da garantia no cálculo final da saída de 30/11/2026, por R$ 1.808,50".
+ */
+function caixaDescontoGarantia(cb) {
+  const x = R.descontoDaGarantia(d(), cb);
+  if (!x) return '';
+  const onde = x.tipo === 'saida' ? `no cálculo final da saída de ${dataBr(x.data)}` : `na devolução da garantia da troca de titular de ${dataBr(x.data)}`;
+  const contrato = buscar('contratos', x.contrato_id);
+  return `<div class="alerta info nao-imprimir" id="desconto-garantia"><b>Descontado da garantia</b> ${onde}${x.valor !== null ? `, por <b>${reais(x.valor)}</b>` : ''}${x.linha ? ` <span class="suave">(linha dos débitos: ${esc(x.linha)})</span>` : ''}. Não se cobra mais: para mudar, ${x.tipo === 'saida' ? 'desfaça o cálculo final' : 'edite a devolução da garantia'}.
+    ${contrato ? link(`#/contrato/${contrato.id}?ir=${x.tipo === 'saida' ? 'saida' : 'garantia'}`, x.tipo === 'saida' ? 'Ver o cálculo final' : 'Ver a devolução da garantia', 'botao secundario pequeno') : ''}</div>`;
+}
+
 /** Etapas do acordo (registrado, termo assinado com o anexo, parcelas pagas). */
 function etapasAcordo(a) {
   const termo = (x) => (x.chave !== 'termo' || a.desfeito_em ? '' : ` ${link(`#/imprimir/recibo?tipo=acordo&contrato=${a.contrato_id}&id=${a.id}`, '🧾 Termo para assinar', 'botao secundario mini')} ${linkComprovante(a.contrato_id, a.termo_assinado || null, { tabela: 'acordos', id: a.id, campo: 'termo_assinado', tipo: 'termo-acordo-assinado', data: a.data })
@@ -520,6 +596,8 @@ export function telaCobranca(cb) {
       ${opera() && !cb.data_pagamento && !R.emAcordo(cb) && !R.ehParcelaAcordo(cb) ? `${R.ehComplementoCaucao(cb) || R.ehSaldoSaida(cb) ? '' : link(`#/editar/cobrancas/${cb.id}`, 'Alterar valores', 'botao secundario')} ${botao('excluir', 'Excluir', { tabela: 'cobrancas', id: cb.id }, 'perigo', cb.boleto_pdf ? 'Este boleto foi emitido à mão no banco (PDF anexado) e continua valendo lá: cancele no banco antes. Excluir o boleto do sistema (o PDF sai junto)?' : irmas.length ? `Excluir este boleto? ${C.plural(irmas.length, 'A outra parcela', 'As outras parcelas')} do complemento da caução em aberto ${irmas.length === 1 ? 'sai junto' : 'saem juntas'} e o complemento volta a "Caução a completar" (tela Reajustes), para gerar de novo.` : 'Excluir este boleto?')}` : ''}</div></div>
     ${cb.editado_manual && !cb.data_pagamento ? `<div class="alerta ${R.divergenciasDoManual(d(), cb).length ? 'aviso' : 'info'}">${avisoDoManual(cb)} ${opera() ? botao('recalcularBoleto', 'Voltar a calcular pelo cadastro', { id: cb.id }, 'secundario pequeno', 'Recalcular este boleto pelo cadastro? Os valores digitados à mão serão substituídos (o ajuste do mês fica).') : ''}</div>` : ''}</div>
     ${R.geraNf(c) ? '' : `<div class="alerta controle nao-imprimir"><b>Boleto de controle.</b> Este inquilino ${AVISO_CONTROLE}</div>`}
+    ${(() => { const z = R.motivoBoletoZerado(d(), cb); return z ? `<div class="alerta aviso nao-imprimir">${esc(z)}</div>` : ''; })()}
+    ${caixaDescontoGarantia(cb)}
     ${caixaAcordo(cb)}
     ${demonstrativo(cb)}
     <div class="nao-imprimir">${caixaAjuste(cb)}<div class="cartao" id="pagamento"><h2>Pagamento</h2>${diferencaHtml(cb)}
