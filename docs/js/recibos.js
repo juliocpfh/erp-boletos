@@ -574,8 +574,8 @@ function termoDoAcordo(d, c, a, base, x) {
   const fiadores = R.fiadoresDoContrato(d, c.id).filter((f) => !f.data_saida || f.data_saida >= a.data);
   const origens = R.origensDoAcordo(d, a);
   const parcelas = R.parcelasDoAcordo(d, a);
-  const multa = String(c.multa_percentual || 0).replace('.', ',');
-  const juros = String(c.juros_mensal_percentual || 0).replace('.', ',');
+  const multa = String(C.multaDoContrato(c)).replace('.', ',');
+  const juros = String(C.jurosDoContrato(c)).replace('.', ',');
   const nomeBoleto = (cb) => (R.ehParcelaAcordo(cb) ? `parcela ${cb.acordo_parcela || 'única'} de acordo anterior` : `aluguel de ${C.compBr(cb.competencia)}`);
   const cobranca = [...(a.honorarios ? [{ texto: a.honorarios_texto, valor: a.honorarios }] : []), ...(a.honorarios_judiciais ? [{ texto: a.honorarios_judiciais_texto, valor: a.honorarios_judiciais }] : []),
     ...(a.despesas_cobranca || []).map((x) => ({ texto: x.texto, valor: x.valor }))].filter((l) => l.valor > 0);

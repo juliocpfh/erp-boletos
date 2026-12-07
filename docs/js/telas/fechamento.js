@@ -36,6 +36,9 @@ export function faltasDoInquilino(c) {
   const falta = K.pendenciasDoContrato(d(), c).filter((t) => !t.endsWith('(em Empresas)'));
   if (!c.inquilino_telefone) falta.push('telefone');
   if (!c.inquilino_email) falta.push('e-mail');
+  // multa ou juros gravados como 0 (até 07/12/2026 o campo em branco virava 0): conferir ou justificar
+  const zero = R.multaJurosEmZero(c);
+  if (zero) falta.push({ texto: zero, nivel: 'aviso', dica: R.AVISO_MULTA_JUROS_ZERO });
   // documentos de entrada: a mesma fonte do alerta "Rotina de entrada" (documentosPendentes)
   for (const x of R.documentosPendentes(d(), c)) {
     falta.push(x.situacao === 'falta' ? { texto: `${x.nome.toLocaleLowerCase('pt-BR')} (não ${x.feito})`, nivel: 'perigo', doc: true }
@@ -104,7 +107,7 @@ export function telaPendencias() {
     <h2 id="cadastros">Cadastros incompletos <span class="suave">(${lista.length})</span></h2>
     <p class="suave">O que falta para o contrato, a vistoria, os resultados e a NF saírem completos. Inquilinos: só os ativos.</p>
     ${grupos.map(([t, l]) => `<div class="cartao"><h2>${t === 'Imóvel' ? 'Imóveis' : t === 'Empresa' ? 'Empresas' : 'Inquilinos'} (${l.length})</h2><div class="rolagem"><table><tr><th>${t}</th><th>Falta</th><th></th></tr>
-      ${l.map((x) => `<tr><td><a href="${x.ver}"><b>${esc(x.nome)}</b></a>${x.onde ? `<br><span class="suave">${esc(x.onde)}</span>` : ''}</td><td>${x.falta.map((f) => (typeof f === 'string' ? etiqueta(f, 'aviso') : etiqueta(f.texto, f.nivel))).join(' ')}</td>
+      ${l.map((x) => `<tr><td><a href="${x.ver}"><b>${esc(x.nome)}</b></a>${x.onde ? `<br><span class="suave">${esc(x.onde)}</span>` : ''}</td><td>${x.falta.map((f) => (typeof f === 'string' ? etiqueta(f, 'aviso') : etiqueta(f.texto, f.nivel))).join(' ')}${x.falta.filter((f) => f.dica).map((f) => `<br><span class="suave">${esc(f.dica)}</span>`).join('')}</td>
         <td class="n nw">${(t === 'Empresa' ? podeUsuario('admin') : opera()) ? [x.editar && link(x.editar, x.documentos ? 'Completar dados' : 'Completar', 'botao pequeno'),
           x.documentos && link(x.documentos, 'Ver documentos', 'botao secundario pequeno'),
           x.contrato && botao('justificarPendencia', 'Justificar', { contrato: x.contrato }, 'secundario pequeno')].filter(Boolean).join(' ') : ''}</td></tr>`).join('')}</table></div></div>`).join('')

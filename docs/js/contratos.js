@@ -352,8 +352,8 @@ export function dadosDoContrato(d, c, extra = {}) {
     bonificacao_percentual: percentualComExtenso(pctBonif),
     dia_vencimento: numeroComExtenso(c.dia_vencimento || 10),
     indice: textoIndice(c.indice_correcao),
-    multa: percentualComExtenso(c.multa_percentual ?? 2),
-    juros: percentualComExtenso(c.juros_mensal_percentual ?? 1),
+    multa: percentualComExtenso(C.multaDoContrato(c)),
+    juros: percentualComExtenso(C.jurosDoContrato(c)),
     // tarifa do boleto (cláusula de volta em 24/11/2026; tirada em 2026-10-20): o valor de hoje, do cadastro do contrato
     tarifa_boleto: tarifaDoTexto(c) > 0 ? valorComExtenso(tarifaDoTexto(c)) : '',
     fci_percentual: percentualComExtenso(c.fci_percentual || 0),

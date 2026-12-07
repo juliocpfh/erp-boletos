@@ -165,7 +165,8 @@ test('[13][14] ressarcimento maior que o boleto: em dia nunca negativo e aviso d
   R.aplicarRessarcimentos(d, c, '2026-07', 'j');
   assert.equal(R.totais(cb).a_pagar_pontual, 0);
   assert.equal(R.totais(cb).a_pagar_sem_desconto, 0);
-  assert.match(R.alertaRessarcimentoEmAcordo(d, c).texto, /sobram R\$ 700,00/);
+  // desde o pacote de 06/12/2026 (A3) a sobra passa sozinha ao próximo boleto: o aviso diz para onde ela vai
+  assert.match(R.alertaRessarcimentoEmAcordo(d, c).texto, /sobra de R\$ 700,00 vai para o próximo boleto/);
 });
 
 test('[15] boleto quitado em dia pela reserva não vai ao C6', () => {

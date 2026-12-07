@@ -949,6 +949,21 @@ export const emAcordo = (cb) => cb.situacao === 'Em acordo';
 const MOTIVO_EM_ACORDO = (cb, oQue) => `O boleto de ${C.compBr(cb.competencia)} está em acordo: ${oQue}. Valem os boletos das parcelas do acordo (ou desfaça o acordo antes).`;
 /** Boleto descontado da garantia no cálculo final da saída: não se cobra mais (``encerramentos``, ``quitado_saida``). */
 export const quitadoNaSaida = (cb) => !!(cb.quitado_saida || cb.quitado_devolucao) && !cb.data_pagamento;
+/**
+ * Boleto que não pode mais mudar de valor (pacote de 06/12/2026, erros A1 e A6): pago, em acordo (valem as parcelas) ou
+ * descontado da garantia no cálculo final ou na devolução da troca de titular (ninguém mais o cobra). Ajuste, ressarcimento e
+ * multa da notificação não entram nem saem dele. Ex.: boleto de 11/2026 descontado da caução e fundo de obras de R$ 50,00
+ * lançado depois → o boleto fica como estava e os R$ 50,00 são crédito do inquilino (``ressarcimentosEmCredito``).
+ */
+export const boletoTravado = (cb) => !!cb && (!!cb.data_pagamento || emAcordo(cb) || !!cb.quitado_saida || !!cb.quitado_devolucao);
+/** Por que o boleto travado (``boletoTravado``) não muda: '' se pode mudar. ``oQue``: o que não pode (ex.: 'não recebe ajuste'). */
+export function motivoBoletoTravado(cb, oQue) {
+  if (!boletoTravado(cb)) return '';
+  if (cb.data_pagamento) return `O boleto de ${C.compBr(cb.competencia)} já foi pago: ${oQue}. Desfaça o pagamento antes.`;
+  if (emAcordo(cb)) return MOTIVO_EM_ACORDO(cb, oQue);
+  return cb.quitado_saida ? `O boleto de ${C.compBr(cb.competencia)} foi descontado da garantia no cálculo final da saída: ${oQue}. Desfaça o cálculo final antes.`
+    : `O boleto de ${C.compBr(cb.competencia)} foi descontado da garantia devolvida na troca de titular: ${oQue}. Desfaça a devolução da garantia antes.`;
+}
 /** Boleto ainda a cobrar: não pago, sem carência, fora de acordo e não descontado no cálculo final da saída. */
 // (também o descontado da garantia devolvida na troca de titular, ``quitado_devolucao``)
 // (e não o quitado inteiro pela reserva, ``cobertoPelaReserva``, 25/11/2026)
@@ -1199,6 +1214,19 @@ export function retirarNotaAplicacao(d, contratoId, indice, usuario) {
  */
 export const justificativasPendencias = (c) => (Array.isArray(c && c.justificativas_pendencias) ? c.justificativas_pendencias : []);
 export const pendenciaJustificada = (c, item) => justificativasPendencias(c).find((j) => (j.itens || []).includes(item)) || null;
+/**
+ * Contrato com multa ou juros gravados como 0 (decisão do dono de 07/12/2026): até essa data o campo em branco era gravado como 0,
+ * e não dá para saber se foi combinado sem multa ou se ficou em branco. Os gravados não mudam sozinhos: a lista vai a Pendências →
+ * Cadastros incompletos para conferir (preencher, ou Justificar se foi combinado sem). Em branco (vale o padrão, 2% e 1% ao mês)
+ * não entra. Ex.: multa 0 e juros 1 → 'multa em 0%'; multa 0 e juros 0 → 'multa e juros em 0%'; multa 2 e juros 1 → ''.
+ */
+export function multaJurosEmZero(c) {
+  const zero = (v) => v !== null && v !== undefined && v !== '' && Number(v) === 0;
+  const m = zero(c && c.multa_percentual);
+  const j = zero(c && c.juros_mensal_percentual);
+  return m && j ? 'multa e juros em 0%' : m ? 'multa em 0%' : j ? 'juros em 0%' : '';
+}
+export const AVISO_MULTA_JUROS_ZERO = 'Até 07/12/2026 o campo em branco era gravado como 0. Se o contrato prevê multa e juros, preencha; se foi combinado sem, use Justificar.';
 export function justificarPendencias(d, contratoId, { itens, texto, responsavel }, usuario, hoje = C.hojeBrasilia()) {
   const c = buscar(d, 'contratos', contratoId);
   if (!c) throw new C.ErroUsuario('Este contrato não existe mais. Atualize a página.');
@@ -1303,10 +1331,27 @@ export function saldoReserva(d, contrato, ignorarCobranca = null, ignorarDevoluc
     - reservaAcertadaNaTroca(d, contrato, ignorarDevolucao), 0);
 }
 
-/** Reserva de quem saiu na troca acertada fora dos boletos: crédito nas devoluções da garantia + devolvida à parte ("Devolvi"). */
+/**
+ * Reserva acertada fora dos boletos: na troca, crédito nas devoluções da garantia + devolvida à parte ("Devolvi"); na saída, crédito
+ * no cálculo final (``encerramentos.reserva_creditada``, pacote de 06/12/2026, A2).
+ */
 export function reservaAcertadaNaTroca(d, c, ignorarDevolucao = null) {
   return (d.devolucoes_garantia || []).filter((x) => x.contrato_id === c.id && x.id !== ignorarDevolucao).reduce((t, x) => t + (x.reserva_creditada || 0), 0)
+    + (d.encerramentos || []).filter((x) => x.contrato_id === c.id).reduce((t, x) => t + (x.reserva_creditada || 0), 0)
     + (c.reserva_devolvida_valor || 0);
+}
+
+/**
+ * Saída (não a troca de titular) com reserva que sobrou: os boletos até a saída já existem e nenhum outro vai receber o resto. Como
+ * na troca de titular (decisão do dono de 25/11/2026), a sobra é do inquilino e entra como crédito no cálculo final (``creditosDaSaida``,
+ * pacote de 06/12/2026, A2). Ex.: entrada em 20/11/2026, reserva de R$ 2.000,00, saída em 05/12/2026: os boletos de 11/2026
+ * (R$ 668,50) e 12/2026 (R$ 308,50) ficam quitados pela reserva e sobram R$ 1.023,00 a devolver. Sem o boleto do mês da saída: 0
+ * (a reserva ainda vai para ele).
+ */
+export function reservaParadaNaSaida(d, c) {
+  if (!c || !c.data_saida || !competenciaReserva(c) || continuadoPor(d, c)) return 0;
+  if (!boletoDoMes(d, c.id, C.competenciaDe(c.data_saida))) return 0;
+  return saldoReserva(d, c);
 }
 
 /**
@@ -1427,7 +1472,8 @@ function realocar(d, contrato, usuario) {
   const mudaram = [];
   for (const cb of abertos) {
     const disponivel = reservaParaCompetencia(d, contrato, cb.competencia, (x) => livres.has(x.id));
-    const usar = cb.carencia ? 0 : C.totaisCobranca(cb, disponivel).reserva_utilizada;
+    // boleto de mês sem nenhum dia ocupado (fica só para cancelar no banco) não recebe reserva: ela sobra e volta ao inquilino (A5/A2)
+    const usar = cb.carencia || boletoSemOcupacao(d, cb, contrato) ? 0 : C.totaisCobranca(cb, disponivel).reserva_utilizada;
     livres.delete(cb.id);
     // a situação acompanha a reserva: cobre o boleto inteiro → "Quitado pela reserva"; deixou de cobrir → "Em aberto" (25/11/2026)
     const situacao = [QUITADO_RESERVA, 'Em aberto'].includes(cb.situacao) ? situacaoSemPagamento({ ...cb, reserva_utilizada: usar }) : cb.situacao;
@@ -1439,6 +1485,78 @@ function realocar(d, contrato, usuario) {
   }
   return mudaram;
 }
+
+/**
+ * Ressarcimento do condomínio maior que o boleto (pacote de 06/12/2026, A3; Mutirão 3000, item 13): o boleto abate só até o valor
+ * dele em dia e a sobra vai ao próximo boleto do aluguel em aberto; sem próximo, espera ele ser gerado ou, depois da saída (ou da
+ * troca de titular), é crédito do inquilino (``sobraDeRessarcimento``, ``creditosDaSaida``). Ex.: boleto de 11/2026 de R$ 1.808,50
+ * e chamada extra de R$ 2.500,00 → o de 11/2026 abate R$ 1.808,50 (fica em R$ 0,00) e o de 12/2026 abate R$ 691,50.
+ * Cada boleto guarda a sobra que recebeu (``ressarcimento_sobra_entrou``) e a que passou adiante (``ressarcimento_sobra``). O boleto
+ * travado (pago, em acordo, descontado da garantia) fica como estava: passa adiante o que já passava e a sobra que chegou depois.
+ * O de mês sem nenhum dia ocupado (para cancelar no banco) não abate nada: passa tudo adiante. Função pura: devolve
+ * { boletos: [{ cobranca, valor, descricao, sobra, entrou }] (os que podem mudar), sobra, de (mês do boleto de onde veio a sobra) }.
+ */
+function planoDosRessarcimentos(d, contrato) {
+  const boletos = d.cobrancas.filter((cb) => cb.contrato_id === contrato.id && !ehBoletoAvulso(cb))
+    .sort((a, b) => a.competencia.localeCompare(b.competencia) || a.id - b.id);
+  const plano = [];
+  let sobra = 0;
+  let de = null;
+  for (const cb of boletos) {
+    if (boletoTravado(cb)) {
+      const sai = Math.max((cb.ressarcimento_sobra || 0) + sobra - (cb.ressarcimento_sobra_entrou || 0), 0);
+      if (cb.ressarcimento_sobra > 0 && sai > 0) de = cb.competencia;
+      sobra = sai;
+      continue;
+    }
+    const proprio = ressarcimentosNoBoleto(d, contrato.id, cb.competencia);
+    if (boletoSemOcupacao(d, cb, contrato)) {
+      if (proprio.valor > 0) de = cb.competencia;
+      sobra += proprio.valor;
+      continue;
+    }
+    const total = proprio.valor + sobra;
+    const cabe = Math.max(totais({ ...cb, ressarcimento: 0, reserva_utilizada: 0 }).total_pontual, 0);
+    const valor = Math.min(total, cabe);
+    const descricao = [proprio.descricao, sobra > 0 ? `sobra do ressarcimento do boleto ${C.compBr(de)}` : ''].filter(Boolean).join('; ');
+    plano.push({ cobranca: cb, valor, descricao, entrou: sobra, sobra: total - valor });
+    if (total - valor > 0) de = cb.competencia;
+    sobra = total - valor;
+  }
+  return { boletos: plano, sobra, de: sobra > 0 ? de : null };
+}
+
+/** Grava o ``planoDosRessarcimentos`` nos boletos em aberto do contrato. Devolve os ids dos boletos que mudaram. */
+function distribuirRessarcimentos(d, contrato, usuario) {
+  const naNf = !!CR.regra('ressarcimento_na_nf');
+  const mudaram = [];
+  for (const p of planoDosRessarcimentos(d, contrato).boletos) {
+    const cb = p.cobranca;
+    const novo = { ressarcimento: p.valor, ressarcimento_descricao: p.descricao, ressarcimento_na_nf: naNf && p.valor > 0, ressarcimento_sobra: p.sobra, ressarcimento_sobra_entrou: p.entrou };
+    const muda = Object.fromEntries(Object.entries(novo).filter(([k, v]) => (k === 'ressarcimento_descricao' ? (cb[k] || '') !== v : k === 'ressarcimento_na_nf' ? !!cb[k] !== v : (cb[k] || 0) !== v)));
+    if (!Object.keys(muda).length) continue;
+    atualizar(d, 'cobrancas', cb.id, muda, usuario, `Boleto ${C.compBr(cb.competencia)}: ressarcimento de condomínio ${p.valor ? C.reais(p.valor) : 'retirado'}${p.sobra ? ` (passa do boleto: ${C.reais(p.sobra)} vão para o próximo boleto)` : ''}`);
+    mudaram.push(cb.id);
+  }
+  return mudaram;
+}
+
+/**
+ * Ressarcimento que não coube em nenhum boleto (``planoDosRessarcimentos``), menos o que já entrou como crédito no cálculo final
+ * ou na devolução da garantia (``sobra_ressarcimento_creditada``): { valor, de, credito }. ``credito``: não vem mais boleto (saída
+ * com o boleto do último mês já gerado, ou troca de titular) e o valor é crédito do inquilino; senão espera o próximo boleto.
+ */
+export function sobraDeRessarcimento(d, c, ignorarDevolucao = null) {
+  const p = planoDosRessarcimentos(d, c);
+  const creditada = [...(d.encerramentos || []).filter((x) => x.contrato_id === c.id),
+    ...(d.devolucoes_garantia || []).filter((x) => x.contrato_id === c.id && x.id !== ignorarDevolucao)].reduce((t, x) => t + (x.sobra_ressarcimento_creditada || 0), 0);
+  const valor = Math.max(p.sobra - creditada, 0);
+  const credito = !!continuadoPor(d, c) || (!!c.data_saida && !!boletoDoMes(d, c.id, C.competenciaDe(c.data_saida)));
+  return { valor, de: p.de, credito };
+}
+
+/** Linha da sobra do ressarcimento nos créditos do cálculo final ou da devolução (é por ela que se sabe que entrou). */
+export const textoCreditoSobra = (valor, de) => `Ressarcimento do condomínio que passou do boleto${de ? ` de ${C.compBr(de)}` : ''} (não havia mais boleto onde abater): ${C.reais(valor)}`;
 
 /** Reserva que não foi usada no mês marcado (boleto já pago sem ela, ou mês fora do sistema): pede para escolher outro mês. */
 export function alertaReservaParada(d, contrato) {
@@ -1459,6 +1577,31 @@ export function alertaReservaParada(d, contrato) {
     : !doAlvo && doContrato.some((cb) => cb.competencia > alvo) ? `o boleto de ${C.compBr(alvo)} não está no sistema` : '';
   return motivo ? { nivel: 'aviso', tipo: 'Reserva do imóvel', ancora: 'reserva',
     texto: `Reserva de ${C.reais(saldo)} marcada para o aluguel de ${C.compBr(alvo)} não foi usada: ${motivo}. Em "Editar", escolha em "Usar a reserva no aluguel de" o mês do boleto em aberto que deve receber o desconto; se ela já foi abatida em aluguéis antigos, use "Marcar como já abatida" na página do inquilino.` } : null;
+}
+
+/**
+ * Aviso da reserva que ainda vai ser usada (pacote de 06/12/2026, A2 e A9): o boleto que vai receber o saldo é o do mês marcado
+ * enquanto nenhum usou a reserva; depois, o próximo a ser gerado (a sobra segue nos meses seguintes). Com a saída e nenhum boleto
+ * mais por vir, a sobra é crédito no cálculo final. Ex.: reserva de R$ 2.000,00 e boleto de 11/2026 de R$ 668,50 → "Reserva de
+ * R$ 1.331,50 será usada para abater o boleto de referência 12/2026"; com a saída em 05/12/2026 → crédito de R$ 1.023,00.
+ */
+export function alertaReservaAUsar(d, c, hoje = C.hojeIso()) {
+  const alvo = competenciaReserva(c);
+  const saldo = saldoReserva(d, c);
+  if (!alvo || !(saldo > 0) || reservaFicaNaTroca(d, c)) return null; // a de quem saiu na troca tem o aviso dela (acertoDaReservaNaTroca)
+  const parada = reservaParadaNaSaida(d, c);
+  if (parada > 0) {
+    return encerramentoDo(d, c.id)
+      ? { nivel: 'aviso', tipo: 'Reserva do imóvel', ancora: 'reserva', texto: `Reserva não usada de ${C.reais(parada)}: é crédito de ${c.inquilino_nome}, mas o cálculo final da saída foi feito sem ela. Desfaça e refaça o cálculo final (ela vem em "Créditos"), ou devolva o valor à parte.` }
+      : { nivel: 'info', tipo: 'Reserva do imóvel', ancora: 'reserva', texto: `Reserva não usada de ${C.reais(parada)}: a saída é em ${C.dataBr(c.data_saida)} e não há mais boleto onde abater. Ela é crédito de ${c.inquilino_nome} e já vem em "Créditos" no cálculo final da saída.` };
+  }
+  const doContrato = d.cobrancas.filter((cb) => cb.contrato_id === c.id && !ehBoletoAvulso(cb));
+  const usou = doContrato.some((cb) => cb.reserva_utilizada > 0);
+  const ultimo = doContrato.reduce((m, cb) => (cb.competencia > m ? cb.competencia : m), '');
+  const comp = usou && ultimo >= alvo ? C.somarMeses(ultimo, 1) : alvo;
+  if (c.data_saida && C.diasOcupados(comp, c.data_entrada, c.data_saida) === 0) return null;
+  const cb = boletoDoMes(d, c.id, comp);
+  return alertas.alertaReserva(c.reserva_valor, saldo, comp, hoje, cb ? cb.vencimento : vencimentoDoContrato(d, c, comp));
 }
 
 function parcelasDoMes(lista, comp, rotulo) {
@@ -1531,8 +1674,12 @@ export function depositosFci(d, c) {
   const contratos = [c, ...cadeiaDeContratos(d, c).antes];
   const ids = new Set(contratos.map((x) => x.id));
   const previos = contratos.flatMap((x) => (x.fci_previos || []).map((p) => ({ cobranca_id: null, competencia: '', data: p.data, valor: p.valor, previo: true })));
-  return d.cobrancas.filter((cb) => ids.has(cb.contrato_id) && cb.data_pagamento && cb.fci > 0)
-    .map((cb) => ({ cobranca_id: cb.id, competencia: cb.competencia, data: cb.data_pagamento, valor: cb.fci }))
+  // o boleto descontado da garantia (cálculo final ou devolução da troca) também foi pago, com a garantia: o FCI dele entra no fundo
+  // na data do desconto (pacote de 06/12/2026, A4). Ex.: R$ 90,00 de 09/2026 e de 10/2026 pagos e o de 11/2026 descontado → R$ 270,00
+  const dataDoDesconto = (cb) => (cb.quitado_saida ? (buscar(d, 'encerramentos', cb.quitado_saida) || {}).data_saida
+    : (buscar(d, 'devolucoes_garantia', cb.quitado_devolucao) || {}).data) || cb.vencimento;
+  return d.cobrancas.filter((cb) => ids.has(cb.contrato_id) && (cb.data_pagamento || quitadoNaSaida(cb)) && cb.fci > 0)
+    .map((cb) => ({ cobranca_id: cb.id, competencia: cb.competencia, data: cb.data_pagamento || dataDoDesconto(cb), valor: cb.fci }))
     .concat(previos.filter((p) => p.data && p.valor > 0))
     .sort((a, b) => a.data.localeCompare(b.data) || a.competencia.localeCompare(b.competencia));
 }
@@ -1975,7 +2122,7 @@ export function montarCobranca(d, contrato, comp) {
     seguro_parcela: seguroParcela, taxa_boleto: r.taxa_boleto, fci: fciDoMes(contrato, aluguelReal, descontoReal), outros: 0, outros_descricao: '',
     reserva_utilizada: 0, carencia,
     ressarcimento: ressarc.valor, ressarcimento_descricao: ressarc.descricao, ressarcimento_na_nf: CR.regra('ressarcimento_na_nf') && ressarc.valor > 0,
-    multa_percentual: contrato.multa_percentual || 0, juros_mensal_percentual: contrato.juros_mensal_percentual || 0,
+    multa_percentual: C.multaDoContrato(contrato), juros_mensal_percentual: C.jurosDoContrato(contrato),
     // carência sem nada a cobrar (a reserva não conta: ela nunca entra no boleto da carência)
     situacao: carencia && r.total_pontual <= 0 ? 'Carência' : 'Em aberto', data_pagamento: null, valor_pago: null, dias_atraso: null, multa: null, juros: null,
     valor_nf: null, banco: null,
@@ -1997,6 +2144,7 @@ export function gerarCobrancas(d, comp, usuario) {
       geradas += 1;
       aplicarDiferencasPendentes(d, contrato.id, usuario); // diferença de pagamento a menos à espera do próximo boleto
       sincronizarMultas(d, contrato.id, usuario); // multa de notificação à espera do próximo boleto
+      distribuirRessarcimentos(d, contrato, usuario); // sobra de ressarcimento à espera do próximo boleto (A3)
       // a reserva do boleto novo (e a dos que já existiam, se gerou um mês anterior a eles) vai para o mês certo
       realocarReserva(d, contrato, usuario);
     }
@@ -2135,12 +2283,15 @@ export function recalcularCobrancas(d, filtro, usuario) {
     const novo = c && montarCobranca(d, c, cb.competencia);
     if (!novo) continue;
     const dados = Object.fromEntries(camposDoRecalculo(cb).map((k) => [k, novo[k]]));
+    // o ressarcimento depende do total do boleto (abate só até ele, a sobra passa ao próximo: A3): vem de ``distribuirRessarcimentos``, abaixo
+    for (const k of ['ressarcimento', 'ressarcimento_descricao', 'ressarcimento_na_nf']) delete dados[k];
     if (Object.keys(atualizar(d, 'cobrancas', cb.id, dados, usuario, `Boleto ${C.compBr(cb.competencia)} recalculado pelo cadastro`)).length) mudaram.add(cb.id);
   }
   // boleto excluído (nenhum dia ocupado) que tinha diferença antiga ou multa de notificação: elas voltaram a esperar um boleto
   // (excluir as solta) e vão para o próximo em aberto; sem próximo (saída), entram nos débitos da saída (debitosDaSaida)
   if (mudaram.size) for (const c of contratos.values()) { aplicarDiferencasPendentes(d, c.id, usuario); sincronizarMultas(d, c.id, usuario); }
-  // com os valores novos, a reserva de cada contrato é redistribuída pelos boletos em aberto dele
+  // com os valores novos, o ressarcimento e a reserva de cada contrato são redistribuídos pelos boletos em aberto dele
+  for (const c of contratos.values()) for (const id of distribuirRessarcimentos(d, c, usuario)) mudaram.add(id);
   for (const c of contratos.values()) for (const id of realocar(d, c, usuario)) mudaram.add(id);
   return mudaram.size;
 }
@@ -2962,6 +3113,8 @@ function conferirAjustavel(cb) {
   if (!cb) throw new C.ErroUsuario('Boleto não encontrado.');
   if (cb.data_pagamento) throw new Error('Este boleto já foi pago. Desfaça o pagamento antes de ajustar.');
   if (emAcordo(cb)) throw new C.ErroUsuario(MOTIVO_EM_ACORDO(cb, 'não pode ser ajustado'));
+  // descontado da garantia: o ajuste mudaria um boleto que ninguém mais cobra e o dinheiro sumiria (pacote de 06/12/2026, A1)
+  if (boletoTravado(cb)) throw new C.ErroUsuario(motivoBoletoTravado(cb, 'não recebe ajuste'));
   if (ehBoletoAvulso(cb)) throw new C.ErroUsuario('Este boleto não é o do aluguel do mês: não recebe ajuste.');
 }
 
@@ -3020,8 +3173,15 @@ export function ajustarBoleto(d, cobrancaId, valor, motivo, usuario) {
 /**
  * Boletos ainda a cobrar do contrato (``aCobrar``): os que estão em acordo ficam de fora (valem as parcelas do acordo, que
  * entram), a carência também, e o complemento da caução, que é garantia e nunca entrou nela (não se desconta da caução).
+ * O boleto de mês sem nenhum dia ocupado que ficou (emitido no banco: ``boletoSemOcupacao``) também fica de fora: é para cancelar
+ * no banco, não para cobrar (pacote de 06/12/2026, A5). Ex.: saída em 15/11/2026 e boleto de 12/2026 feito à mão no banco →
+ * débitos de R$ 908,50 (11/2026), e não R$ 2.717,00.
  */
-export const cobrancasEmAberto = (d, contratoId) => d.cobrancas.filter((cb) => cb.contrato_id === contratoId && aCobrar(cb) && !ehComplementoCaucao(cb) && !ehSaldoSaida(cb));
+export const cobrancasEmAberto = (d, contratoId) => d.cobrancas.filter((cb) => cb.contrato_id === contratoId && aCobrar(cb) && !ehComplementoCaucao(cb) && !ehSaldoSaida(cb) && !boletoSemOcupacao(d, cb));
+
+/** Boletos do aluguel do contrato que ficaram em mês sem nenhum dia ocupado (cancelar no banco e excluir; fora dos débitos da saída). */
+export const boletosSemOcupacaoDo = (d, c) => d.cobrancas.filter((cb) => cb.contrato_id === c.id && boletoSemOcupacao(d, cb, c))
+  .sort((a, b) => a.competencia.localeCompare(b.competencia));
 
 /**
  * Débitos de aluguel da saída (cálculo final e devolução da garantia na troca de titular), na ``data``: cada boleto a cobrar
@@ -3146,6 +3306,11 @@ export function debitosDaSaida(d, c, data = C.hojeIso()) {
     const conta = venceu && (l.multa || l.juros) ? ` (com multa de ${C.reais(l.multa)} e juros de ${C.reais(l.juros)} até ${C.dataBr(data)})` : !venceu ? ' (ainda não venceu: valor em dia)' : '';
     return { cobranca: cb, valor, texto: `${nome} em aberto: ${C.reais(valor)}${conta}` };
   }).filter((x) => x.valor > 0);
+  // boleto de mês sem nenhum dia ocupado (fica fora, ``cobrancasEmAberto``): a multa da notificação ou a diferença antiga que estava
+  // nele continuam devidas (A5)
+  for (const cb of boletosSemOcupacaoDo(d, c)) {
+    for (const e of fixosDoBoleto(cb).filter((x) => x.valor > 0)) itens.push({ cobranca: null, valor: e.valor, texto: `${e.texto} (estava no boleto de ${C.compBr(cb.competencia)}, sem nenhum dia ocupado): ${C.reais(e.valor)}` });
+  }
   // o que esperava "o próximo boleto" e não tem mais boleto (a saída ou a troca de titular encerra a cobrança): a diferença de um
   // pagamento em parte antigo e a multa de notificação. Ex.: pagou R$ 1.100,00 de R$ 1.500,00 → "Diferença do boleto 10/2026 … R$ 400,00"
   for (const cb of d.cobrancas.filter((x) => x.contrato_id === c.id && diferencaPendente(d, x)).sort((a, b) => a.competencia.localeCompare(b.competencia))) {
@@ -3912,7 +4077,9 @@ export function encerrarContrato(d, contratoId, dados, usuario, hoje = null) {
   const calc = calcularEncerramento(dados.garantia_valor, dados.indice_percentual, dados.debitos, dados.fci_credito, dados.fci_danos, dados.creditos);
   // ressarcimentos do condomínio que entraram como crédito (linha mantida na descrição): o alerta sabe que já foram acertados
   const creditados = dados.creditos > 0 ? ressarcimentosCreditados(d, c, dados.creditos_descricao) : [];
-  const r = inserir(d, 'encerramentos', { contrato_id: c.id, ...dados, ...calc, ressarcimentos_creditados: creditados }, usuario,
+  // a reserva que sobrou e a sobra do ressarcimento que entraram nos créditos (A2, A3): saem do que fica a devolver
+  const guardados = creditosGuardados(d, c, dados);
+  const r = inserir(d, 'encerramentos', { contrato_id: c.id, ...dados, ...calc, ressarcimentos_creditados: creditados, ...guardados }, usuario,
     `Saída de ${c.inquilino_nome} em ${C.dataBr(dados.data_saida)}: saldo ${C.reais(calc.saldo)}`);
   atualizar(d, 'contratos', c.id, { data_saida: dados.data_saida }, usuario, 'Saída do inquilino');
   desativarSeSaiu(d, c, usuario);
@@ -3994,6 +4161,8 @@ export function liberarBoletosDaSaida(d, encerramentoId, usuario) {
     contratos.add(cb.contrato_id);
   }
   for (const id of contratos) reabrirNotificacoesDeAtraso(d, id, usuario, 'cálculo final desfeito');
+  // o boleto volta a ser cobrado: o ressarcimento lançado depois do desconto (que era crédito) entra nele de novo (A1)
+  for (const id of contratos) reaplicarRessarcimentos(d, id, usuario);
 }
 
 export const encerramentoDo = (d, contratoId) => d.encerramentos.find((e) => e.contrato_id === contratoId) || null;
@@ -4027,7 +4196,7 @@ export function gerarBoletoDoSaldo(d, encerramentoId, vencimento, usuario, hoje 
     dias_cobrados: C.diasNoMes(mes), dias_mes: C.diasNoMes(mes), aluguel_mensal: 0, aluguel: 0, desconto: 0,
     iptu: 0, iptu_parcela: '', seguro: 0, seguro_parcela: '', taxa_boleto: 0, fci: 0, outros: valor, outros_descricao: 'Saldo do cálculo final da saída',
     reserva_utilizada: 0, carencia: false, ressarcimento: 0, ressarcimento_descricao: '', ressarcimento_na_nf: false,
-    multa_percentual: c.multa_percentual || 0, juros_mensal_percentual: c.juros_mensal_percentual || 0, saldo_saida_de: e.id,
+    multa_percentual: C.multaDoContrato(c), juros_mensal_percentual: C.jurosDoContrato(c), saldo_saida_de: e.id,
     situacao: 'Em aberto', data_pagamento: null, valor_pago: null, dias_atraso: null, multa: null, juros: null, valor_nf: null, banco: null,
   }, usuario, `Boleto do saldo da saída de ${c.inquilino_nome}: ${C.reais(valor)}, vence em ${C.dataBr(vencimento)}`);
 }
@@ -4602,7 +4771,7 @@ export function alertasContrato(d, contrato, hoje = C.hojeIso()) {
     contrato.verificar ? { nivel: 'aviso', tipo: 'A verificar', texto: contrato.verificar } : null,
     ag ? null : alertaReajuste(d, contrato, hoje),
     ag ? null : alertaCaucao(d, contrato),
-    ag ? null : alertaReservaParada(d, contrato) || (() => { const comp = competenciaReserva(contrato); const cb = comp && boletoDoMes(d, contrato.id, comp); return alertas.alertaReserva(contrato.reserva_valor, saldoReserva(d, contrato), comp, hoje, comp ? (cb ? cb.vencimento : vencimentoDoContrato(d, contrato, comp)) : null); })(),
+    ag ? null : alertaReservaParada(d, contrato) || alertaReservaAUsar(d, contrato, hoje),
     // fim do contrato só por ``fimDoContrato``; com a saída já informada não há renovação a negociar
     ag || contrato.prazo_tipo === 'Indeterminado' || contrato.data_saida ? null : alertas.alertaVigencia(fimDoContrato(d, contrato) || contrato.vigencia_fim, hoje, contrato),
     ag ? null : alertaFiador(d, contrato, hoje),
@@ -5215,7 +5384,10 @@ export function salvarDevolucaoGarantia(d, contratoId, dados, usuario, id = null
   // a reserva parada de quem saiu: crédito dele se a linha ficou na descrição dos créditos (25/11/2026)
   const reserva = !trocaId ? reservaParadaNaTroca(d, a, id) : 0;
   const reservaCreditada = reserva > 0 && dados.creditos > 0 && String(dados.creditos_descricao || '').includes(textoCreditoReserva(a, reserva)) ? reserva : 0;
-  const reg = { ...dados, contrato_id: a.id, troca_id: trocaId, garantia_corrigida, saldo, ressarcimentos_creditados: creditados, reserva_creditada: reservaCreditada };
+  // a sobra do ressarcimento que passou do último boleto dele, do mesmo jeito (pacote de 06/12/2026, A3)
+  const sobra = !trocaId ? sobraDeRessarcimento(d, a, id) : { valor: 0 };
+  const sobraCreditada = sobra.valor > 0 && dados.creditos > 0 && String(dados.creditos_descricao || '').includes(textoCreditoSobra(sobra.valor, sobra.de)) ? sobra.valor : 0;
+  const reg = { ...dados, contrato_id: a.id, troca_id: trocaId, garantia_corrigida, saldo, ressarcimentos_creditados: creditados, reserva_creditada: reservaCreditada, sobra_ressarcimento_creditada: sobraCreditada };
   const texto = `${a.inquilino_nome}: garantia devolvida em ${C.dataBr(dados.data)}, ${C.reais(saldo)} (${troca ? `troca de garantia de ${C.dataBr(troca.data)}` : 'troca de titular com garantia nova'})`;
   let r;
   if (id) { atualizar(d, 'devolucoes_garantia', id, reg, usuario, texto); r = buscar(d, 'devolucoes_garantia', id); } else r = inserir(d, 'devolucoes_garantia', reg, usuario, texto);
@@ -5242,6 +5414,8 @@ export function liberarBoletosDaDevolucao(d, devolucaoId, usuario, reabrir = tru
   }
   // a notificação de atraso fechada pelo desconto volta a esperar o pagamento (``reabrir`` false: a devolução está sendo refeita)
   if (reabrir) for (const id of contratos) reabrirNotificacoesDeAtraso(d, id, usuario, 'devolução da garantia desfeita');
+  // o boleto volta a ser cobrado: o ressarcimento lançado depois do desconto (que era crédito) entra nele de novo (A1)
+  if (reabrir) for (const id of contratos) reaplicarRessarcimentos(d, id, usuario);
 }
 
 /**
@@ -7576,7 +7750,8 @@ export const multaSugerida = (d, c, hoje = C.hojeIso()) => Math.round(aluguelAtu
 export function sincronizarMultas(d, contratoId, usuario) {
   let mudou = 0;
   const notifs = (d.notificacoes || []).filter((n) => n.contrato_id === contratoId);
-  for (const cb of d.cobrancas.filter((x) => x.contrato_id === contratoId && (x.multas_notificacao || []).length && !x.data_pagamento && !emitidoNoBanco(x))) {
+  // boleto travado (pago, em acordo, descontado da garantia) fica como estava (A6)
+  for (const cb of d.cobrancas.filter((x) => x.contrato_id === contratoId && (x.multas_notificacao || []).length && !boletoTravado(x) && !emitidoNoBanco(x))) {
     const ficam = [];
     let tira = 0;
     const textos = [];
@@ -7643,6 +7818,9 @@ function multaPresa(d, n) {
   const cb = n.multa_cobranca_id && buscar(d, 'cobrancas', n.multa_cobranca_id);
   if (cb && cb.data_pagamento) return `A multa já foi paga no boleto de ${C.compBr(cb.competencia)}: desfaça antes aquele pagamento.`;
   if (cb && emitidoNoBanco(cb)) return `O boleto de ${C.compBr(cb.competencia)}, com a multa, já está no banco: cancele lá antes de tirar a multa.`;
+  // em acordo ou descontado da garantia: a multa já está nas parcelas ou no cálculo final, que não mudam sozinhos (pacote de
+  // 06/12/2026, A6). Ex.: multa de R$ 2.000,00 no boleto de 10/2026 que entrou no acordo de 2 × R$ 2.100,00
+  if (cb && boletoTravado(cb)) return motivoBoletoTravado(cb, `a multa já está ${emAcordo(cb) ? 'nas parcelas do acordo' : 'no valor descontado'} e não sai sozinha`);
   return null;
 }
 
@@ -8158,9 +8336,26 @@ export function textoSemBoleto(s, comp) {
  */
 export function ressarcimentosEmCredito(d, c) {
   if (!c) return [];
-  return (d.ressarcimentos || []).filter((r) => r.contrato_id === c.id && ressarcimentoConfirmado(r) && r.competencia_abatimento && !boletoDoMes(d, c.id, r.competencia_abatimento))
-    .filter((r) => { const s = semBoletoNoMes(d, c, r.competencia_abatimento); return s && s.motivo !== 'entrada'; })
+  return (d.ressarcimentos || []).filter((r) => r.contrato_id === c.id && ressarcimentoConfirmado(r) && r.competencia_abatimento)
+    .filter((r) => {
+      const cb = boletoDoMes(d, c.id, r.competencia_abatimento);
+      // boleto já descontado da garantia (cálculo final ou devolução da troca): o que não entrou nele é crédito (pacote de 06/12/2026, A1)
+      if (cb) return quitadoNaSaida(cb) && foraDoDescontado(d, c, cb).includes(r);
+      const s = semBoletoNoMes(d, c, r.competencia_abatimento);
+      return s && s.motivo !== 'entrada';
+    })
     .sort((a, b) => String(a.data_pagamento).localeCompare(String(b.data_pagamento)) || a.id - b.id);
+}
+
+/**
+ * Ressarcimentos do mês de um boleto descontado da garantia que não estavam nele quando foi descontado (lançados depois): o boleto
+ * abatia ``ressarcimento`` (menos a sobra que recebeu e mais a que passou adiante, A3); os lançados primeiro são os que entraram.
+ * Ex.: boleto de 11/2026 descontado sem ressarcimento e fundo de obras de R$ 50,00 lançado depois → [o fundo de obras].
+ */
+function foraDoDescontado(d, c, cb) {
+  let conta = (cb.ressarcimento || 0) + (cb.ressarcimento_sobra || 0) - (cb.ressarcimento_sobra_entrou || 0);
+  return (d.ressarcimentos || []).filter((r) => r.contrato_id === c.id && r.competencia_abatimento === cb.competencia && ressarcimentoConfirmado(r))
+    .sort((a, b) => a.id - b.id).filter((r) => { if (r.valor <= conta) { conta -= r.valor; return false; } return true; });
 }
 
 /** Linha do crédito na descrição do cálculo final (é por ela que se sabe qual ressarcimento entrou, ``ressarcimentosCreditados``). */
@@ -8169,10 +8364,25 @@ export const textoCreditoRessarcimento = (r) => `Ressarcimento do condomínio: $
 /** Créditos do inquilino no cálculo final ou na devolução da garantia: { itens: [{ ressarcimento, valor, texto }], total }. */
 export function creditosDaSaida(d, c, ignorarDevolucao = null) {
   const itens = ressarcimentosEmCredito(d, c).map((r) => ({ ressarcimento: r, valor: r.valor, texto: textoCreditoRessarcimento(r) }));
-  // troca de titular: a reserva de quem saiu que não foi usada é crédito dele (decisão do dono de 25/11/2026)
-  const reserva = reservaParadaNaTroca(d, c, ignorarDevolucao);
+  // ressarcimento maior que o último boleto: a sobra que não tem mais boleto onde abater (A3)
+  const sobra = sobraDeRessarcimento(d, c, ignorarDevolucao);
+  if (sobra.credito && sobra.valor > 0) itens.push({ ressarcimento: null, sobra: true, valor: sobra.valor, texto: textoCreditoSobra(sobra.valor, sobra.de) });
+  // troca de titular: a reserva de quem saiu que não foi usada é crédito dele (decisão do dono de 25/11/2026); na saída, a reserva
+  // que sobrou depois do último boleto, do mesmo jeito (pacote de 06/12/2026, A2)
+  const reserva = reservaParadaNaTroca(d, c, ignorarDevolucao) || reservaParadaNaSaida(d, c);
   if (reserva > 0) itens.push({ ressarcimento: null, reserva: true, valor: reserva, texto: textoCreditoReserva(c, reserva) });
   return { itens, total: itens.reduce((t, x) => t + x.valor, 0) };
+}
+
+/**
+ * O que o cálculo final (ou a devolução da troca) guarda dos créditos que não são um ressarcimento lançado: a reserva e a sobra do
+ * ressarcimento cuja linha (``textoCreditoReserva``/``textoCreditoSobra``) ficou na descrição. { reserva_creditada, sobra_ressarcimento_creditada }.
+ */
+export function creditosGuardados(d, c, dados, ignorarDevolucao = null) {
+  const texto = dados.creditos > 0 ? String(dados.creditos_descricao || '') : '';
+  const fica = (x) => (x && texto.includes(x.texto) ? x.valor : 0);
+  const itens = creditosDaSaida(d, c, ignorarDevolucao).itens;
+  return { reserva_creditada: fica(itens.find((x) => x.reserva)), sobra_ressarcimento_creditada: fica(itens.find((x) => x.sobra)) };
 }
 
 /** Ids dos ressarcimentos cuja linha (``textoCreditoRessarcimento``) ficou na descrição dos créditos. */
@@ -8208,9 +8418,9 @@ export function situacaoDoCredito(d, c, r) {
 export function reaplicarRessarcimentos(d, contratoId, usuario) {
   const c = buscar(d, 'contratos', contratoId);
   if (!c) return;
-  const meses = [...(d.ressarcimentos || []).filter((r) => r.contrato_id === c.id).map((r) => r.competencia_abatimento),
-    ...d.cobrancas.filter((cb) => cb.contrato_id === c.id && cb.ressarcimento && !cb.data_pagamento).map((cb) => cb.competencia)];
-  for (const comp of new Set(meses.filter(Boolean))) aplicarRessarcimentos(d, c, comp, usuario);
+  // todos os boletos em aberto do contrato, de uma vez (a sobra de um passa ao seguinte, A3)
+  distribuirRessarcimentos(d, c, usuario);
+  realocarReserva(d, c, usuario);
 }
 
 /**
@@ -8241,12 +8451,10 @@ export function alertaCondominio(c, hoje = C.hojeIso()) {
  */
 export function aplicarRessarcimentos(d, contrato, comp, usuario) {
   const cb = boletoDoMes(d, contrato.id, comp);
-  if (!cb || cb.data_pagamento || emAcordo(cb)) return cb || null;
-  const r = ressarcimentosNoBoleto(d, contrato.id, comp);
-  atualizar(d, 'cobrancas', cb.id, { ressarcimento: r.valor, ressarcimento_descricao: r.descricao, ressarcimento_na_nf: CR.regra('ressarcimento_na_nf') && r.valor > 0 },
-    usuario, `Boleto ${C.compBr(comp)}: ressarcimento de condomínio ${r.valor ? C.reais(r.valor) : 'retirado'}`);
+  // boleto travado (pago, em acordo ou descontado da garantia: A1) não muda; maior que o boleto, a sobra passa ao próximo (A3)
+  distribuirRessarcimentos(d, contrato, usuario);
   realocarReserva(d, contrato, usuario);
-  return cb;
+  return cb || null;
 }
 
 /**
@@ -8266,6 +8474,13 @@ export function alertaCreditoRessarcimento(d, c) {
       return { nivel: 'aviso', tipo: 'Condomínio', ancora: 'ressarcimentos',
         texto: `Ressarcimento de ${C.reais(r.valor)} (${r.descricao}) é crédito de ${c.inquilino_nome}: o boleto de ${C.compBr(r.competencia_abatimento)} passou ao novo titular e não há garantia em dinheiro a devolver na troca. Devolva o valor a ${c.inquilino_nome} à parte, ou abata num boleto em aberto dele.` };
     }
+  }
+  // a sobra do ressarcimento que passou do último boleto (A3): o cálculo já feito sem ela
+  const sobra = sobraDeRessarcimento(d, c);
+  const ac = sobra.credito && sobra.valor > 0 ? acertoDoCredito(d, c) : null;
+  if (ac && (ac.registro || !ac.possivel)) {
+    return { nivel: 'aviso', tipo: 'Condomínio', ancora: 'ressarcimentos',
+      texto: `O ressarcimento do condomínio passou do boleto${sobra.de ? ` de ${C.compBr(sobra.de)}` : ''} e sobraram ${C.reais(sobra.valor)}, crédito de ${c.inquilino_nome}, mas ${!ac.registro ? 'não há garantia em dinheiro a devolver na troca: devolva o valor à parte' : ac.tipo === 'saida' ? 'o cálculo final da saída foi feito sem ela: desfaça e refaça o cálculo final, ou devolva o valor à parte' : 'a devolução da garantia (troca de titular) foi feita sem ela: edite a devolução e some o crédito, ou devolva o valor à parte'}.` };
   }
   return null;
 }
@@ -8287,21 +8502,19 @@ export function alertaRessarcimentoEmAcordo(d, c) {
       return { nivel: 'aviso', tipo: 'Condomínio', ancora: 'ressarcimentos',
         texto: `Ressarcimento de ${C.reais(ressarcimentosNoBoleto(d, c.id, comp).valor)} marcado para o boleto de ${C.compBr(comp)}, mas ${textoSemBoleto(sem, comp)}: não foi abatido em nenhum boleto. Em "Ressarcimentos", escolha um boleto em aberto deste contrato.` };
     }
-    // ressarcimento maior que o boleto: o boleto fica em R$ 0,00 e a sobra não passa sozinha ao próximo. Ex.: aluguel R$ 2.000,00
-    // (R$ 1.800,00 em dia) e fundo de obras de R$ 2.500,00 → R$ 700,00 a lançar no próximo boleto
-    if (cb && !cb.data_pagamento && !emAcordo(cb)) {
-      const sobra = -totais(cb).total_pontual;
-      if (sobra > 0) {
-        return { nivel: 'aviso', tipo: 'Condomínio', ancora: 'ressarcimentos',
-          texto: `O ressarcimento do boleto de ${C.compBr(comp)} (${C.reais(cb.ressarcimento || 0)}) é maior que o boleto: ele fica em R$ 0,00 e sobram ${C.reais(sobra)}. Em "Ressarcimentos", diminua este e lance a sobra no próximo boleto em aberto.` };
-      }
-    }
     if (!cb || !emAcordo(cb)) continue;
     const falta = ressarcimentosNoBoleto(d, c.id, comp).valor - (cb.ressarcimento || 0);
     if (falta > 0) {
       return { nivel: 'aviso', tipo: 'Condomínio', ancora: 'ressarcimentos',
         texto: `Ressarcimento de ${C.reais(falta)} marcado para o boleto de ${C.compBr(comp)}, que está em acordo: não foi abatido. Em "Ressarcimentos", escolha o próximo boleto em aberto.` };
     }
+  }
+  // ressarcimento maior que o boleto (A3): o boleto abate até o valor dele e a sobra espera o próximo boleto ser gerado. Ex.:
+  // boleto de 11/2026 de R$ 1.808,50 e chamada extra de R$ 2.500,00, sem o de 12/2026 → R$ 691,50 esperando
+  const sobra = sobraDeRessarcimento(d, c);
+  if (sobra.valor > 0 && !sobra.credito) {
+    return { nivel: 'info', tipo: 'Condomínio', ancora: 'ressarcimentos',
+      texto: `O ressarcimento do condomínio passou do boleto${sobra.de ? ` de ${C.compBr(sobra.de)}` : ''} (que fica em R$ 0,00): a sobra de ${C.reais(sobra.valor)} vai para o próximo boleto do aluguel, quando ele for gerado.` };
   }
   return null;
 }
@@ -9056,7 +9269,7 @@ export function fazerAcordo(d, dados, usuario, hoje = C.hojeIso()) {
     iptu: 0, iptu_parcela: '', seguro: 0, seguro_parcela: '', taxa_boleto: 0, fci: b.fci || 0, outros: b.outros, encargos_cobranca: b.encargos,
     outros_descricao: [b.outros - somaValores(b.encargos) > 0 ? 'Encargos do acordo' : b.outros - somaValores(b.encargos) < 0 ? 'Reserva ou ressarcimento já abatido (entra na NF)' : '', ...b.encargos.map((x) => x.texto)].filter(Boolean).join('; '),
     reserva_utilizada: 0, carencia: false, ressarcimento: 0, ressarcimento_descricao: '', ressarcimento_na_nf: false,
-    multa_percentual: c.multa_percentual || 0, juros_mensal_percentual: c.juros_mensal_percentual || 0,
+    multa_percentual: C.multaDoContrato(c), juros_mensal_percentual: C.jurosDoContrato(c),
     acordo_parcela_de: a.id, acordo_parcela: b.parcela, acordo_referente: p.referente, acordo_periodo: p.periodo,
     situacao: 'Em aberto', data_pagamento: null, valor_pago: null, dias_atraso: null, multa: null, juros: null, valor_nf: null, banco: null,
   }, usuario, `Boleto do acordo${b.parcela ? ` ${b.parcela}` : ''} de ${c.inquilino_nome}: ${C.reais(b.valor)}, vence em ${C.dataBr(b.vencimento)}`));
