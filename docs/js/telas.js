@@ -37,6 +37,7 @@ import { telaReajustes } from './telas/reajustes.js';
 import { telaRessarcimentos } from './telas/ressarcimentos.js';
 import { telaDinheiroInquilinos, telaSimularSaida } from './telas/dinheiro-saida.js';
 import { alertasDaTela, carregarParte, parteAdiada } from './telas/comum.js';
+import { etapasAtrasadasDaTela, etapasDaTela, pendentesDaTela } from './telas/comum.js';
 import * as G from './regua-email.js';
 import { avisoPrimeiraLogo, ligarEditorIcone } from './telas/icone.js';
 import { alertasAbertos, MOSTRAR_ALERTAS } from './telas/comum.js';
@@ -315,13 +316,13 @@ export const TELAS = {
     // alertas desligados para um inquilino ou imóvel (não aparecem até religar): lista recolhida no fim, de onde se religa
     const desligados = R.alertasDesligados(d(), hoje, null, todosOsAlertas);
     const adiar = (a) => (opera() ? `<span class="adiar-alerta nw">${botao('adiarAlerta', `Adiar ${R.DIAS_ADIAR_ALERTA} dias`, { chave: a.chave, modo: 'adiado', tipo: a.tipo }, 'secundario mini')} ${botao('adiarAlerta', 'Já estou cuidando', { chave: a.chave, modo: 'cuidando', tipo: a.tipo }, 'secundario mini')} ${botaoDesligarAlerta(a)}</span>` : '');
-    const pend = R.pendentesDeFatura(d());
+    const pend = pendentesDaTela(hoje);
     const n = (v, t, h) => `<a class="cartao" href="${h}"><div class="grande">${v}</div>${t}</a>`;
     const mesAtual = C.competenciaDe(hoje);
     // tudo o que ficou para trás nos meses anteriores (ex.: NFs de 10/2026 numeradas depois da virada, contas de 09/2026), mais as etapas do mês já liberadas e não feitas
     // os pagamentos sem NF (pend) servem a todos os meses; as etapas do mês atual são calculadas uma vez
-    const etapasDoMes = R.etapasFechamento(d(), mesAtual, hoje, { pendentes: pend });
-    const faltamEtapas = [...R.etapasAtrasadas(d(), mesAtual, hoje, { pendentes: pend }),
+    const etapasDoMes = etapasDaTela(mesAtual, hoje);
+    const faltamEtapas = [...etapasAtrasadasDaTela(mesAtual, hoje),
       ...etapasDoMes.filter((e) => !e.feito && !e.prevista).map((e) => ({ ...e, mes: mesAtual }))];
     const previstas = etapasDoMes.filter((e) => e.prevista && e.chave !== 'cartas');
     const incompletos = cadastrosIncompletos();
