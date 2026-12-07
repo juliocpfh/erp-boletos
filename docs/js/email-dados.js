@@ -289,6 +289,16 @@ export function dadosDoEmail(d, alvo, respostas = {}, hoje = C.hojeIso()) {
     ...condicoesDoTermo(f),
   };
   if (alvo.cobranca) Object.assign(condicoes, camposDoBoleto(d, alvo.cobranca, campos, hoje));
+  // NFS-e nacional autorizada (pacote 100mil, melhoria 52): número, empresa, valor, o mês do aluguel e o link de consulta do governo
+  const nf = alvo.fatura || null;
+  if (nf && nf.nfse) {
+    const cbNf = nf.origem_tipo === 'cobranca' ? R.buscar(d, 'cobrancas', nf.origem_id) : null;
+    const emp = R.buscar(d, 'emitentes', nf.emitente_id);
+    // o mesmo endereço de N.CONSULTA_PUBLICA (nfse.js é carregado só na tela da nota)
+    Object.assign(campos, { nfse_numero: String(nf.nfse.numero || ''), nfse_chave: String(nf.nfse.chave || ''), nfse_link: nf.nfse.chave ? `https://www.nfse.gov.br/ConsultaPublica/?tpc=1&chave=${nf.nfse.chave}` : '',
+      nfse_valor: C.reais(nf.valor), nfse_empresa: emp ? (emp.razao_social || emp.nome) : '', nfse_data: nf.nfse.autorizada_em ? C.dataBrDe(nf.nfse.autorizada_em) : C.dataBr(nf.emissao),
+      nfse_referente: cbNf ? (R.ehParcelaAcordo(cbNf) ? 'parcela do acordo' : `aluguel de ${C.compBr(cbNf.competencia)}`) : 'aluguel' });
+  }
   const a = alvo.aditivo || null;
   if (a) Object.assign(campos, { aditivo_data: C.dataBr(a.data), aditivo_assunto: a.assunto || 'alteração do contrato' });
   // termo do novo valor negociado: os valores combinados (cheio, bonificado) e a data em que passam a valer
@@ -364,6 +374,13 @@ export function anexosProntos(d, modelo, alvo) {
         const comoVai = R.regra('assinatura_digital') ? 'assinada digitalmente pelo PC' : 'sem a assinatura: anexe a assinada na notificação';
         out.push({ tipo: 'recibo', recibo: 'notificacao', rotulo: `${REC.TIPOS_RECIBO.notificacao} de ${C.dataBr(n.data)} (${comoVai})`, ok: disp.ok, motivo: disp.motivo || '', alvo });
       }
+      continue;
+    }
+    if (tipo === 'nfse') {
+      // PDF da NFS-e de verdade, guardado na pasta do contador da empresa no mês do pagamento (telas/nfse.js, guardarNaPasta)
+      const nf = alvo.fatura;
+      const n = nf && nf.nfse;
+      if (n && n.situacao === 'autorizada' && n.arquivos && n.arquivos.pdf) arquivo('contador', R.idContador(nf.emitente_id, String(nf.emissao).slice(0, 7)), n.arquivos.pdf, `NFS-e nº ${n.numero || ''}`);
       continue;
     }
     if (tipo === 'boleto' && qual === 'anexado') {

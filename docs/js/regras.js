@@ -199,6 +199,14 @@ export function normalizar(d) {
   }
   // o Estado (UF) do imóvel passou a ser guardado: vem do CEP
   for (const i of d.imoveis) if (!i.uf && C.ufDoCep(i.cep)) i.uf = C.ufDoCep(i.cep);
+  // rua e número da NFS-e nacional em campos próprios (pacote 100mil, 07/12/2026): vêm do endereço quando o número está claro
+  // (depois de uma vírgula: "Av. Sete de Setembro, 1.500 - fundos" → "Av. Sete de Setembro" e "1500"); o endereço fica como
+  // está. Sem número claro, ficam vazios e a prévia da nota pede para conferir.
+  for (const i of d.imoveis) {
+    if (i.nfse_rua !== undefined || i.nfse_numero !== undefined || !i.endereco) continue;
+    const r = C.ruaENumero(i.endereco);
+    if (r.certo) Object.assign(i, { nfse_rua: r.rua, nfse_numero: r.numero });
+  }
   // contrato sem imóvel passou a ter prazo para ser vinculado: os que já existiam contam a partir de hoje
   for (const c of d.contratos) if (!c.imovel_id && !c.sem_imovel_desde) c.sem_imovel_desde = C.hojeIso();
   // caução: a data prevista é a do contrato e o valor vem dos aluguéis × aluguel com bonificação (contratos que ficaram sem).
@@ -6955,6 +6963,34 @@ export function totaisImoveis(d, hoje = C.hojeIso()) {
   return { esperado, cheio, vagos, qtdVagos, cemPorCento: esperado + vagos, vagosSemValor };
 }
 
+/** Dias depois do pagamento em que a NF sem NFS-e vira alerta (pacote 100mil, melhoria 45). */
+export const DIAS_ALERTA_NFSE = 2;
+/**
+ * Alertas da NFS-e nacional no Painel (só com a regra `nfse_nacional` ligada; pacote 100mil, melhoria 45), um por assunto, com
+ * os números: NF paga sem NFS-e há mais de 2 dias (pagamentos desde 01/01/2027 na nota de verdade), NFS-e recusada ou que não
+ * foi, e NFS-e sem resposta certa do governo (a confirmar). Ex.: "3 NFs pagas sem NFS-e há mais de 2 dias (a mais antiga, NF
+ * 0120 de 05/01/2027)". Os nomes dos campos são os de nfse.js (campoNfse), que é carregado só na tela da nota.
+ */
+export function alertasNfse(d, hoje = C.hojeIso()) {
+  if (!CR.regra('nfse_nacional')) return [];
+  const producao = CR.regra('nfse_ambiente') === 'producao';
+  const campo = producao ? 'nfse' : 'nfse_teste';
+  const nfs = (d.faturas || []).filter((f) => f.situacao === 'Emitida' && f.origem_tipo === 'cobranca');
+  const out = [];
+  const exemplo = (l) => { const f = [...l].sort((a, b) => String(a.emissao).localeCompare(String(b.emissao)))[0]; return `NF ${numeroFatura(f.numero)} de ${C.dataBr(f.emissao)}`; };
+  const linkNf = (l) => (l.length === 1 ? `#/nfse?id=${l[0].id}` : '#/nfse');
+  const sem = nfs.filter((f) => (!f[campo] || f[campo].situacao === 'cancelada') && (!producao || f.emissao >= '2027-01-01') && C.diasEntre(f.emissao, hoje) > DIAS_ALERTA_NFSE);
+  if (sem.length) out.push({ nivel: 'aviso', tipo: 'NFS-e nacional', ancora: 'nfse-sem', imovel: '', inquilino: '', link: `#/nfse?mes=${C.competenciaDe(sem.map((f) => f.emissao).sort()[0])}`,
+    texto: `${C.plural(sem.length, 'NF paga sem NFS-e', 'NFs pagas sem NFS-e')} há mais de ${DIAS_ALERTA_NFSE} dias (a mais antiga, ${exemplo(sem)}). Emita na tela da NFS-e ("Emitir as NFS-e do mês").` });
+  const recusadas = nfs.filter((f) => f[campo] && ['rejeitada', 'erro'].includes(f[campo].situacao));
+  if (recusadas.length) out.push({ nivel: 'perigo', tipo: 'NFS-e nacional', ancora: 'nfse-recusada', imovel: '', inquilino: '', link: linkNf(recusadas),
+    texto: `${C.plural(recusadas.length, 'NFS-e recusada pelo governo ou que não foi mandada', 'NFS-e recusadas pelo governo ou que não foram mandadas')} (ex.: ${exemplo(recusadas)}). Abra a nota, corrija o que o governo apontou e peça de novo.` });
+  const incertas = nfs.filter((f) => f[campo] && f[campo].tentativa_erro && ['na_fila', 'cancelando'].includes(f[campo].situacao));
+  if (incertas.length) out.push({ nivel: 'aviso', tipo: 'NFS-e nacional', ancora: 'nfse-incerta', imovel: '', inquilino: '', link: linkNf(incertas),
+    texto: `${C.plural(incertas.length, 'NFS-e a confirmar no governo', 'NFS-e a confirmar no governo')} (ex.: ${exemplo(incertas)}): o programa do PC tenta de novo sozinho. Deixe o computador do certificado ligado e não peça outra nota.` });
+  return out;
+}
+
 export function todosAlertas(d, hoje = C.hojeIso()) {
   const ordem = { perigo: 0, aviso: 1, info: 2 };
   const lista = [];
@@ -6986,6 +7022,7 @@ export function todosAlertas(d, hoje = C.hojeIso()) {
     if (i.verificar) lista.push({ nivel: 'aviso', tipo: 'A verificar', texto: i.verificar, imovel_id: i.id, imovel: i.nome, inquilino: '' });
   }
   lista.push(...alertasIptu(d, hoje));
+  lista.push(...alertasNfse(d, hoje));
   const banco = alertaBanco(d, hoje);
   if (banco) lista.push(banco);
   lista.push(...alertasBoletosSemOcupacao(d));
@@ -7005,7 +7042,7 @@ export function todosAlertas(d, hoje = C.hojeIso()) {
 // --------------------------------------------------------------------------
 export const TIPOS_ALERTA = ['Vigência do contrato', 'Reajuste do aluguel', 'Inadimplência',
   'Seguro obrigatório', 'Seguro contra incêndio', 'IPTU do proprietário', 'Reserva do imóvel', 'Condomínio', 'Fiador', 'Aplicação da garantia', 'Correção da caução', 'Devolver garantia',
-  'Titularidade', 'Rotina de entrada', 'Comprovante a buscar no banco', 'Incluir caução e anexar comprovante', 'Incluir depósito e anexar comprovante', 'Assinatura faltante', 'Documento perdido a confirmar', 'Aditivo da troca de titular', 'Aditivo aguardando assinatura', 'Termo do acordo', 'Notificação ao inquilino', 'Banco', 'Pasta física', 'A verificar'];
+  'Titularidade', 'Rotina de entrada', 'Comprovante a buscar no banco', 'Incluir caução e anexar comprovante', 'Incluir depósito e anexar comprovante', 'Assinatura faltante', 'Documento perdido a confirmar', 'Aditivo da troca de titular', 'Aditivo aguardando assinatura', 'Termo do acordo', 'Notificação ao inquilino', 'Banco', 'Pasta física', 'NFS-e nacional', 'A verificar'];
 /** "Padrão" = cor pela gravidade do aviso (vermelho quando urgente, laranja quando aviso, azul quando informação). */
 export const CORES_ALERTA = ['Padrão', 'Vermelho', 'Laranja', 'Amarelo', 'Verde', 'Azul', 'Roxo', 'Cinza'];
 export const ENFASES_ALERTA = ['Normal', 'Forte', 'Discreta'];

@@ -44,7 +44,7 @@ test('DPS da locação residencial: Id, ordem das tags, valores e o redutor soci
   assert.deepEqual([...pos].sort((a, b) => a - b), pos, 'tags na ordem do leiaute');
   assert.ok(pos.every((p) => p > 0));
   assert.match(xml, /<toma><CPF>52998224725<\/CPF><xNome>Maria Exemplo<\/xNome><\/toma>/);
-  assert.match(xml, /<cTribNac>990301<\/cTribNac><cNBS>110021000<\/cNBS>/);
+  assert.match(xml, /<cTribNac>990301<\/cTribNac><xDescServ>[^<]+<\/xDescServ><cNBS>110021000<\/cNBS><cIntContrib>CONTRATO-\d+<\/cIntContrib><\/cServ>/);
   assert.match(xml, new RegExp(`<vServ>${(f.valor / 100).toFixed(2)}</vServ>`));
   assert.match(xml, /<gLocacao><pCopropriedade>100\.00<\/pCopropriedade>/);
   assert.match(xml, /<end><CEP>80010000<\/CEP><xLgr>Rua das Flores<\/xLgr><nro>100<\/nro><xCpl>apto 101<\/xCpl><xBairro>Centro<\/xBairro><\/end>/);
@@ -84,9 +84,9 @@ test('cadastro incompleto: diz o que falta e onde corrigir', () => {
 });
 
 test('com CIB, o imóvel vai pelo cadastro imobiliário, sem endereço', () => {
-  const { d } = base({ imovel: { cib: 'ab12cd34' } });
+  const { d } = base({ imovel: { cib: 'ab12cd3-v' } });
   const xml = N.xmlDaDps(N.dadosDaNfse(d, d.faturas[0], { agora: AGORA }).dados);
-  assert.match(xml, /<cCIB>AB12CD34<\/cCIB>/);
+  assert.match(xml, /<cCIB>AB12CD3V<\/cCIB>/);
   assert.ok(!xml.includes('<end>'));
 });
 
@@ -117,9 +117,9 @@ test('NFS-e de verdade autorizada trava cancelar ou desfazer a NF; a do teste n�
 });
 
 test('rua e número; texto do XML escapado', () => {
-  assert.deepEqual(N.ruaENumero('Rua das Flores, 100'), { rua: 'Rua das Flores', numero: '100', resto: '' });
-  assert.deepEqual(N.ruaENumero('Av. Brasil, 1.500, fundos'), { rua: 'Av. Brasil', numero: '1500', resto: 'fundos' });
-  assert.deepEqual(N.ruaENumero('Rua Sem Número'), { rua: 'Rua Sem Número', numero: 'S/N', resto: '' });
+  assert.deepEqual(N.ruaENumero('Rua das Flores, 100'), { rua: 'Rua das Flores', numero: '100', resto: '', certo: true });
+  assert.deepEqual(N.ruaENumero('Av. Brasil, 1.500, fundos'), { rua: 'Av. Brasil', numero: '1500', resto: 'fundos', certo: true });
+  assert.deepEqual(N.ruaENumero('Rua Sem Número'), { rua: 'Rua Sem Número', numero: 'S/N', resto: '', certo: false });
   assert.equal(N.textoXml(' A & B <c>  d\n', 100), 'A &amp; B &lt;c&gt; d');
 });
 

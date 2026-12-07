@@ -65,7 +65,7 @@ export function textosGerados() {
     out[`cidade:${cc.inquilino_nome}`] = K.dadosDoContrato(d, cc).campos.cidade;
   }
   for (const m of MODELOS_EMAIL) {
-    if (m.boleto || m.notificacao) continue; // régua de cobrança (2026-11-16) e notificação (2026-11-17), depois do resumo: tests/regua-email.test.mjs, tests/notificacoes.test.mjs
+    if (m.boleto || m.notificacao || m.nfse) continue; // régua de cobrança (2026-11-16) e notificação (2026-11-17), depois do resumo: tests/regua-email.test.mjs, tests/notificacoes.test.mjs; NFS-e (07/12/2026): tests/nfse-melhorias.test.mjs
     const alvo = m.chave.startsWith('ficha') ? { ficha: f } : { contrato: c };
     out[`email:${m.chave}`] = montarEmail(modeloEmail(d, m.chave), dadosDoEmail(d, alvo, {}, '2026-11-12'));
   }

@@ -333,11 +333,14 @@ test('dois aparelhos pedindo NFS-e ao mesmo tempo: o número da DPS é contador 
   await a.sincronizar(); await b.sincronizar();
   const d = b.atual();
   assert.deepEqual(d.faturas.map((f) => f.nfse_teste.numero_dps), [1, 2]);
-  assert.deepEqual(d.nfse_numeros, { '1:restrita:1': 2 });
+  // o contador é pelo CNPJ da empresa (pacote 100mil, melhoria 51)
+  const k = Object.keys(d.nfse_numeros)[0];
+  assert.match(k, /^\d{14}:restrita:1$/);
+  assert.deepEqual(d.nfse_numeros, { [k]: 2 });
   // direto no cofre: o número visto antes não é mais o atual → 409 (o aparelho refaz); voltar o número → recusado
-  const velho = await cofreRota(cofre, '/lote', { id: 'x-1-000001', ops: [{ op: 'raiz', campo: 'nfse_numeros', antes: { '1:restrita:1': 1 }, depois: { '1:restrita:1': 2 } }] });
+  const velho = await cofreRota(cofre, '/lote', { id: 'x-1-000001', ops: [{ op: 'raiz', campo: 'nfse_numeros', antes: { [k]: 1 }, depois: { [k]: 2 } }] });
   assert.equal(velho.status, 409);
-  const volta = await cofreRota(cofre, '/lote', { id: 'x-1-000002', ops: [{ op: 'raiz', campo: 'nfse_numeros', antes: { '1:restrita:1': 2 }, depois: { '1:restrita:1': 1 } }] });
+  const volta = await cofreRota(cofre, '/lote', { id: 'x-1-000002', ops: [{ op: 'raiz', campo: 'nfse_numeros', antes: { [k]: 2 }, depois: { [k]: 1 } }] });
   assert.equal(volta.status, 403);
 });
 

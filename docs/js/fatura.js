@@ -117,7 +117,10 @@ function linhas(f, emitente) {
     11: [[1, '', 'be'], [3, `<b>${rotuloDocumento(f)}</b>`, 'f-12 f-light'], [6, `<b>${esc(f.tomador_documento || '')}</b>`, 'bd f-12 f-light'], [1, '', 'be bd'], [2, '', 'bd']],
     12: [[1, '', 'be bb'], [3, '<b>ENDEREÇO</b>', 'bb f-12 f-light'], [6, `<b>${esc(maiusc(corta(f.tomador_endereco, LIMITES_NF.endereco)))}</b>`, 'bd bb f-12 f-light duas-linhas'], [1, '', 'be bd bb'], [2, '', 'bd bb']],
     13: [vazio(13, 'be bd bt bb')],
-    14: [vazio(13, 'be bd bt bb')],
+    // NFS-e nacional de verdade autorizada (pacote 100mil, melhoria 52): o número e a chave de acesso, para o inquilino conferir
+    14: f.nfse && f.nfse.situacao === 'autorizada' && f.nfse.chave
+      ? [[13, `NFS-e NACIONAL Nº ${esc(f.nfse.numero || '')} · CHAVE DE ACESSO ${esc(f.nfse.chave)} · CONSULTE EM NFSE.GOV.BR`, 'be bd bt bb centro f-canhoto']]
+      : [vazio(13, 'be bd bt bb')],
     15: [vazio(13, 'be bd bt preto')],
     16: [[4, '', 'be bt bb'], [2, '<b>PERÍODO DO SERVIÇO</b>', 'bt bb f-12 f-light'], [7, `<b>${periodo}</b>`, 'bt bb bd f-12 f-light']],
     17: [[1, '', 'be bt bb'], [12, '<b>DADOS DA LOCAÇÃO</b>', 'bt bb bd f-12 f-light']],

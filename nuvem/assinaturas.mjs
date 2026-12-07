@@ -12,6 +12,7 @@
 import { lerAteLimite } from './ficha-publica.mjs';
 import { respostaDeArquivo } from './resposta-arquivo.mjs';
 import { PC_ANTIGO, chavePc, situacaoDosPcs } from './computadores-certificado.mjs';
+import { opcoesDoPedido, resumosDaFila } from './fila-indice.mjs';
 
 export class ErroAssinatura extends Error {
   constructor(status, mensagem) { super(mensagem); this.status = status; }
@@ -39,7 +40,9 @@ async function lerPedido(env, id) {
   return JSON.parse(await o.text());
 }
 const resumo = async (bytes) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
-const gravarPedido = (env, p) => env.DADOS.put(`${PASTA}/${p.id}.json`, JSON.stringify(p), { httpMetadata: { contentType: 'application/json' } });
+// o pedido inteiro é pequeno (título, nome, situação, quem e quando): vai também nos metadados do R2 (fila-indice.mjs), e a
+// lista da fila sai sem ler cada pedido (pacote 100mil, 07/12/2026)
+const gravarPedido = (env, p) => env.DADOS.put(`${PASTA}/${p.id}.json`, JSON.stringify(p), opcoesDoPedido(p));
 
 async function lerPdf(request, maximo) {
   const corpo = await lerAteLimite(request, maximo);
@@ -49,24 +52,12 @@ async function lerPdf(request, maximo) {
   return b;
 }
 
-/** Todos os pedidos (o JSON de cada um), do mais novo ao mais velho; os velhos demais saem aqui (faxina). */
-async function todos(env) {
-  const out = [];
-  let cursor;
-  do {
-    const r = await env.DADOS.list({ prefix: `${PASTA}/`, cursor });
-    for (const o of r.objects.filter((x) => /\/[a-z0-9]+\.json$/.test(x.key))) {
-      const lido = await env.DADOS.get(o.key);
-      if (!lido) continue;
-      const p = JSON.parse(await lido.text());
-      const velho = p.situacao !== 'pendente' && Date.parse(p.atualizado_em || p.pedido_em) < Date.now() - DIAS_GUARDA * 86400000;
-      if (velho) { await env.DADOS.delete([o.key, `${PASTA}/${p.id}.pdf`, `${PASTA}/${p.id}-assinado.pdf`]); continue; }
-      out.push(p);
-    }
-    cursor = r.truncated ? r.cursor : undefined;
-  } while (cursor);
-  return out.sort((a, b) => String(b.pedido_em).localeCompare(String(a.pedido_em)));
-}
+/**
+ * Todos os pedidos, do mais novo ao mais velho, pela lista do R2 (o pedido vem dos metadados; os gravados antes de 07/12/2026
+ * são lidos um a um); os velhos demais saem aqui (faxina).
+ */
+const todos = (env) => resumosDaFila(env, PASTA, { resumoDe: (p) => p, arquivos: (id) => [`${PASTA}/${id}.json`, `${PASTA}/${id}.pdf`, `${PASTA}/${id}-assinado.pdf`],
+  velho: (p) => p.situacao !== 'pendente' && Date.parse(p.atualizado_em || p.pedido_em) < Date.now() - DIAS_GUARDA * 86400000 });
 
 /**
  * Resumo do certificado que o programa do PC manda a cada consulta da fila (cabeçalho X-Certificado-Resumo: JSON em base64),

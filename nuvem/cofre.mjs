@@ -36,13 +36,14 @@ export const RAIZ_DO_SERVIDOR = ['formato', 'revisao', 'atualizado_em', 'atualiz
  */
 export const CONTADORES = ['proxima_fatura', 'nfse_numeros'];
 /**
- * `nfse_numeros` ({ "<empresa>:<ambiente>:<série>": último número }): nenhum número volta nem some, para ninguém (o governo
- * recusa a DPS com número repetido, e a de outra NF com o mesmo número seria tomada pela mesma nota). Devolve o texto do erro.
+ * `nfse_numeros` ({ "<CNPJ da empresa>:<ambiente>:<série>": último número; os de antes de 07/12/2026 com o número interno da
+ * empresa no lugar do CNPJ }): nenhum número volta nem some, para ninguém (o governo recusa a DPS com número repetido, e a de
+ * outra NF com o mesmo número seria tomada pela mesma nota). Devolve o texto do erro.
  */
 export function numerosDpsInvalidos(antes, depois) {
   if (!depois || typeof depois !== 'object' || Array.isArray(depois)) return 'Contador da NFS-e inválido.';
   for (const [k, v] of Object.entries(depois)) {
-    if (!/^\d{1,12}:(restrita|producao):\d{1,5}$/.test(k) || !Number.isSafeInteger(v) || v < 1) return 'Contador da NFS-e inválido.';
+    if (!/^\d{1,14}:(restrita|producao):\d{1,5}$/.test(k) || !Number.isSafeInteger(v) || v < 1) return 'Contador da NFS-e inválido.';
   }
   const a = antes && typeof antes === 'object' ? antes : {};
   for (const [k, v] of Object.entries(a)) {

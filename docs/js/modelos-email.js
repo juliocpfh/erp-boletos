@@ -418,6 +418,23 @@ Valor depois do vencimento: {valor_cheio}[se multa_juros], mais multa de {multa_
 DESCRITIVO
 {descricao_boleto}`,
   },
+  // NFS-e nacional autorizada (pacote 100mil, melhoria 52): botão "Enviar a NFS-e por e-mail" na tela da nota (alvo { contrato,
+  // fatura }); vai anexado o PDF da nota guardado na pasta do contador e o link de consulta do governo. Só a nota de verdade.
+  {
+    chave: 'nfse_envio', nome: 'Nota fiscal nacional (NFS-e)', etapa: 'Notas fiscais', nfse: true,
+    assunto: 'Nota fiscal do {nfse_referente} ({imovel}) · NFS-e nº {nfse_numero}',
+    anexos: '', prontos: ['nfse:pdf'],
+    texto: `Olá, {nome}, tudo bem?
+
+Segue em anexo a nota fiscal de serviço eletrônica (NFS-e) do {nfse_referente} ({imovel}).
+
+Empresa: {nfse_empresa}
+NFS-e nº {nfse_numero}, de {nfse_data}
+Valor: {nfse_valor}
+
+Você também pode conferir a nota no site do governo:
+{nfse_link}`,
+  },
   // Notificação ao inquilino (pedido do dono em 2026-11-17): ``notificacao``: o e-mail é de uma notificação (alvo { contrato,
   // notificacao }); vai anexada a notificação assinada (ou, sem ela, o PDF para assinar). O contrato aceita notificação por e-mail.
   {
