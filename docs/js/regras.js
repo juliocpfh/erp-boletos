@@ -2431,13 +2431,14 @@ export function cancelarFaturas(d, tipo, id, usuario) {
 export const numeroFatura = (n) => String(n).padStart(4, '0');
 
 /**
- * Aviso da janela "Voltar para este dia" (decisão do dono de 07/12/2026): o número da próxima NF nunca volta (o cofre fica com
- * o maior entre hoje e o backup, nuvem/cofre.mjs `importar`). Ex.: "O número da próxima NF continua 0121: …". Sem número, ''.
+ * Aviso das janelas "Voltar para este dia" e "Substituir…" (decisão do dono de 07/12/2026): o número da próxima NF nunca volta
+ * (o cofre fica com o maior entre hoje e o backup ou a pasta, nuvem/cofre.mjs `importar`). Ex.: "O número da próxima NF continua
+ * 0121: …". Sem ``dia``: o "Substituir…" pela pasta. Sem número, ''.
  */
 export function avisoNumeroNfNaVolta(d, dia) {
   const n = Number(d && d.proxima_fatura);
   if (!Number.isSafeInteger(n) || n < 1) return '';
-  return `O número da próxima NF continua ${numeroFatura(n)}: números de NF nunca voltam, mesmo voltando o sistema para ${C.dataBr(dia)}.`;
+  return `O número da próxima NF continua ${numeroFatura(n)}: números de NF nunca voltam, ${dia ? `mesmo voltando o sistema para ${C.dataBr(dia)}` : 'mesmo trocando os dados da nuvem pelos da pasta'}.`;
 }
 
 /**

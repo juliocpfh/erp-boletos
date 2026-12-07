@@ -415,8 +415,9 @@ export class Cofre {
       // "Voltar para este dia" ou "Substituir…", senão dois aparelhos ganhariam os mesmos códigos (o próximo nunca volta)
       // o número da DPS da NFS-e também fica (o maior entre hoje e a carga): número já mandado ao governo não se repete
       const numerosDeHoje = this.q("SELECT valor FROM raiz WHERE campo = 'nfse_numeros'")[0];
-      // "Voltar para este dia": o número da próxima NF também fica o maior (decisão do dono de 07/12/2026: NF nunca volta)
-      const nfDeHoje = manterUsuarios ? Number(JSON.parse(this.q("SELECT valor FROM raiz WHERE campo = 'proxima_fatura'")[0]?.valor ?? 'null')) || 0 : 0;
+      // o número da próxima NF também fica o maior, no "Voltar para este dia" e no "Substituir…" (decisão do dono de 07/12/2026:
+      // número de NF nunca volta)
+      const nfDeHoje = Number(JSON.parse(this.q("SELECT valor FROM raiz WHERE campo = 'proxima_fatura'")[0]?.valor ?? 'null')) || 0;
       if (!this.vazio()) {
         for (const t of ['registros', 'raiz', 'historico', 'conflitos', 'excluidos']) this.sql.exec(`DELETE FROM ${t}`);
       }

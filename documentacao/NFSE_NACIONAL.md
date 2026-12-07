@@ -48,7 +48,9 @@ Antes de ligar, a revisão achou caminhos em que a mesma NF virava duas NFS-e. F
 - **"Voltar para este dia":** o número da DPS fica o maior entre hoje e o backup (o governo não aceita número repetido). O número
   da NF interna (`proxima_fatura`) também fica o maior (decisão do dono de 07/12/2026), e a janela avisa antes de confirmar
   (`R.avisoNumeroNfNaVolta`: "O número da próxima NF continua 0121: números de NF nunca voltam, mesmo voltando o sistema para
-  05/12/2026."). Vale só para "Voltar para este dia"; o "Substituir…" pela pasta grava o número da pasta, como antes.
+  05/12/2026."). O "Substituir…" pela pasta também (decisão do dono de 07/12/2026): os dois números ficam o maior entre hoje e
+  a pasta, a janela avisa ("…mesmo trocando os dados da nuvem pelos da pasta.") e a conferência de depois não acusa a diferença
+  (`numeroQueNaoVolta`, `migracao.js`).
 
 Testes: `tests/nfse-dobro.test.mjs` (governo de mentira, fila e rodada do PC de verdade).
 

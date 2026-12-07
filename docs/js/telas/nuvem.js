@@ -306,7 +306,8 @@ export const ACOES_NUVEM = {
   async levarParaNuvem(ds) {
     if (!S.suportado()) throw Object.assign(new Error('Faça isto no computador (Chrome ou Edge), onde está a pasta do OneDrive.'), { esperado: true });
     const substituir = ds.substituir === '1';
-    if (substituir && !(await janela({ titulo: 'Substituir os dados da nuvem?', html: '<p>Tudo o que está na nuvem é trocado pelo que está na pasta escolhida (fica uma cópia de antes nos backups da nuvem). Mudanças feitas por outros aparelhos depois da última vez que a pasta foi usada <b>se perdem</b>.</p>', sim: 'Substituir', forte: true }))) return;
+    if (substituir && !(await janela({ titulo: 'Substituir os dados da nuvem?', html: '<p>Tudo o que está na nuvem é trocado pelo que está na pasta escolhida (fica uma cópia de antes nos backups da nuvem). Mudanças feitas por outros aparelhos depois da última vez que a pasta foi usada <b>se perdem</b>.</p>'
+      + (R.avisoNumeroNfNaVolta(E.d) ? `<div class="alerta info">${esc(R.avisoNumeroNfNaVolta(E.d))}</div>` : ''), sim: 'Substituir', forte: true }))) return;
     let pasta;
     // só leitura: a pasta de sempre não é alterada (e não fica lembrada como pasta dos dados)
     try { pasta = await window.showDirectoryPicker({ id: 'imoveis', mode: 'read' }); } catch (e) { if (e.name === 'AbortError') return; throw e; }
