@@ -95,3 +95,36 @@ test('efeitos do agendado que saiu: notificação, régua e comunicado, uma vez 
   assert.equal(AG.desfazerAgendamento(d, { efeito: { tipo: 'regua', decisao_id: dec2.id } }, 'ag9', 'teste'), true);
   assert.equal(R.buscar(d, 'regua_emails', dec2.id), undefined);
 });
+
+test('efeito do comunicado agendado: espera a marcação do agendamento chegar (aparelho sem sinal) em vez de dar como feito sem aplicar', () => {
+  const d = R.normalizar({});
+  const c = R.inserir(d, 'contratos', { inquilino_nome: 'Ana Teste', ativo: true }, 'teste', null);
+  // o celular agendou e perdeu o sinal: a marcação do agendado_id ainda não chegou à nuvem
+  const com = R.inserir(d, 'comunicados', { titulo: 'Contatos', destinos: [{ chave: `c${c.id}`, contrato_id: c.id }, { chave: 'c99', contrato_id: 99, email_em: '2026-11-20T12:00:00.000Z' }] }, 'teste', null);
+  const envio = R.inserir(d, 'envios_email', { data: '2026-11-30', chave: 'comunicado', contrato_id: c.id, como: 'enviado', agendado_id: 'abc', enviado_em: '2026-11-30T11:00:05.000Z',
+    efeito: { tipo: 'comunicado', comunicado_id: com.id, destino: `c${c.id}`, campo: 'email_em' } }, 'nuvem', null);
+  // segunda 9h, o dono abre o Painel: nada a aplicar ainda, e o envio NÃO é dado como feito
+  assert.equal(AG.efeitosPendentes(d, '2026-11-30').length, 0);
+  assert.equal(AG.aplicarEfeitos(d, 'teste', '2026-11-30'), 0);
+  assert.ok(!R.buscar(d, 'envios_email', envio.id).efeito_feito);
+  // o celular sobe a fila: agora o destino tem o agendado_id e o efeito marca o e-mail com a hora de verdade
+  R.atualizar(d, 'comunicados', com.id, { destinos: R.buscar(d, 'comunicados', com.id).destinos.map((y) => (y.chave === `c${c.id}` ? { ...y, agendado_id: 'abc', agendado_para: '2026-11-30T11:00:00.000Z' } : y)) }, 'teste');
+  assert.equal(AG.aplicarEfeitos(d, 'teste', '2026-11-30'), 1);
+  const ana = R.buscar(d, 'comunicados', com.id).destinos[0];
+  assert.equal(ana.email_em, '2026-11-30T11:00:05.000Z');
+  assert.equal(ana.agendado_id, undefined, 'não fica "agendado" para sempre');
+  assert.ok(R.buscar(d, 'envios_email', envio.id).efeito_feito);
+  // a marcação nunca chegou (o celular foi perdido): depois de 7 dias, marca o envio assim mesmo
+  const msg = R.inserir(d, 'mensagens', { titulo: 'Aviso', destinos: [{ chave: `c${c.id}`, contrato_id: c.id }] }, 'teste', null);
+  R.inserir(d, 'envios_email', { data: '2026-11-30', chave: 'mensagem', mensagem_id: msg.id, como: 'enviado', agendado_id: 'def', enviado_em: '2026-11-30T11:00:09.000Z',
+    efeito: { tipo: 'mensagem', mensagem_id: msg.id, destino: `c${c.id}` } }, 'nuvem', null);
+  assert.equal(AG.aplicarEfeitos(d, 'teste', '2026-12-06'), 0, '6 dias: ainda espera');
+  assert.equal(AG.aplicarEfeitos(d, 'teste', '2026-12-07'), 1, '7 dias: aplica');
+  assert.equal(R.buscar(d, 'mensagens', msg.id).destinos[0].email_em, '2026-11-30T11:00:09.000Z');
+  // destino já com o envio marcado, ou comunicado excluído: nada a esperar, fica feito sem mudar nada
+  R.inserir(d, 'envios_email', { data: '2026-11-30', chave: 'comunicado', como: 'enviado', agendado_id: 'ghi', efeito: { tipo: 'comunicado', comunicado_id: com.id, destino: 'c99', campo: 'email_em' } }, 'nuvem', null);
+  R.inserir(d, 'envios_email', { data: '2026-11-30', chave: 'comunicado', como: 'enviado', agendado_id: 'jkl', efeito: { tipo: 'comunicado', comunicado_id: 999, destino: 'c1', campo: 'email_em' } }, 'nuvem', null);
+  assert.equal(AG.aplicarEfeitos(d, 'teste', '2026-11-30'), 2);
+  assert.equal(R.buscar(d, 'comunicados', com.id).destinos[1].email_em, '2026-11-20T12:00:00.000Z', 'o envio antigo não muda');
+  assert.equal(AG.efeitosPendentes(d, '2026-11-30').length, 0);
+});

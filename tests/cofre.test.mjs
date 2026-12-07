@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { Cofre, CofreDO, backupDoDia, canon, MANTER_SUBSTITUICOES, MAX_FAIXA, proximaManutencao, SO_ADMIN } from '../nuvem/cofre.mjs';
+import { Cofre, CofreDO, backupDoDia, canon, horaBrasiliaNoNome, MANTER_SUBSTITUICOES, MAX_FAIXA, proximaManutencao, SO_ADMIN } from '../nuvem/cofre.mjs';
 import * as W from '../nuvem/worker.mjs';
 import { diferencas } from '../docs/js/nuvem.js';
 import * as R from '../docs/js/regras.js';
@@ -346,6 +346,34 @@ test('B11: só o administrador substitui os dados; a cópia "antes-da-substituic
   for (let d = 1; d <= 7; d += 1) await backupDoDia(dobj.cofre, env.DADOS, new Date(`2026-12-${String(d).padStart(2, '0')}T12:00:00-03:00`), 'antes-da-substituicao');
   assert.equal(antes().length, MANTER_SUBSTITUICOES);
   assert.ok(antes().every((k) => /2026-12-0[3-7]/.test(k)), 'ficaram as mais recentes');
+});
+
+test('duas substituições no mesmo dia guardam duas cópias "antes" (com a hora de Brasília no nome): a 2ª não apaga a 1ª', async () => {
+  const sql = sqlFalso();
+  const env = { DADOS: r2Falso() };
+  const dobj = new CofreDO({ storage: { sql, transactionSync: transacaoDe(sql) } }, env);
+  assert.equal(horaBrasiliaNoNome(new Date('2026-12-06T13:05:30Z')), '10h05m30');
+  assert.equal(horaBrasiliaNoNome(new Date('2026-12-07T02:59:00Z')), '23h59m00');
+  assert.equal((await dobj.fetch(new Request('https://cofre/importar', { method: 'POST', body: JSON.stringify({ dados: bancoExemplo() }), headers: { 'X-Email-Conferido': DONO } }))).status, 200);
+  const antes = () => [...env.DADOS.m.keys()].filter((k) => k.endsWith('-antes-da-substituicao.json')).sort();
+  // 10h: cópia com o que foi lançado de manhã; 10h20: a 2ª volta (o engano) guarda outra cópia, sem gravar por cima
+  dobj.cofre.importar({ ...bancoExemplo(), imoveis: [{ id: 1, nome: 'Lançado de manhã' }] }, DONO, { substituir: true });
+  await backupDoDia(dobj.cofre, env.DADOS, new Date('2026-12-06T10:00:00-03:00'), 'antes-da-substituicao');
+  dobj.cofre.importar({ ...bancoExemplo(), imoveis: [{ id: 1, nome: 'Backup do dia 01' }] }, DONO, { substituir: true });
+  await backupDoDia(dobj.cofre, env.DADOS, new Date('2026-12-06T10:20:00-03:00'), 'antes-da-substituicao');
+  assert.deepEqual(antes(), ['backups/imoveis-dados-2026-12-06-10h00m00-antes-da-substituicao.json', 'backups/imoveis-dados-2026-12-06-10h20m00-antes-da-substituicao.json']);
+  const primeira = JSON.parse(await (await env.DADOS.get(antes()[0])).text());
+  assert.equal(primeira.imoveis[0].nome, 'Lançado de manhã', 'a cópia da manhã continua lá');
+  // no mesmo segundo: a seguinte leva o segundo depois
+  await backupDoDia(dobj.cofre, env.DADOS, new Date('2026-12-06T10:20:00-03:00'), 'antes-da-substituicao');
+  assert.ok(antes().includes('backups/imoveis-dados-2026-12-06-10h20m01-antes-da-substituicao.json'));
+  assert.equal(antes().length, 3);
+  // a faxina conta as cópias com e sem hora (as de antes desta versão) e deixa as MANTER_SUBSTITUICOES mais recentes
+  await env.DADOS.put('backups/imoveis-dados-2026-11-01-antes-da-substituicao.json', '{}');
+  for (let h = 11; h <= 14; h += 1) await backupDoDia(dobj.cofre, env.DADOS, new Date(`2026-12-06T${h}:00:00-03:00`), 'antes-da-substituicao');
+  assert.equal(antes().length, MANTER_SUBSTITUICOES);
+  assert.ok(!antes().includes('backups/imoveis-dados-2026-11-01-antes-da-substituicao.json'), 'a antiga, sem hora, saiu na faxina');
+  assert.ok(!antes().some((k) => k.includes('10h00m00')), 'a mais velha de hoje saiu');
 });
 
 test('B6: backup do dia e faxina rodam no alarme diário (3h de Brasília); sem alarme, o primeiro POST do dia faz o backup e a faxina é no máximo 1×/hora', async () => {

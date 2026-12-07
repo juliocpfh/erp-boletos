@@ -146,7 +146,7 @@ test('backup diário da nuvem cifrado com a chave do backup seguro: só abre com
   assert.equal(c2.tudo().fichas[0].inquilino_cpf, CPF);
   // a cópia "antes da substituição" também sai cifrada; a faxina conta .json e .bkp juntos
   assert.equal(await backupDoDia(c, r2, new Date('2026-11-17T11:00:00-03:00'), 'antes-da-substituicao'), true);
-  assert.ok(r2.m.has('backups/imoveis-dados-2026-11-17-antes-da-substituicao.bkp'));
+  assert.ok(r2.m.has('backups/imoveis-dados-2026-11-17-11h00m00-antes-da-substituicao.bkp'));
   // desligar volta ao JSON
   assert.deepEqual(await c.ligarChaveDoBackup({ chave: null }, DONO), { ligada: false });
   assert.equal(c.chaveDoBackup(), null);

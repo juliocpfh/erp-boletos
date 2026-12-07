@@ -383,3 +383,31 @@ test('aparelho novo sem internet e sem cópia: avisa que precisa conectar', asyn
   c.internet = false;
   await assert.rejects(c.sinc.iniciar(), /Conecte para abrir pela primeira vez/);
 });
+
+test('registro criado e logo alterado (mesma página de mudanças): a conferência aplica as duas, sem baixar o banco inteiro', async () => {
+  const { a, b } = await cenario();
+  await a.sinc.sincronizar(); await b.sinc.sincronizar();
+  const idas = { a: [], b: [] };
+  for (const [k, ap] of [['a', a], ['b', b]]) { const real = ap.sinc.api; ap.sinc.api = async (m, rota, corpo) => { idas[k].push(`${m} ${rota.split('?')[0]}`); return real(m, rota, corpo); }; }
+  // a sócia cadastra um imóvel e logo corrige o nome: duas gravações seguidas (inserir e alterar o mesmo código)
+  await b.sinc.alterar((d) => { R.inserir(d, 'imoveis', { nome: 'Sala 9' }, SOCIA); });
+  const id = b.sinc.atual().imoveis.at(-1).id;
+  await b.sinc.alterar((d) => { R.atualizar(d, 'imoveis', id, { nome: 'Sala 9 (térreo)' }, SOCIA); });
+  await b.sinc.sincronizar();
+  await a.sinc.sincronizar();
+  assert.equal(imovel(a.sinc, id)?.nome, 'Sala 9 (térreo)');
+  assert.equal(imovel(b.sinc, id)?.nome, 'Sala 9 (térreo)');
+  assert.deepEqual(idas.a.filter((x) => x.endsWith('tudo')), [], 'o dono não baixou tudo');
+  assert.deepEqual(idas.b.filter((x) => x.endsWith('tudo')), [], 'a sócia não baixou tudo ao puxar o próprio lote');
+});
+
+test('faltaRegistro: conta o que a própria página cria ou exclui antes da alteração', () => {
+  const d = { imoveis: [{ id: 1 }] };
+  const campos = (id) => ({ tipo: 'campos', tabela: 'imoveis', id, dados: { campos: { nome: 'x' } } });
+  assert.equal(N.faltaRegistro(d, [campos(1)]), false);
+  assert.equal(N.faltaRegistro(d, [campos(2)]), true, 'alteração de registro que a cópia não tem: baixa tudo');
+  assert.equal(N.faltaRegistro(d, [{ tipo: 'registro', tabela: 'imoveis', id: 2, dados: { id: 2 } }, campos(2)]), false, 'criado na mesma página');
+  assert.equal(N.faltaRegistro(d, [campos(2), { tipo: 'registro', tabela: 'imoveis', id: 2, dados: { id: 2 } }]), true, 'a ordem vale');
+  assert.equal(N.faltaRegistro(d, [{ tipo: 'exclusao', tabela: 'imoveis', id: 1 }, campos(1)]), true, 'excluído antes na mesma página');
+  assert.equal(N.faltaRegistro(d, [{ tipo: 'registro', tabela: 'contratos', id: 2, dados: { id: 2 } }, campos(2)]), true, 'outra tabela não conta');
+});

@@ -1199,6 +1199,13 @@ export function proximaManutencao(agora = new Date()) {
   return hoje > agora ? hoje : new Date(hoje.getTime() + 86400000);
 }
 
+/** Hora de Brasília para o nome de um arquivo (ex.: 10h05m30): ordem alfabética = cronológica dentro do dia. */
+export function horaBrasiliaNoNome(agora = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
+    .formatToParts(agora).map((x) => [x.type, x.value]));
+  return `${p.hour}h${p.minute}m${p.second}`;
+}
+
 /** Apaga do R2 os backups mais antigos que casam com `padrao`, deixando os `manter` mais recentes (nomes com a data: ordem alfabética = cronológica). */
 async function faxinaDeBackups(r2, padrao, manter) {
   const nomes = [];
@@ -1224,7 +1231,13 @@ export async function backupDoDia(cofre, r2, agora = new Date(), forcarNome = ''
   // com a chave do backup seguro ligada (o administrador manda: ligarChaveDoBackup), o arquivo sai cifrado (.bkp): o banco inteiro,
   // com CPFs e os resumos das senhas, nunca fica aberto no R2. Sem chave, o JSON aberto de antes.
   const chave = cofre.chaveDoBackup();
-  const base = `backups/imoveis-dados-${forcarNome ? `${dia}-${forcarNome}` : dia}`;
+  // a cópia extra leva também a hora (Brasília): duas substituições no mesmo dia guardam duas cópias (antes, a 2ª gravava por cima
+  // da 1ª); no mesmo segundo, a seguinte leva o segundo depois (o nome continua em ordem e nunca grava por cima)
+  let base = `backups/imoveis-dados-${dia}`;
+  for (let s = 0; forcarNome && s < 60; s += 1) {
+    base = `backups/imoveis-dados-${dia}-${horaBrasiliaNoNome(new Date(agora.getTime() + s * 1000))}-${forcarNome}`;
+    if (!(await r2.head(`${base}.json`)) && !(await r2.head(`${base}.bkp`))) break;
+  }
   const d = cofre.tudo();
   if (chave) {
     const bytes = await cifrarBackup(chave, new TextEncoder().encode(JSON.stringify(d)), { tipo: 'diario', origem: 'nuvem', arquivo: 'imoveis-dados.json', revisao: d.revisao });
@@ -1234,7 +1247,7 @@ export async function backupDoDia(cofre, r2, agora = new Date(), forcarNome = ''
     await r2.put(`${base}.json`, JSON.stringify(d), { httpMetadata: { contentType: 'application/json' } });
   }
   if (forcarNome) {
-    await faxinaDeBackups(r2, new RegExp(`^backups/imoveis-dados-\\d{4}-\\d{2}-\\d{2}-${forcarNome}\\.(json|bkp)$`), MANTER_SUBSTITUICOES);
+    await faxinaDeBackups(r2, new RegExp(`^backups/imoveis-dados-\\d{4}-\\d{2}-\\d{2}(-\\d{2}h\\d{2}m\\d{2})?-${forcarNome}\\.(json|bkp)$`), MANTER_SUBSTITUICOES);
     return true;
   }
   cofre.controle('ultimo_backup', dia);
