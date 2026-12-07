@@ -3324,7 +3324,7 @@ export function trocarLinhaDaMulta(descricao, antiga, nova) {
 }
 
 /** Nome do boleto na lista de débitos do cálculo final ("Aluguel 10/2026","Parcela 2/3 do acordo (vence 10/12/2026)"). */
-const nomeDebitoSaida = (cb) => (ehParcelaAcordo(cb) ? `Parcela ${cb.acordo_parcela || 'única'} do acordo (vence ${C.dataBr(cb.vencimento)})` : `Aluguel ${C.compBr(cb.competencia)}`);
+export const nomeDebitoSaida = (cb) => (ehParcelaAcordo(cb) ? `Parcela ${cb.acordo_parcela || 'única'} do acordo (vence ${C.dataBr(cb.vencimento)})` : `Aluguel ${C.compBr(cb.competencia)}`);
 
 /** Valor do boleto nos débitos da saída na data: vencido = cheio + multa + juros (``C.liquidar``); não vencido = o valor em dia. */
 const valorDebitoSaida = (cb, data) => (C.vencido(cb.vencimento, data) ? C.liquidar(cb, data).valor_devido : totais(cb).a_pagar_pontual);

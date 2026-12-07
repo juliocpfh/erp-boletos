@@ -22,7 +22,7 @@ const SO_NUVEM = 'O comunicado com link só funciona no sistema pela internet (n
 const DIAS_PRAZO = 10;
 
 /** Abas de Inquilinos: Lista, Comunicações e Ressarcimentos (do condomínio, 27/11/2026). */
-export const abasInquilinos = (atual) => `<nav class="abas">${link('#/inquilinos', 'Lista', atual === 'lista' ? 'ativo' : '')}${link('#/comunicacoes', 'Comunicações', atual === 'comunicacoes' ? 'ativo' : '')}${link('#/ressarcimentos', 'Ressarcimentos', atual === 'ressarcimentos' ? 'ativo' : '')}</nav>`;
+export const abasInquilinos = (atual) => `<nav class="abas">${link('#/inquilinos', 'Lista', atual === 'lista' ? 'ativo' : '')}${link('#/comunicacoes', 'Comunicações', atual === 'comunicacoes' ? 'ativo' : '')}${link('#/ressarcimentos', 'Ressarcimentos', atual === 'ressarcimentos' ? 'ativo' : '')}${link('#/dinheiro-inquilinos', 'Dinheiro a devolver', atual === 'dinheiro' ? 'ativo' : '')}</nav>`;
 
 /** Atalhos dentro de Comunicações (também no topo das páginas de solicitações e de notificações). */
 export function atalhosComunicacoes(atual) {
