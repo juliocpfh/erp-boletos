@@ -366,7 +366,7 @@ export function dadosDoContrato(d, c, extra = {}) {
     cidade: imovel.cidade || dadoDaEmpresa(d, c, 'cidade_documentos'),
     data_assinatura: dataPorExtenso(extra.data || C.hojeIso()),
     // resumo em perguntas e respostas (RESUMO_CONTRATO): exemplos com os valores do contrato
-    exemplo_atraso: exemploAtraso(aluguel, C.multaDoContrato(c), C.jurosDoContrato(c)),
+    exemplo_atraso: exemploAtraso(aluguel, c.multa_percentual ?? 2, c.juros_mensal_percentual ?? 1),
     exemplo_saida: exemploSaida(aluguel, Number(c.prazo_meses) || C.mesesDoPrazo(c.data_entrada || c.vigencia_inicio, c.vigencia_fim) || 0),
     // pintura na entrega do imóvel (cláusula de 24/11/2026, PINTURA_SAIDA): vida útil da regra do contrato, ex.: "48 (quarenta e oito) meses"
     pintura_vida: `${numeroComExtenso(Number(regra('pintura_vida_meses', c)))} meses`,
