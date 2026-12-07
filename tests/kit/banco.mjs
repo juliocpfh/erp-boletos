@@ -184,7 +184,9 @@ export function montarBanco() {
     const otavio = contrato(predio('Kit Prédio Ap 2', 'Ap 2'), { inquilino_nome: 'Otávio Condomínio Teste', ...condo });
     R.inserir(d, 'ressarcimentos', { contrato_id: nina.id, competencia_condominio: '2026-10', descricao: 'Fundo de obras', valor: 15000, data_pagamento: '2026-11-05', competencia_abatimento: '2026-11' }, u);
     R.marcarCondominioConferido(d, nina.id, '2026-10', u);
-    Object.assign(ids, { nina: nina.id, otavio: otavio.id });
+    // terceiro apartamento (07/12/2026, "Conferido: sem taxa" do prédio inteiro): Quitéria, como Otávio, a conferir desde 10/2026
+    const quiteria = contrato(predio('Kit Prédio Ap 3', 'Ap 3'), { inquilino_nome: 'Quitéria Condomínio Teste', ...condo });
+    Object.assign(ids, { nina: nina.id, otavio: otavio.id, quiteria: quiteria.id, imovelQuiteria: quiteria.imovel_id });
 
     // 13. NFS-e nacional (06/12/2026, desligada): a NF do aluguel de 09/2026 de Bruno, para a prévia da nota; a empresa e o
     // imóvel com o código IBGE de Curitiba (só esta NF: numerar tudo mudaria as outras telas)

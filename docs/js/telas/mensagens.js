@@ -362,8 +362,8 @@ export function ligarMensagem(raiz) {
   }
   const sel = form.querySelector('[data-modelo-mensagem]');
   const modelos = sel ? JSON.parse(sel.dataset.modelos || '[]') : [];
+  let antes = sel ? sel.value : '';
   if (sel) {
-    let antes = sel.value;
     sel.addEventListener('change', async () => {
       const m = modelos.find((x) => x.valor === sel.value);
       if (!m || sel.value === antes) return;
@@ -411,7 +411,20 @@ export function ligarMensagem(raiz) {
       if (!r) return;
       const nome = String((r.nome || [])[0] || '').trim();
       if (!nome) throw new C.ErroUsuario('Dê um nome ao modelo.');
-      await alterar((db) => R.inserir(db, 'modelos_mensagem', { nome, assunto: dados.assunto.trim(), texto: dados.texto.trim(), whatsapp: dados.whatsapp.trim() }, login(), `Modelo de mensagem "${nome}" salvo`));
+      const novo = { nome, assunto: dados.assunto.trim(), texto: dados.texto.trim(), whatsapp: dados.whatsapp.trim() };
+      let id = null;
+      await alterar((db) => { id = R.inserir(db, 'modelos_mensagem', { ...novo }, login(), `Modelo de mensagem "${nome}" salvo`).id; });
+      // o modelo salvo entra na hora em "Começar de um modelo", já escolhido (07/12/2026; antes só depois de sair e voltar)
+      if (sel && id) {
+        const m = { valor: `s:${id}`, nome: `${nome} (salvo)`, assunto: novo.assunto, texto: novo.texto, whatsapp: novo.whatsapp };
+        modelos.push(m);
+        const op = document.createElement('option');
+        op.value = m.valor;
+        op.textContent = m.nome;
+        sel.append(op);
+        sel.value = m.valor;
+        antes = sel.value;
+      }
       aviso(`Modelo "${nome}" salvo. Aparece em "Começar de um modelo" e em Comunicações → Modelos.`);
     } catch (e) { erro(e); }
   });

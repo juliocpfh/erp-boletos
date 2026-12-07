@@ -22,6 +22,10 @@ function caixaEmpresas(i) {
   const partes = R.participacoesDo(d(), i.id);
   const soma = partes.reduce((s, p) => s + p.percentual, 0);
   const emitentes = d().emitentes.filter((e) => e.ativo);
+  // o percentual já vem com o que falta para 100% (07/12/2026): 100 no primeiro, 50 no segundo depois de 50
+  const falta = Math.round((100 - soma) * 100) / 100;
+  const sugerido = String(falta > 0 ? falta : 100).replace('.', ',');
+  const proxima = (emitentes.find((e) => !partes.some((p) => p.emitente_id === e.id)) || {}).id;
   return `<div class="cartao" id="empresas"><h2>Empresas que emitem a NF</h2>
     <table><tr><th>Empresa</th><th class="n">Percentual</th><th></th></tr>
     ${partes.map((p) => { const e = buscar('emitentes', p.emitente_id); return `<tr><td>${esc(e.nome)} · ${esc(e.razao_social)}</td><td class="n">${pct(p.percentual)}</td><td class="n">${opera() ? botao('excluir', '×', { tabela: 'participacoes', id: p.id }, 'x-excluir', 'Remover esta empresa do imóvel?') : ''}</td></tr>`; }).join('')
@@ -29,8 +33,8 @@ function caixaEmpresas(i) {
     ${partes.length ? `<tr class="total"><td>Total</td><td class="n">${pct(soma)}</td><td></td></tr>` : ''}</table>
     ${partes.length && Math.abs(soma - 100) > 1e-9 ? '<div class="alerta perigo">Os percentuais precisam somar 100%.</div>' : ''}
     ${opera() ? (emitentes.length ? `<form data-form="participacao" data-imovel="${i.id}" class="acoes" style="margin-top:10px">
-      <select name="emitente_id" style="max-width:300px">${emitentes.map((e) => `<option value="${e.id}">${esc(e.nome)}</option>`).join('')}</select>
-      <input name="percentual" value="50" style="width:90px" inputmode="decimal"> % <button class="pequeno">Adicionar / alterar</button></form>`
+      <select name="emitente_id" style="max-width:300px">${emitentes.map((e) => `<option value="${e.id}"${e.id === proxima ? ' selected' : ''}>${esc(e.nome)}</option>`).join('')}</select>
+      <input name="percentual" value="${sugerido}" style="width:90px" inputmode="decimal"> % <button class="pequeno">Adicionar / alterar</button></form>`
     : '<p class="suave">Cadastre as empresas em <a href="#/empresas">Empresas</a>.</p>') : ''}</div>`;
 }
 

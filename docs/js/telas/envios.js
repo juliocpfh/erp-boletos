@@ -32,6 +32,14 @@ const REGISTRO_EXCLUIDO = 'Este registro foi excluído por outra pessoa; nada fo
  * passando por sanearParametros (parâmetro fora do formato fica de fora e a tela usa o padrão). Campo vazio fica de fora.
  * Ex.: ('cobrancas', [['comp', '2026-11'], ['busca', ' Maria ']]) → '#/cobrancas?comp=2026-11&busca=Maria'.
  */
+/** Busca do topo: o endereço do único resultado (ex.: "ana" acha só a Ana → '#/contrato/3'), ou null se houver 0 ou mais de 1. */
+export function resultadoUnico(texto, banco = d()) {
+  const t = String(texto || '').trim();
+  if (!t) return null;
+  const itens = R.buscarGlobal(banco, t).flatMap((g) => g.itens);
+  return itens.length === 1 && /^#\//.test(itens[0].link) ? itens[0].link : null;
+}
+
 export function enderecoDoFormulario(rota, campos) {
   if (!/^[a-z-]+$/.test(String(rota || ''))) throw new Error('Formulário sem a tela de destino (data-ir).');
   // navegador sem campo de mês (Safari do Mac, Firefox): "08/2026" vira "2026-08"; mês que não dá para entender avisa (antes sumia)
@@ -784,7 +792,15 @@ export const FORMULARIOS = {
    * Formulário que só leva a outra tela (mês, período, filtro, busca): <form data-form="ir" data-ir="cobrancas">.
    * Os campos preenchidos viram os parâmetros do endereço (enderecoDoFormulario).
    */
-  ir: (form) => ir(enderecoDoFormulario(form.dataset.ir, new FormData(form))),
+  ir(form) {
+    const destino = enderecoDoFormulario(form.dataset.ir, new FormData(form));
+    // busca com um resultado só abre direto (07/12/2026); a busca fica no histórico: o "voltar" do navegador mostra a lista
+    const unico = form.dataset.ir === 'buscar' ? resultadoUnico(new FormData(form).get('q')) : null;
+    if (!unico) return ir(destino);
+    if (location.hash !== destino) history.pushState(null, '', destino);
+    aviso(`Um resultado só para "${String(new FormData(form).get('q')).trim()}": aberto direto. Para ver a busca, use o "voltar" do navegador.`);
+    return ir(unico);
+  },
 
   async logo(form) {
     const arquivo = new FormData(form).get('arquivo');

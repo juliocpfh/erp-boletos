@@ -5,7 +5,7 @@ import { compBr, dataBr } from '../calculos.js';
 import * as K from '../contratos.js';
 import { esc } from '../formularios.js';
 import * as R from '../regras.js';
-import { alertaAdiado, alertaDesligado, botao, buscar, classeAlerta, d, etiqueta, gruposDeAlertas, link, nomeAlerta, opera } from './comum.js';
+import { alertaAdiado, alertaDesligado, botao, botoesAdiarAlerta, buscar, classeAlerta, d, etiqueta, gruposDeAlertas, link, nomeAlerta, opera } from './comum.js';
 import { alertasDaTela } from './comum.js';
 
 // --------------------------------------------------------------------------
@@ -98,10 +98,10 @@ export function telaPendencias() {
   return `<p class="suave"><a href="#/">← Painel</a></p><h1>Pendências <span class="suave">(${total})</span></h1>
     <p class="suave">Tudo o que espera uma ação, num lugar só: os alertas em vigor, as etapas do fechamento do mês ainda não feitas e os cadastros incompletos.</p>
     <div class="cartao" id="alertas"><h2>Alertas <span class="suave">(${ativos.length}${adiados.length ? ` em vigor, ${adiados.length} adiado(s)` : ''})</span></h2>
-      ${gruposDeAlertas(ativos).map(([tipo, l]) => caixaPendencias(tipo, l.length, l.map((a) => `<div class="${classeAlerta(a)}">${nomeAlerta(a)}</div>`).join(''), l.length <= ABERTA_ATE)).join('') || '<p class="suave">Nenhum alerta em vigor.</p>'}
+      ${gruposDeAlertas(ativos).map(([tipo, l]) => caixaPendencias(tipo, l.length, l.map((a) => `<div class="${classeAlerta(a)} com-adiar">${nomeAlerta(a)} ${botoesAdiarAlerta(a)}</div>`).join(''), l.length <= ABERTA_ATE)).join('') || '<p class="suave">Nenhum alerta em vigor.</p>'}
       ${adiados.length ? caixaPendencias('Adiados ou em cuidado', adiados.length, adiados.map((a) => alertaAdiado(a, hoje)).join(''), false) : ''}
       ${desligados.length ? caixaPendencias('Desligados', desligados.length, desligados.map((x) => alertaDesligado(x)).join(''), false) : ''}
-      <p class="suave">Para adiar um alerta ou marcar que está cuidando, use os botões dele no Painel ("Já estou cuidando" esconde só hoje: amanhã ele volta). "Desligar" deixa de avisar aquele inquilino ou imóvel até alguém religar.</p></div>
+      <p class="suave">"Adiar ${R.DIAS_ADIAR_ALERTA} dias" esconde o alerta por uma semana; "Já estou cuidando" esconde só hoje (amanhã ele volta). "Desligar" deixa de avisar aquele inquilino ou imóvel até alguém religar.</p></div>
     <div class="cartao" id="fechamento"><h2>Fechamento do mês <span class="suave">(${etapas.length})</span></h2>
       ${etapas.map((e) => `<div class="alerta aviso"><a href="#/fechamento?mes=${e.mes}">${esc(e.titulo.split(/ \(|, a partir/)[0])}</a>${e.mes !== mesAtual ? ` <span class="suave">(de ${compBr(e.mes)})</span>` : ''}${e.pendentes ? ` <span class="suave">· ${e.pendentes} pendente(s)</span>` : ''}</div>`).join('') || `<p class="suave">As etapas liberadas de ${compBr(mesAtual)} estão feitas.</p>`}</div>
     <h2 id="cadastros">Cadastros incompletos <span class="suave">(${lista.length})</span></h2>

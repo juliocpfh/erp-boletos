@@ -931,7 +931,16 @@ export const ACOES = {
 
   repetirContas() {
     const form = document.querySelector('form[data-form=lancarContas]');
-    form.querySelectorAll('input[name^=valor_]').forEach((el) => { if (!el.value && el.placeholder && el.placeholder !== '0,00') el.value = el.placeholder; });
+    form.querySelectorAll('input[name^=valor_]').forEach((el) => { if (!el.value && el.dataset.ultimo) el.value = el.dataset.ultimo; });
+  },
+
+  /** Contas do imóvel: "usar R$ 187,40" põe o último valor daquela conta no campo (07/12/2026; antes era só o texto cinza). */
+  usarValorConta({ n }) {
+    const el = document.querySelector(`form[data-form=lancarContas] input[name="valor_${Number(n)}"]`);
+    if (!el || !el.dataset.ultimo) return;
+    el.value = el.dataset.ultimo;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.focus();
   },
 
   async etapaFechamento({ mes, etapa, feito }) {
@@ -959,6 +968,18 @@ export const ACOES = {
       if (antes) throw new C.ErroUsuario(`Nada foi marcado: antes do condomínio de ${compBr(mes)}, confira o de ${compBr(antes)} (os meses são conferidos em ordem).`);
       R.marcarCondominioConferido(db, Number(id), mes, login());
     });
+    await mostrar();
+  },
+
+  async condominioConferidoPredio({ ids, mes, predio }) {
+    const lista = String(ids || '').split(',').map(Number).filter(Boolean);
+    const nomes = lista.map((id) => (buscar('contratos', id) || {}).inquilino_nome).filter(Boolean);
+    if (!nomes.length) return;
+    if (!(await confirmar(`Marcar o condomínio de ${compBr(mes)} como conferido, sem taxa do proprietário, para:\n\n${nomes.join('\n')}`,
+      { titulo: `Conferido: sem taxa${predio ? ` em ${predio}` : ''}`, sim: 'Marcar conferido' }))) return;
+    let r;
+    await alterar((db) => { r = R.marcarCondominiosConferidos(db, lista, mes, login()); });
+    aviso(`${C.plural(r.marcados.length, 'inquilino marcado', 'inquilinos marcados')} como conferido${r.pulados.length ? `; ${r.pulados.length} ficou de fora (falta conferir um mês antes)` : ''}.`);
     await mostrar();
   },
 

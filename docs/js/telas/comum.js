@@ -1078,6 +1078,9 @@ export const alertaAdiado = (a, hoje) => `<div class="alerta cor-cinza com-adiar
 export const botaoDesligarAlerta = (a) => (R.alvoDoAlerta(a) ? botao('desligarAlerta', 'Desligar', { tipo: a.tipo, contrato: a.contrato_id || '', imovel: a.contrato_id ? '' : a.imovel_id }, 'secundario mini',
   `Desligar o alerta "${a.tipo}" de ${[a.imovel, a.inquilino].filter(Boolean).join(' · ')}? O sistema deixa de avisar sobre isso ${a.contrato_id ? 'para este inquilino' : 'neste imóvel'} até alguém religar (em "Alertas desligados", no fim dos alertas do Painel${a.contrato_id ? ', ou na página do inquilino' : ''}).`) : '');
 
+/** Botões do alerta em vigor (Painel e Pendências, 07/12/2026): "Adiar 7 dias", "Já estou cuidando" (volta amanhã) e "Desligar". */
+export const botoesAdiarAlerta = (a) => (opera() ? `<span class="adiar-alerta nw">${botao('adiarAlerta', `Adiar ${R.DIAS_ADIAR_ALERTA} dias`, { chave: a.chave, modo: 'adiado', tipo: a.tipo }, 'secundario mini')} ${botao('adiarAlerta', 'Já estou cuidando', { chave: a.chave, modo: 'cuidando', tipo: a.tipo }, 'secundario mini')} ${botaoDesligarAlerta(a)}</span>` : '');
+
 /** Alerta desligado (R.alertasDesligados): de quem é, quem desligou, quando, se teria aviso hoje, e o botão para religar. */
 export const alertaDesligado = (x, comNome = true) => `<div class="alerta cor-cinza com-adiar"><span>${comNome ? `<a href="${x.link}">${esc(x.nome)}</a>: ` : ''}<b>${esc(x.tipo)}</b> <span class="suave">· desligado por ${esc(x.quem)} em ${dataBr(x.em)}</span>${x.pendentes ? ` ${etiqueta('teria aviso hoje', 'aviso')}` : ''}</span> ${opera() ? botao('religarAlerta', 'Religar', { id: x.id }, 'secundario mini') : ''}</div>`;
 

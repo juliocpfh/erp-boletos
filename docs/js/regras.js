@@ -8582,6 +8582,26 @@ export function marcarCondominioConferido(d, contratoId, mes, usuario, hoje = C.
   return true;
 }
 
+/**
+ * "Conferido: sem taxa" para vários contratos de uma vez (o prédio inteiro, 07/12/2026): marca só quem ainda não conferiu
+ * ``mes``, não tem taxa lançada nele e não tem mês anterior por conferir (a ordem dos meses continua valendo). Devolve os
+ * marcados e os pulados. Ex.: prédio com Nina e Otávio a conferir em 11/2026 e Paula com 10/2026 por conferir → marca Nina e
+ * Otávio; Paula fica (pulados: [{ id, antes: '2026-10' }]).
+ */
+export function marcarCondominiosConferidos(d, contratoIds, mes, usuario, hoje = C.hojeIso()) {
+  const marcados = [];
+  const pulados = [];
+  for (const id of contratoIds) {
+    const c = buscar(d, 'contratos', id);
+    if (!c || (c.condominio_conferido_ate && mes <= c.condominio_conferido_ate)) continue;
+    if ((d.ressarcimentos || []).some((r) => r.contrato_id === c.id && r.competencia_condominio === mes)) continue;
+    const antes = condominioPendenteAntes(c, mes, hoje);
+    if (antes) { pulados.push({ id: c.id, antes }); continue; }
+    if (marcarCondominioConferido(d, c.id, mes, usuario, hoje)) marcados.push(c.id);
+  }
+  return { marcados, pulados };
+}
+
 // --------------------------------------------------------------------------
 // Fechamento do mês: as rotinas em ordem, com o que falta em cada uma
 // --------------------------------------------------------------------------
