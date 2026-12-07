@@ -280,8 +280,8 @@ export function telaAirbnbMes(q) {
       <td>${podeLancar.length === 1 ? `<input type="hidden" name="imovel_${n}" value="${podeLancar[0].imovel.id}"><b>${esc(podeLancar[0].imovel.nome)}</b>`
     : `<select name="imovel_${n}" aria-label="Imóvel">${podeLancar.map((x) => `<option value="${x.imovel.id}">${esc(x.imovel.nome)}</option>`).join('')}</select>`}</td>
       <td><input type="date" name="recebido_${n}" value="${hoje}" max="${hoje}" style="width:auto" aria-label="Recebido em"></td>
-      <td class="nw"><input type="date" name="de_${n}" style="width:auto" aria-label="Entrada da reserva"> a <input type="date" name="ate_${n}" style="width:auto" aria-label="Saída da reserva"></td>
       <td><input name="valor_${n}" data-dinheiro inputmode="decimal" placeholder="0,00" style="width:120px" aria-label="Valor recebido"></td>
+      <td class="nw"><input type="date" name="de_${n}" tabindex="-1" style="width:auto" aria-label="Entrada da reserva"> a <input type="date" name="ate_${n}" tabindex="-1" style="width:auto" aria-label="Saída da reserva"></td>
       <td><input name="obs_${n}" placeholder="ex.: hóspede, plataforma" aria-label="Observação"></td></tr>`;
   const resumo = (x) => `<tr><td><a href="#/imovel/${x.imovel.id}"><b>${esc(x.imovel.nome)}</b></a>${x.vago ? '' : ` <span class="suave">(não estava vago em ${compBr(mes)})</span>`}</td>
       <td class="n nw">${x.lancado ? reais(x.lancado) : '<span class="suave">-</span>'}</td><td class="n">${x.ganhos.length || '-'}</td></tr>`;
@@ -293,7 +293,7 @@ export function telaAirbnbMes(q) {
     ${sem.length ? `<div class="alerta aviso">${C.plural(sem.length, 'entrada')} do Airbnb no extrato de ${compBr(mes)} sem destino (${reais(sem.reduce((t, x) => t + x.valor, 0))}). Se o dinheiro já está no extrato, dê o destino lá (divide entre os imóveis e não lança duas vezes): ${link(`#/banco?mes=${mes}`, 'abrir o extrato')}.</div>` : ''}
     ${fechada ? `<div class="alerta info">A NF do Airbnb de ${compBr(mes)} já foi numerada (nº ${esc(R.numeroFatura(m.numerada))}): lance no mês seguinte.</div>` : ''}
     <div class="cartao">${linhas.length ? `${opera() && !fechada && podeLancar.length ? `<form data-form="lancarAirbnbMes" data-linhas-air><input type="hidden" name="mes" value="${mes}">
-      <div class="rolagem"><table class="compacta"><tr><th>Imóvel</th><th>Recebido em</th><th>Reserva (entrada a saída)</th><th>Valor recebido</th><th>Observação</th></tr>
+      <div class="rolagem"><table class="compacta"><tr><th>Imóvel</th><th>Recebido em</th><th>Valor recebido</th><th>Reserva (entrada a saída)<br><span class="suave">clique para preencher</span></th><th>Observação</th></tr>
       ${linhaNova(0)}</table></div>
       <template data-modelo-air>${linhaNova('__N__')}</template>
       <p><button>Lançar as linhas preenchidas</button> <span class="suave">Preencheu o valor, abre a próxima linha.</span></p></form>` : ''}
@@ -302,11 +302,22 @@ export function telaAirbnbMes(q) {
       <tr class="total"><td>Total do mês</td><td class="n nw">${reais(m.total)}</td><td class="n">${m.ganhos.length || ''}</td></tr></table></div>`
     : `<p>Nenhum imóvel aparece aqui ainda. Na página de um imóvel vago, ligue a chave <b>"Aparece no Airbnb do mês"</b>.</p>`}
       ${vagosSemChave.length && opera() ? `<p class="suave">Vagos sem a chave: ${vagosSemChave.map((i) => `${esc(i.nome)} ${botao('alternarAirbnb', 'pôr aqui', { id: i.id, ligar: '1' }, 'link-botao')}`).join(' · ')}</p>` : ''}
-      <p class="suave">Linha em branco não é lançada. O valor vale para o mês de referência acima (${compBr(mes)}); a NF do Airbnb sai uma só por mês, com a soma de todos os imóveis (Financeiro → Visão geral, depois da virada do mês).</p></div>
+      <p class="suave">Linha em branco não é lançada. O valor vale para o mês de referência acima (${compBr(mes)}); a NF do Airbnb sai uma só por mês, com a soma de todos os imóveis (no fim desta página, depois da virada do mês).</p></div>
     <div class="cartao"><h2>Lançados em ${compBr(mes)}</h2><div class="rolagem"><table class="responsiva compacta"><tr><th>Imóvel</th><th>Recebido em</th><th>Reserva</th><th class="n">Valor</th><th>Observação</th><th></th></tr>
       ${lancados.map((g) => `<tr><td>${esc((buscar('imoveis', g.imovel_id) || {}).nome || '?')}</td><td>${dataBr(g.data_recebimento)}</td><td>${esc(R.textoReservaAirbnb(g)) || '<span class="suave">-</span>'}</td><td class="n">${reais(g.valor)}</td><td>${esc(g.observacoes || '')}</td>
         <td class="n">${opera() && !g.movimentacao_id && !fechada ? botao('excluir', '×', { tabela: 'ganhos_airbnb', id: g.id }, 'x-excluir', `Excluir o ganho do Airbnb de ${dataBr(g.data_recebimento)} (${reais(g.valor)})?`) : g.movimentacao_id ? '<span class="suave">extrato</span>' : ''}</td></tr>`).join('')
-      || '<tr><td colspan="6" class="suave">Nenhum ganho lançado neste mês.</td></tr>'}</table></div></div>`;
+      || '<tr><td colspan="6" class="suave">Nenhum ganho lançado neste mês.</td></tr>'}</table></div></div>
+    ${cartaoNfAirbnb(mes, m, C.competenciaDe(hoje))}`;
+}
+
+/** NF do Airbnb do mês (uma só, sem imóvel, com a soma dos ganhos), embaixo dos lançamentos (pedido do dono, 07/12/2026: saiu da Visão geral). */
+function cartaoNfAirbnb(mes, air, atual) {
+  return `<div class="cartao" id="nf-airbnb"><div class="cabecalho"><h2>NF do Airbnb de ${compBr(mes)}</h2>${air.numerada ? etiqueta(`NF nº ${R.numeroFatura(air.numerada)}`, 'ok') : air.nf ? etiqueta(air.divergente ? 'soma mudou: gere de novo' : 'aguardando número', air.divergente ? 'aviso' : 'info') : air.total ? etiqueta(mes < atual ? 'a gerar' : 'depois da virada do mês', mes < atual ? 'aviso' : 'info') : ''}</div>
+      ${air.total ? `<p>Uma NF só, sem imóvel, com a soma dos ganhos: <b>${reais(air.total)}</b> = ${air.porImovel.map((x) => `${esc(x.imovel.nome)} ${reais(x.valor)}`).join(' + ')}.</p>` : `<p class="suave">Nenhum ganho do Airbnb lançado com referência a ${compBr(mes)}.</p>`}
+      ${air.nf && air.nf.valor !== air.total ? `<p class="texto-aviso">A NF está com ${reais(air.nf.valor)}, mas os ganhos somam ${reais(air.total)}.</p>` : ''}
+      ${opera() && !air.numerada && (air.total || air.nf) && mes < atual && (!air.nf || air.divergente) ? botao('gerarNfAirbnb', air.nf ? 'Acertar a NF do Airbnb' : 'Gerar a NF do Airbnb', { mes }, 'pequeno') : ''}
+      ${air.nf && !air.numerada ? ` ${link(`#/faturas?mes=${mes}`, 'Numerar na tela NF')}` : ''}
+      <p class="suave">Gerada depois da virada do mês, com os dados padrão do Airbnb; entra na numeração das NFs do fechamento.</p></div>`;
 }
 
 /** Airbnb do mês: preencher o valor da última linha abre a próxima (o imóvel e o "recebido em" vêm da linha de cima). */
@@ -348,7 +359,7 @@ function painelAirbnb(i, voltar, todosAirbnb = false) {
         <td class="n">${opera() && !g.movimentacao_id ? botao('excluir', '×', { tabela: 'ganhos_airbnb', id: g.id }, 'x-excluir', `Excluir o ganho do Airbnb de ${dataBr(g.data_recebimento)} (${reais(g.valor)})?`) : g.movimentacao_id ? '<span class="suave">extrato</span>' : ''}</td></tr>`).join('')
       || '<tr><td colspan="5" class="suave">Nenhum ganho lançado.</td></tr>'}</table></div>
     ${maisAntigos(todos.length, lista.length, `${voltar}&airbnb=${i.id}&todos=1&ir=lancar`)}
-    <p class="suave">A NF do Airbnb é uma só por mês, sem imóvel, com a soma dos ganhos de todos os imóveis (gerada em Financeiro → Visão geral depois da virada do mês). Estes lançamentos são o nosso controle de quanto entrou em cada imóvel.</p></div>`;
+    <p class="suave">A NF do Airbnb é uma só por mês, sem imóvel, com a soma dos ganhos de todos os imóveis (gerada em Financeiro → Airbnb do mês depois da virada do mês). Estes lançamentos são o nosso controle de quanto entrou em cada imóvel.</p></div>`;
 }
 
 /** Resultado bruto por imóvel: aluguel, Airbnb, IPTU e custos (lançados aqui mesmo). */
@@ -412,7 +423,7 @@ export function telaLiquido(q) {
     <p class="suave">Líquido = receita − IPTU − custos − impostos. Impostos: o valor de cada NF × a parte do faturamento da empresa que foi para PIS/COFINS, IRPJ e CSLL no mês da NF (pela guia do contador, quando informada em Impostos; senão a esperada); recebimento ainda sem NF: ${pct(R.aliquotaImpostos())} estimado. A NF do Airbnb (uma só no mês) é dividida pelos ganhos lançados em cada imóvel. "Estimado" vira confirmado sozinho quando as três guias do mês (PIS/COFINS do mês, IRPJ e CSLL do trimestre) têm o valor do contador. Reformas ficam à parte e só abatem no fim: no lucro presumido o imposto é sobre o faturamento, então a reforma não diminui o imposto. Boletos de controle não entram.</p></div>`;
 }
 
-/** Visão geral do mês: dinheiro que entrou e saiu nos extratos, o que falta dar destino, NF do Airbnb, impostos e o líquido do mês. */
+/** Visão geral do mês: dinheiro que entrou e saiu nos extratos, o que falta dar destino, impostos e o líquido do mês (a NF do Airbnb fica no Airbnb do mês). */
 export function telaFinanceiro(q) {
   const hoje = C.hojeIso();
   const atual = C.competenciaDe(hoje);
@@ -425,9 +436,6 @@ export function telaFinanceiro(q) {
   const semDestino = movs.filter((m) => !m.classificacao).sort(C.maisAntigoPrimeiro);
   const res = R.resultadosFinanceiros(d(), ini, fim).filter((x) => !x.controle);
   const tot = (k) => res.reduce((s, x) => s + x[k], 0);
-  // NF do Airbnb: do próprio mês, se já passou; no mês corrente, a do mês anterior
-  const mesAir = mes < atual ? mes : C.somarMeses(mes, -1);
-  const air = R.airbnbDoMes(d(), mesAir);
   const impostos = R.impostosDoMes(d(), mes);
   const nomeConta = (id) => R.apelidoDaConta(d(), id); // as do C6 e as de outros bancos (ex.: "itau" → "Itaú")
   // a mesma sugestão da tela Banco (``sugestaoDe``): conta de outro banco (só arquivo) e Pix sem identificação só avisam
@@ -453,12 +461,6 @@ export function telaFinanceiro(q) {
           <td>${textoSugestao(s) ? `<span class="${s.manual || s.semIdentificacao ? 'texto-aviso' : 'suave'}">${esc(textoSugestao(s))}</span><br>` : ''}${opera() ? `${usaSugestao(s) ? `${botao('usarSugestao', 'Usar sugestão', { id: m.id })} ` : ''}${botao('darDestino', 'Dar destino', { id: m.id })}` : ''}</td></tr>`; }).join('')}</table></div>`
     : `<p class="suave">${movs.length ? 'Todas as movimentações do mês têm destino. ✓' : `Nenhuma movimentação do banco em ${compBr(mes)} (busque o extrato na tela <a href="#/banco?mes=${mes}">Banco</a>).`}</p>`}
       <p class="suave">Cada destino lança no lugar certo: aluguel no boleto, Airbnb dividido entre os imóveis vagos, conta do imóvel nos custos, reforma no imóvel, IPTU na parcela, imposto na guia. Tudo aparece nos resultados. Extrato completo e comprovantes: <a href="#/banco?mes=${mes}">tela Banco</a>.</p></div>
-    <div class="cartao"><div class="cabecalho"><h2>NF do Airbnb de ${compBr(mesAir)}</h2>${air.numerada ? etiqueta(`NF nº ${R.numeroFatura(air.numerada)}`, 'ok') : air.nf ? etiqueta(air.divergente ? 'soma mudou: gere de novo' : 'aguardando número', air.divergente ? 'aviso' : 'info') : air.total ? etiqueta('a gerar', 'aviso') : ''}</div>
-      ${air.total ? `<p>Uma NF só, sem imóvel, com a soma dos ganhos: <b>${reais(air.total)}</b> = ${air.porImovel.map((x) => `${esc(x.imovel.nome)} ${reais(x.valor)}`).join(' + ')}.</p>` : `<p class="suave">Nenhum ganho do Airbnb lançado com referência a ${compBr(mesAir)}.</p>`}
-      ${air.nf && air.nf.valor !== air.total ? `<p class="texto-aviso">A NF está com ${reais(air.nf.valor)}, mas os ganhos somam ${reais(air.total)}.</p>` : ''}
-      ${opera() && !air.numerada && (air.total || air.nf) && mesAir < atual && (!air.nf || air.divergente) ? botao('gerarNfAirbnb', air.nf ? 'Acertar a NF do Airbnb' : 'Gerar a NF do Airbnb', { mes: mesAir }, 'pequeno') : ''}
-      ${air.nf && !air.numerada ? ` ${link('#/faturas', 'Numerar na tela NF')}` : ''}
-      <p class="suave">Gerada depois da virada do mês, com os dados padrão do Airbnb; entra na numeração das NFs do fechamento.</p></div>
     <div class="cartao"><div class="cabecalho"><h2>Impostos de ${compBr(mes)}</h2>${link(`#/impostos?mes=${mes}`, 'Ver as guias')}</div>
       ${impostos.map((x) => { const confirmadas = x.guias.filter((g) => g.contador).length; return `<p><b>${esc(x.empresa.nome)}</b>: guia esperada ${reais(x.guias.reduce((t, g) => t + (g.abaixoDoMinimo ? 0 : g.aPagar), 0))} ${confirmadas === x.guias.length ? etiqueta('confirmada pelo contador', 'ok') : etiqueta(confirmadas ? `${confirmadas} de ${x.guias.length} guias do contador` : 'estimada', 'aviso')}</p>`; }).join('') || '<p class="suave">Nenhuma empresa cadastrada.</p>'}
       <p class="suave">Os resultados usam a estimativa até você informar o valor da guia do contador em Impostos; aí se corrigem sozinhos.</p></div>

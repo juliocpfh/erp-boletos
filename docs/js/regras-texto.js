@@ -85,7 +85,7 @@ export const REGRAS_TEXTO = `REGRAS DO SISTEMA - ADMINISTRAÇÃO DE IMÓVEIS
 
 11. CONTAS (ÁGUA, ENERGIA, GÁS, CONDOMÍNIO, INTERNET)
 - Contas pagas por nós (custos do imóvel) podem ser lançadas em qualquer imóvel, com mês de referência, vencimento, data do pagamento e valor (Financeiro → Resultado bruto → "+ custo", ou pelo destino do extrato). A etiqueta do imóvel orienta: "vago"; "alugado em X: veja se ficou conta nossa pendente" até 2 meses depois da entrada; conta "incluso no contrato" (nossa); sem etiqueta, o inquilino paga pelo contrato.
-- Ganho do Airbnb: só em imóvel vago, lançado por imóvel (data em que entrou, mês de referência, valor). O Airbnb informa só o total, então a NF do Airbnb é UMA por mês, sem imóvel, com a soma dos ganhos de todos os imóveis, gerada depois da virada do mês (Financeiro → Visão geral); NF já numerada trava o mês.
+- Ganho do Airbnb: só em imóvel vago, lançado por imóvel (data em que entrou, mês de referência, valor). O Airbnb informa só o total, então a NF do Airbnb é UMA por mês, sem imóvel, com a soma dos ganhos de todos os imóveis, gerada depois da virada do mês (Financeiro → Airbnb do mês); NF já numerada trava o mês.
 - Ressarcimento de taxa extraordinária de condomínio é abatido no boleto seguinte (Lei 8.245/91, art. 22, X).
 
 12. IMPOSTOS (aba Impostos em Financeiro)

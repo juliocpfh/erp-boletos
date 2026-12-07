@@ -2542,19 +2542,6 @@ export const ACOES = {
     baixar(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `Resultados ${de} a ${ate}.xlsx`);
   },
 
-  async excelMes({ mes }) {
-    const [ExcelJS, JSZip] = await Promise.all([excelJs(), jsZip()]);
-    const modelo = await modeloFatura();
-    const numeros = [...new Set(E.d.faturas.filter((f) => f.situacao === 'Emitida' && f.emissao.slice(0, 7) === mes).map((f) => f.numero))].sort((a, b) => a - b);
-    avisarCortes(E.d.faturas.filter((f) => f.situacao === 'Emitida' && numeros.includes(f.numero)));
-    const zip = new JSZip();
-    for (const n of numeros) {
-      const { blob, nome } = await excelDoNumero(ExcelJS, modelo, n);
-      zip.file(nome, blob);
-    }
-    baixar(await zip.generateAsync({ type: 'blob' }), `NFs ${mes}.zip`);
-  },
-
   async exportar(_dados, el) {
     if (E.nuvem && !podeUsuario('admin')) throw new C.ErroUsuario('Na nuvem, só o administrador baixa o ZIP com todos os dados (o aparelho dos outros usuários não recebe as senhas de todos, e o ZIP não serviria num desastre).');
     const JSZip = await jsZip();

@@ -149,7 +149,7 @@ Se a ponte estiver desligada, o botão vira **Anexar do PC**: baixe o comprovant
 No começo do mês seguinte (ex.: a partir de **01/12/2026** para novembro), com o extrato das duas contas buscado até 30/11, todas as linhas com destino e os comprovantes baixados:
 
 1. As pastas `arquivos/_Contador/ANK/2026-11/` e `arquivos/_Contador/JCK/2026-11/` já têm todos os comprovantes do mês, um PDF por movimentação, com o nome que diz data, empresa, imóvel, tipo e valor.
-2. Em **NF**, use **Baixar todas em PDF (ZIP)** (ou **Excel**) para as notas do mês.
+2. Em **NF**, marque **selecionar todas** e use **PDF das selecionadas** (ou **Excel das selecionadas**) para as notas do mês.
 3. Mande as pastas e o ZIP ao contador do jeito combinado com ele (e-mail, WhatsApp ou compartilhando a pasta do OneDrive). O sistema não envia nada sozinho.
 
 ### 2.9 Pagar as contas dos imóveis pelo sistema
