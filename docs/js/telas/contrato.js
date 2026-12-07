@@ -15,6 +15,7 @@ import * as F from '../formularios.js';
 import { esc } from '../formularios.js';
 import * as REC from '../recibos.js';
 import * as R from '../regras.js';
+import * as CM from '../comunicados.js';
 import { caixaReservaAbatida, linkComprovante, xAnexo } from './cadastros.js';
 import { ACEITA_DOCUMENTOS, alertaArquivosFaltando, alertaDesligado, botao, buscar, caixaArquivos, caixaHistorico, classeAlerta, d, endereco, etiqueta, item, link, nomePastaContrato, opera, situacao, tabelaHistorico, ultimos } from './comum.js';
 
@@ -930,6 +931,7 @@ export function telaContrato(c) {
     ${i ? `<div class="endereco">📍 ${esc(i.nome)} · ${esc(endereco(i))}</div>` : `<div class="alerta aviso">Sem imóvel vinculado. Use "Editar contrato" para escolher o imóvel.${R.dataApagarSemImovel(c) ? ` Se não for vinculado, este contrato será apagado em <b>${dataBr(R.dataApagarSemImovel(c))}</b>.` : ''}</div>`}
     ${c.ativo === false ? `<div class="alerta info">Inquilino inativo: não gera boleto.</div>` : ''}
     ${alertaArquivosFaltando(c.id)}
+    ${alertaTrocaDeContato(c)}
     ${i && R.geraNf(c) && R.contratoAtivo(c, hoje) && !R.participacoesDo(d(), i.id).length ? `<div class="alerta aviso"><b>Imóvel sem empresa que emite a NF.</b> Os boletos saem normalmente, mas não dá para numerar a NF dos pagamentos até definir a empresa (e o percentual) ${link(`#/imovel/${i.id}?ir=empresas`, 'na página do imóvel')}.</div>` : ''}
     ${R.geraNf(c) ? '' : `<div class="alerta controle"><b>Boleto de controle.</b> Este inquilino ${AVISO_CONTROLE} ${opera() ? botao('alternarNf', 'Passar a emitir NF', { id: c.id }, 'secundario pequeno', 'Este inquilino passa a emitir NF e a contar nos resultados?') : ''}</div>`}
     ${selosContrato(c)}
@@ -997,4 +999,21 @@ export function telaContrato(c) {
     ${novo ? '' : contas}
     ${caixaSaida(c)}
     ${caixaHistorico(`Histórico deste inquilino${historicoIds.size > 1 ? ' e dos contratos ligados' : ''}`, tabelaHistorico(ultimos((h) => historicoIds.has(h.contrato_id), 80)))}`;
+}
+
+/**
+ * Contato trocado pelo link do comunicado (pacote 100mil, melhoria 68): a equipe vê na página do inquilino, por 90 dias, o
+ * e-mail e o celular de antes e se o e-mail antigo foi avisado (golpe do boleto com o link encaminhado).
+ */
+function alertaTrocaDeContato(c) {
+  const trocas = CM.trocasDeContatoPeloLink(d(), c.id);
+  if (!trocas.length) return '';
+  const linha = (t) => {
+    const partes = [];
+    if (t.email_trocado) partes.push(`e-mail de <b>${esc(t.email_antes)}</b> para <b>${esc(t.email_novo)}</b>`);
+    if (t.telefone_novo && String(t.telefone_antes || '').replace(/\D/g, '').replace(/^55/, '') !== String(t.telefone_novo).replace(/\D/g, '').replace(/^55/, '')) partes.push(`celular de <b>${esc(t.telefone_antes || '(sem celular)')}</b> para <b>${esc(t.telefone_novo)}</b>`);
+    const aviso = t.email_trocado ? (t.aviso_antigo_em ? ' O e-mail antigo foi avisado da troca.' : ' O aviso ao e-mail antigo não saiu: confirme a troca com a pessoa por telefone.') : '';
+    return `<li>${esc(t.nome)}: ${partes.join(' e ') || 'contatos'} pelo link do comunicado "${esc(t.titulo)}" em ${esc(C.dataHoraBr(t.em))}.${aviso}</li>`;
+  };
+  return `<div class="alerta aviso"><b>Contato trocado pelo link de confirmação.</b> Se a pessoa disser que não pediu a troca, volte o contato no cadastro e mande os boletos e as NFs de novo para o contato certo.<ul>${trocas.map(linha).join('')}</ul></div>`;
 }

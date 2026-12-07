@@ -101,3 +101,25 @@ test('situação do certificado e aviso de renovação: 30 dias antes, no dia e 
   assert.equal(vencido.cor, 'perigo');
   assert.match(vencido.aviso, /venceu em 21\/11\/2026: os documentos não são mais assinados/);
 });
+
+test('pacote 100mil (65, 66, 70): computadores na caixa do certificado, documento esperando aprovação e PDF falso recusado', async () => {
+  const linhas = AS.computadoresDaFila({ computadores: [
+    { aparelho: 3, computador: 'PC-DONO', por: 'dono@exemplo.com.br', visto_em: '2026-12-07T13:00:00Z', autorizado: true, diz_ter_certificado: true },
+    { aparelho: 7, computador: 'PC-OPERADOR', por: 'operador@exemplo.com.br', visto_em: '2026-12-07T13:05:00Z', autorizado: false, diz_ter_certificado: true },
+    { aparelho: 8, computador: 'NOTEBOOK', autorizado: false, diz_ter_certificado: false },
+    { aparelho: null, computador: 'antigo', autorizado: true },
+  ] });
+  assert.deepEqual(linhas.map((x) => x.acao), ['tirar', 'autorizar', ''], 'o registro antigo (sem número) não aparece');
+  assert.match(linhas[1].texto, /^PC-OPERADOR \(ligado por operador@exemplo\.com\.br\): diz ter o certificado e ainda não pode assinar/);
+  assert.match(AS.situacaoDoPedido({ situacao: 'aprovacao' }, null).texto, /^Esperando o administrador aprovar/);
+  // a conferência ligada (como nas telas): o PDF "assinado" de mentira não passa e não vai ao inquilino
+  const buscar = async () => new Response(new TextEncoder().encode('%PDF-1.3\nx\n%%EOF\n9 0 obj << /ByteRange [0 1 2 3] /SubFilter /adbe.pkcs7.detached >>\n%%EOF\n'), { headers: { 'content-type': 'application/pdf' } });
+  AS.configurarAssinatura({ base: 'http://x/api/', buscar });
+  AS.ligarConferencia(() => ({ cnpjs: ['11.222.333/0001-81'], certificados: [] }));
+  try {
+    await assert.rejects(() => AS.baixarAssinado('abc12345'), /não tem uma assinatura digital válida: a assinatura não cobre o arquivo inteiro.*O documento não foi usado\./);
+  } finally {
+    AS.ligarConferencia(null);
+    AS.configurarAssinatura({ base: 'api/', buscar: (...a) => fetch(...a) });
+  }
+});

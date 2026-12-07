@@ -333,3 +333,26 @@ export function htmlDoEmail(texto, { empresas = [], cnpjs = [], cidade = '', lin
 <tr><td style="padding:12px 20px;border-top:1px solid #d9dde3;font-size:12px;color:#616e7c">${escH(rodape || [empresas.join(' e '), cnpjs.length ? `CNPJ ${cnpjs.join(' · ')}` : '', cidade].filter(Boolean).join(' · '))}</td></tr>
 </table></td></tr></table></body></html>`;
 }
+
+/** Dias em que a troca de contato pelo link aparece na página do inquilino (melhoria 68). */
+export const DIAS_AVISO_TROCA = 90;
+
+/**
+ * Contatos trocados pelo link de um comunicado (inquilino, fiador, solidário, representante) neste contrato, nos últimos
+ * DIAS_AVISO_TROCA dias (pacote 100mil, melhoria 68). [{ nome, em, titulo, email_antes, email_novo, telefone_antes, telefone_novo,
+ * email_trocado, aviso_antigo_em }], o mais novo primeiro.
+ * Ex.: Maria trocou maria@exemplo.com.br por outra@exemplo.com.br em 06/12 → [{ nome: 'Maria', email_trocado: true, … }].
+ */
+export function trocasDeContatoPeloLink(d, contratoId, hoje = C.hojeIso()) {
+  const limite = C.somarDias(hoje, -DIAS_AVISO_TROCA);
+  const out = [];
+  for (const com of d.comunicados || []) {
+    for (const x of com.destinos || []) {
+      const r = x.resposta;
+      if (Number(x.contrato_id) !== Number(contratoId) || !r || !r.troca || !r.em || C.dataDeBrasilia(r.em) < limite) continue;
+      out.push({ nome: x.nome, tipo: x.tipo, em: r.em, titulo: com.titulo, email_antes: r.troca.email_antes, email_novo: r.email, telefone_antes: r.troca.telefone_antes,
+        telefone_novo: r.telefone, email_trocado: !!r.troca.email_trocado, aviso_antigo_em: r.troca.aviso_antigo_em || null });
+    }
+  }
+  return out.sort((a, b) => String(b.em).localeCompare(String(a.em)));
+}

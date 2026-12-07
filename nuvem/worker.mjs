@@ -28,12 +28,14 @@
 // Detalhes e decisões: documentacao/ESTUDO_DADOS_NUVEM.md.
 
 import { crachaValido, ERRO_ENTRAR, hashDoCracha } from './aparelhos.mjs';
+import { respostaDeArquivo } from './resposta-arquivo.mjs';
+import { NAO_AUTORIZADO, declaraCertificado, mudarAutorizacao, podeGravarNasFilas } from './computadores-certificado.mjs';
 import { avisar } from './avisos-ficha.mjs';
 import { SO_SE_NOVO, atenderEquipe, atenderFicha, lerAteLimite } from './ficha-publica.mjs';
 import { atenderEquipeContatos } from './contatos-publico.mjs';
 import { atenderEquipeAceite } from './aceite-reserva.mjs';
-import { ErroAssinatura, atenderAparelhoAssinaturas, atenderEquipeAssinaturas } from './assinaturas.mjs';
-import { ErroNfse, atenderAparelhoNfse, atenderEquipeNfse } from './nfse.mjs';
+import { ErroAssinatura, atenderAparelhoAssinaturas, atenderEquipeAssinaturas, lerResumoCertificado } from './assinaturas.mjs';
+import { ErroNfse, atenderAparelhoNfse, atenderEquipeNfse, cnpjsDoCabecalho } from './nfse.mjs';
 import {
   ErroEmail, MAX_BYTES_ANEXOS, MAX_PEDIDO, cifrarToken, clienteConfigurado, contaGuardada, decifrarToken, enderecoDeRetorno, enviarEmail,
   esquecerToken, estadoEmail, hashHex, pkce, revogarToken, sorteado, trocarCodigo, urlDeAutorizacao, validarEnvio,
@@ -212,7 +214,9 @@ export function anotarAcesso(env, ctx, request, rota, email, resposta, origem = 
   const r = rotaDoRegistro(rota, request.method);
   if (!r) return undefined;
   const tamanho = bytesEnviados ?? (Number(resposta.headers.get('Content-Length')) || (resposta.status === 304 ? 0 : null));
-  acessosJuntos.push({ em: new Date().toISOString(), email, rota: decodeURIComponentSeguro(r[0]), bytes: tamanho, ip: ipDe(request), origem, resultado: resposta.status });
+  // pedido de assinatura: o título do documento entra no registro (pacote 100mil, melhoria 70: o que a empresa assinou e quem pediu)
+  const titulo = rota === 'assinaturas' && request.method === 'POST' ? String(new URL(request.url).searchParams.get('titulo') || '').replace(/[\u0000-\u001f]/g, ' ').slice(0, 120) : '';
+  acessosJuntos.push({ em: new Date().toISOString(), email, rota: `${decodeURIComponentSeguro(r[0])}${titulo ? ` · ${titulo}` : ''}`, bytes: tamanho, ip: ipDe(request), origem, resultado: resposta.status });
   if (!juntosDesde) juntosDesde = Date.now();
   if (ctx?.waitUntil && !r[1] && acessosJuntos.length < ACESSOS_POR_ENVIO && Date.now() - juntosDesde < ESPERA_ACESSOS) return undefined;
   const lote = acessosJuntos.splice(0); juntosDesde = 0;
@@ -252,14 +256,8 @@ async function lerArquivo(env, chave, request = null) {
   const nome = nomeDe(chave);
   const ext = (nome.match(/\.([a-z0-9]+)$/i) || [])[1];
   const tipo = (ext && TIPOS_ABRIR[ext.toLowerCase()]) || '';
-  return new Response(obj.body, {
-    headers: {
-      'Content-Type': tipo || 'application/octet-stream',
-      'Content-Disposition': `${tipo ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(nome)}`,
-      'Content-Length': String(obj.size), ETag: obj.httpEtag, 'Cache-Control': CACHE_ANEXO,
-      'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "sandbox; default-src 'none'; img-src 'self'; style-src 'unsafe-inline'",
-    },
-  });
+  // PDF e imagens abrem na tela (inline); o resto só baixa; sempre com a sandbox (resposta-arquivo.mjs)
+  return respostaDeArquivo(obj.body, { tipo: tipo || 'application/octet-stream', nome, abrir: !!tipo, cache: CACHE_ANEXO, extras: { 'Content-Length': String(obj.size), ETag: obj.httpEtag } });
 }
 
 async function gravarArquivo(request, env, chave, email) {
@@ -417,7 +415,7 @@ async function lerRecurso(env, rota, email, url, request = null) {
 /** A versão PC que o GitHub gera a cada merge na main (repositório público): o Worker busca lá, o atualizador não passa pelo Access. */
 export const URL_PROGRAMA = 'https://raw.githubusercontent.com/juliocpfh/erp-boletos/main/docs/offline/administracao-imoveis.html';
 const ROTAS_DADOS_APARELHO = ['tudo', 'mudancas'];
-const crachasConferidos = new Map(); // hash do crachá → { email, papel, ate }: 1 minuto, como o papel (desligar vale em até 1 min)
+const crachasConferidos = new Map(); // hash do crachá → { email, papel, aparelho, ate }: 1 minuto, como o papel (desligar vale em até 1 min)
 export const esquecerCrachas = () => { crachasConferidos.clear(); crachasRecusados.clear(); };
 
 /**
@@ -435,12 +433,13 @@ function exigirPapelDoCracha(papel, nivel) {
   throw new ErroHttp(403, `O usuário que ligou este computador (${NOME_DO_PAPEL[papel] || 'sem papel'}) não pode fazer isso. Ligue de novo com um usuário ${NOME_DO_PAPEL[nivel]} ou Administrador.`);
 }
 
+/** Confere o crachá e o papel. Devolve { email, papel, aparelho } (aparelho: o número em Aparelhos ligados). */
 async function conferirCracha(request, env, nivel = 'consulta') {
   const m = /^Bearer (\S+)$/.exec(request.headers.get('Authorization') || '');
   if (!m || !crachaValido(m[1])) throw new ErroHttp(401, 'Este computador não está ligado ao sistema (falta o crachá do aparelho).');
   const hash = await hashDoCracha(m[1]);
   const guardado = crachasConferidos.get(hash);
-  if (guardado && guardado.ate > Date.now()) { exigirPapelDoCracha(guardado.papel, nivel); return guardado.email; }
+  if (guardado && guardado.ate > Date.now()) { exigirPapelDoCracha(guardado.papel, nivel); return { email: guardado.email, papel: guardado.papel, aparelho: guardado.aparelho }; }
   if ((crachasRecusados.get(hash) || 0) > Date.now()) throw new ErroHttp(401, 'Este computador não está mais ligado ao sistema. Ligue de novo com o e-mail e a senha.');
   limitarIp(request, 'cracha');
   // a versão do programa do PC (atualizador-pc/se-atualizar.mjs): só o formato "AAAA-MM-DD commit"; outra coisa é ignorada
@@ -454,9 +453,9 @@ async function conferirCracha(request, env, nivel = 'consulta') {
   }
   if (!naListaDeEmails(env, d.email)) throw new ErroHttp(403, 'Este e-mail não tem acesso ao sistema.');
   if (crachasConferidos.size > 200) crachasConferidos.clear();
-  crachasConferidos.set(hash, { email: d.email, papel: d.papel, ate: Date.now() + VALIDADE_PAPEL });
+  crachasConferidos.set(hash, { email: d.email, papel: d.papel, aparelho: Number(d.aparelho) || null, ate: Date.now() + VALIDADE_PAPEL });
   exigirPapelDoCracha(d.papel, nivel);
-  return d.email;
+  return { email: d.email, papel: d.papel, aparelho: Number(d.aparelho) || null };
 }
 
 /** A versão PC, buscada no GitHub; com If-None-Match igual, 304 (o atualizador só baixa quando muda). */
@@ -466,9 +465,7 @@ async function versaoPc(request, env, buscar) {
   const etag = r.headers.get('ETag') || '';
   if (r.status === 304) return new Response(null, { status: 304, headers: { ETag: etag || se } });
   if (!r.ok) throw new ErroHttp(502, `A versão PC não está disponível agora (GitHub respondeu ${r.status}).`);
-  return new Response(request.method === 'HEAD' ? null : r.body, {
-    headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Content-Disposition': 'attachment; filename="administracao-imoveis.html"', ETag: etag, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
-  });
+  return respostaDeArquivo(request.method === 'HEAD' ? null : r.body, { tipo: 'text/plain; charset=utf-8', nome: 'administracao-imoveis.html', extras: { ETag: etag } });
 }
 
 /**
@@ -504,24 +501,42 @@ async function atenderAparelho(request, env, rota, url, buscar, ctx = null) {
       headers: { 'Content-Type': 'application/json', 'X-Ip': request.headers.get('CF-Connecting-IP') || '' },
     }));
   }
-  // fila da assinatura digital: o programa do PC busca os pendentes e devolve o PDF assinado (a única gravação do crachá)
+  // fila da assinatura digital: o programa do PC busca os pendentes e devolve o PDF assinado (a única gravação do crachá).
+  // Só o computador do certificado (computadores-certificado.mjs, melhoria 65): o outro grava só a própria situação e recebe a
+  // fila vazia; devolver, baixar ou avisar erro dá 403.
   if (rota === 'assinaturas' || rota.startsWith('assinaturas/')) {
-    const email = await conferirCracha(request, env, nivel);
+    const quem = await conferirCracha(request, env, nivel);
+    const resto = rota.slice('assinaturas/'.length);
+    const lista = resto === '' && m === 'GET';
     let r;
-    try { r = await atenderAparelhoAssinaturas(request, env, rota.slice('assinaturas/'.length), email); } catch (e) { r = respostaDoErro(e); }
-    if (m !== 'GET' || rota !== 'assinaturas') await anotarAcesso(env, ctx, request, rota, email, r, 'pc');
+    try {
+      const resumo = lista ? lerResumoCertificado(request.headers.get('X-Certificado-Resumo')) : undefined;
+      const pode = await podeGravarNasFilas(env, quem, { declara: declaraCertificado({ resumo }), computador: resumo?.computador });
+      if (!pode && !lista) throw new ErroHttp(403, NAO_AUTORIZADO);
+      r = await atenderAparelhoAssinaturas(request, env, resto, quem.email, { aparelho: quem.aparelho });
+      if (!pode) r = json(200, { pendentes: [], autorizado: false, aviso: NAO_AUTORIZADO });
+    } catch (e) { r = respostaDoErro(e); }
+    if (!lista) await anotarAcesso(env, ctx, request, rota, quem.email, r, 'pc');
     return r;
   }
   // fila da NFS-e nacional: o programa do PC busca os pedidos das empresas cujo certificado tem e devolve a resposta do governo
+  // (só o computador do certificado, como a assinatura)
   if (rota === 'nfse' || rota.startsWith('nfse/')) {
-    const email = await conferirCracha(request, env, nivel);
+    const quem = await conferirCracha(request, env, nivel);
+    const resto = rota.slice('nfse/'.length);
+    const lista = resto === '' && m === 'GET';
     let r;
-    try { r = await atenderAparelhoNfse(request, env, rota.slice('nfse/'.length), email); } catch (e) { r = respostaDoErro(e); }
-    if (m !== 'GET' || rota !== 'nfse') await anotarAcesso(env, ctx, request, rota, email, r, 'pc');
+    try {
+      const cnpjs = lista ? cnpjsDoCabecalho(request.headers.get('X-Certificados')) : [];
+      const pode = await podeGravarNasFilas(env, quem, { declara: declaraCertificado({ cnpjs }) });
+      if (!pode && !lista) throw new ErroHttp(403, NAO_AUTORIZADO);
+      r = pode ? await atenderAparelhoNfse(request, env, resto, quem.email) : json(200, { pendentes: [], autorizado: false, aviso: NAO_AUTORIZADO });
+    } catch (e) { r = respostaDoErro(e); }
+    if (!lista) await anotarAcesso(env, ctx, request, rota, quem.email, r, 'pc');
     return r;
   }
   if (m !== 'GET' && m !== 'HEAD') throw new ErroHttp(405, 'O crachá do aparelho só lê: para gravar, use o site.');
-  const email = await conferirCracha(request, env, nivel);
+  const { email } = await conferirCracha(request, env, nivel);
   if (rota === 'programa') return versaoPc(request, env, buscar);
   if (m !== 'GET') throw new ErroHttp(405, 'Método não aceito.');
   if (rota === 'saude') return json(200, { ok: true, email });
@@ -542,7 +557,7 @@ const ASSINATURA_PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 async function lerIcone(env, tam) {
   const obj = await env.DADOS.get(`sistema/icone-${tam}.png`);
   if (!obj) return new Response(null, { status: 302, headers: { Location: `/icones/erp-${tam}.png`, 'Cache-Control': 'no-cache' } });
-  return new Response(obj.body, { headers: { 'Content-Type': 'image/png', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache' } });
+  return respostaDeArquivo(obj.body, { tipo: 'image/png', nome: `icone-${tam}.png`, abrir: true, cache: 'no-cache' });
 }
 
 async function gravarIcone(request, env, tam, email) {
@@ -754,6 +769,12 @@ async function atenderComLogin(request, env, rota, email, url, buscar, ctx) {
     if (m !== 'GET') conferirGravacao(request, env);
     await exigirPapel(env, email, 'operador');
     return await atenderEquipeAceite(request, env, rota.slice('aceite-reserva/'.length), email);
+  }
+  if (rota === 'assinaturas/computadores' && m === 'POST') { // computador do certificado (computadores-certificado.mjs)
+    conferirGravacao(request, env); await exigirPapel(env, email, 'admin');
+    const pedido = await corpoJson(request);
+    const ligados = await cofreDe(env).fetch(new Request('https://cofre/aparelhos', { headers: { 'X-Email-Conferido': email } })).then((x) => x.json()).catch(() => ({}));
+    try { return json(200, { ok: true, ...(await mudarAutorizacao(env, pedido, email, ligados.aparelhos || [])) }); } catch (e) { throw new ErroHttp(e.status || 400, e.message); }
   }
   if (rota === 'assinaturas' || rota.startsWith('assinaturas/')) { // fila da assinatura digital (assinaturas.mjs)
     return await atenderEquipeAssinaturas(request, env, rota.slice('assinaturas/'.length), email, { exigir: (nivel) => exigirPapel(env, email, nivel), conferirGravacao: () => conferirGravacao(request, env) });

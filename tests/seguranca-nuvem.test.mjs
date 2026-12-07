@@ -3,6 +3,7 @@
 // registrado, backups só para o administrador, extensões perigosas (também no mover), lixeira, limite por endereço no
 // /api/aparelho, e a ficha pela internet (PDF sem link, prazo vencido, faxina). Dados fictícios.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { Cofre, CofreDO, TABELAS_CONHECIDAS, MAX_SALTO_NF, DIAS_EXCLUIDOS, COTA_DIA, MAX_EMAILS_DIA } from '../nuvem/cofre.mjs';
@@ -262,4 +263,71 @@ test('ficha pela internet: PDF sem link não é gravado; link vencido mostra só
   await r2.put('publico/fichas/9/interessado.json', JSON.stringify({ ...reg, vence_em: new Date(Date.now() - 100 * 86400000).toISOString() }));
   assert.ok(await faxinaDosLinks(env) >= 2);
   assert.equal([...r2.m.keys()].filter((k) => k.startsWith('publico/')).length, 0);
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------
+// Pacote 100mil (07/12/2026), melhorias 67, 69 e 71
+// ---------------------------------------------------------------------------------------------------------------------------
+const ARQUIVOS_NUVEM = fs.readdirSync(new URL('../nuvem/', import.meta.url)).filter((n) => n.endsWith('.mjs'));
+const fonteNuvem = (n) => fs.readFileSync(new URL(`../nuvem/${n}`, import.meta.url), 'utf8');
+
+test('67: todo arquivo que a nuvem devolve passa por respostaDeArquivo (sandbox, nosniff, baixar)', async () => {
+  // corpo permitido fora de resposta-arquivo.mjs: JSON, vazio, as páginas (texto fixo com CSP própria) e o robots.txt
+  const permitido = /^(JSON\.stringify|null|''|'User-agent|PAGINA|PRIVACIDADE|texto,)/;
+  const fora = [];
+  for (const n of ARQUIVOS_NUVEM.filter((x) => x !== 'resposta-arquivo.mjs')) {
+    for (const m of fonteNuvem(n).matchAll(/new Response\(\s*([^\n]{0,40})/g)) if (!permitido.test(m[1])) fora.push(`${n}: new Response(${m[1]}`);
+  }
+  assert.deepEqual(fora, [], 'arquivo devolvido sem respostaDeArquivo');
+  const { respostaDeArquivo } = await import('../nuvem/resposta-arquivo.mjs');
+  const r = respostaDeArquivo('<html xmlns="http://www.w3.org/1999/xhtml"><script>x</script></html>', { tipo: 'application/xml', nome: 'nota é.xml', extras: { 'Content-Security-Policy': 'default-src *', 'X-Content-Type-Options': 'x' } });
+  assert.match(r.headers.get('Content-Security-Policy'), /^sandbox; default-src 'none'/, 'quem chama não troca a proteção');
+  assert.equal(r.headers.get('X-Content-Type-Options'), 'nosniff');
+  assert.match(r.headers.get('Content-Disposition'), /^attachment; filename="nota _.xml"; filename\*=UTF-8''nota%20%C3%A9\.xml$/);
+  assert.match(respostaDeArquivo('x', { tipo: 'application/pdf', nome: 'a.pdf', abrir: true }).headers.get('Content-Disposition'), /^inline/);
+  // pelo Worker: anexo e versão PC
+  const r2 = r2Falso();
+  await r2.put('arquivos/Sala/contrato.pdf', '%PDF-1.4');
+  const env = { MODO_TESTE: '1', EMAIL_TESTE: DONO, ORIGEM: 'http://localhost:8787', DADOS: r2 };
+  const anexo = await W.atender(new Request('http://localhost:8787/api/arquivos/Sala/contrato.pdf'), env);
+  assert.equal(anexo.status, 200);
+  assert.match(anexo.headers.get('Content-Security-Policy'), /^sandbox/);
+  assert.match(anexo.headers.get('Content-Disposition'), /^inline/);
+});
+
+test('69: nenhum módulo da nuvem lê o corpo inteiro sem limite; contatos e termo param no máximo', async () => {
+  const fora = [];
+  for (const n of ARQUIVOS_NUVEM.filter((x) => x !== 'cofre.mjs')) { // o cofre só recebe do próprio Worker, que já leu com limite
+    if (/\brequest\.(text|json|arrayBuffer|formData|blob)\(\)/.test(fonteNuvem(n))) fora.push(n);
+  }
+  assert.deepEqual(fora, [], 'use lerAteLimite / lerJsonLimitado (corpo.mjs)');
+  const { lerJsonLimitado } = await import('../nuvem/corpo.mjs');
+  const grande = new ReadableStream({ start(c) { for (let i = 0; i < 40; i += 1) c.enqueue(new Uint8Array(1024 * 1024)); c.close(); } });
+  let lidos = 0;
+  const contado = grande.pipeThrough(new TransformStream({ transform(p, c) { lidos += p.byteLength; c.enqueue(p); } }));
+  const erro = (s, m) => Object.assign(new Error(m), { status: s });
+  await assert.rejects(lerJsonLimitado(new Request('https://x/', { method: 'POST', body: contado, duplex: 'half' }), 256 * 1024, erro), (e) => e.status === 413);
+  assert.ok(lidos <= 4 * 1024 * 1024, `parou cedo (${lidos} bytes lidos de 40 MB)`);
+  assert.deepEqual(await lerJsonLimitado(new Request('https://x/', { method: 'POST', body: '' }), 10, erro), {});
+  await assert.rejects(lerJsonLimitado(new Request('https://x/', { method: 'POST', body: '{x' }), 10, erro), (e) => e.status === 400);
+});
+
+test('71: rotas públicas do endereço da ficha têm limite por endereço de internet (429 antes do R2)', async () => {
+  const { LIMITE_PUBLICO, esquecerLimites } = await import('../nuvem/limite-ip.mjs');
+  const { atenderFicha } = await import('../nuvem/ficha-publica.mjs');
+  esquecerLimites();
+  let leituras = 0;
+  const r2 = r2Falso(); const get = r2.get.bind(r2);
+  r2.get = (...a) => { leituras += 1; return get(...a); };
+  const env = { DADOS: r2 };
+  const pedir = (ip) => atenderFicha(new Request('https://ficha.ankjck.com.br/api/publico/contatos', { headers: { 'X-Ficha-Token': 'x'.repeat(43), ...(ip ? { 'CF-Connecting-IP': ip } : {}) } }), env);
+  for (let i = 0; i < LIMITE_PUBLICO.max; i += 1) assert.equal((await pedir('198.51.100.9')).status, 404, 'link inválido, mas atendido');
+  const antes = leituras;
+  const r = await pedir('198.51.100.9');
+  assert.equal(r.status, 429);
+  assert.equal(r.headers.get('Retry-After'), '60');
+  assert.equal(leituras, antes, 'recusado sem ler o R2');
+  assert.equal((await pedir('198.51.100.10')).status, 404, 'outro endereço continua');
+  assert.equal((await (await atenderFicha(new Request('https://ficha.ankjck.com.br/contatos', { headers: { 'CF-Connecting-IP': '198.51.100.9' } }), env)).status), 200, 'a página em si abre (o limite é das rotas /api/publico/)');
+  esquecerLimites();
 });

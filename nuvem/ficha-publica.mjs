@@ -26,6 +26,9 @@
 // - Avisos a cada etapa (e-mail para a pessoa e para a equipe, celular da equipe): avisos-ficha.mjs e push.mjs.
 import { desinscrever, inscrever, publica, pushLigado, testarAparelho } from './push.mjs';
 import { paraLixeira } from './lixeira.mjs';
+import { lerAteLimite } from './corpo.mjs';
+import { passouDoLimite } from './limite-ip.mjs';
+import { respostaDeArquivo } from './resposta-arquivo.mjs';
 import { validadeDoLink } from '../docs/js/brasilia.js';
 // import circular de propósito (contatos-publico usa HSTS e hashDaChave daqui só dentro de funções)
 import { atenderContatosPublico, paginaDosContatos } from './contatos-publico.mjs';
@@ -64,33 +67,8 @@ async function lerJson(request, maximo = MAX_PEDIDO) {
   try { return JSON.parse(new TextDecoder().decode(corpo)); } catch { throw new ErroFicha(400, 'Pedido inválido.'); }
 }
 
-/**
- * Corpo do pedido lido aos pedaços, contando os bytes: passou do máximo, para de ler na hora (o Content-Length pode faltar
- * ou mentir). Devolve o ArrayBuffer, ou null se passou. Com o tamanho declarado, a memória é reservada uma vez só.
- */
-export async function lerAteLimite(request, maximo) {
-  const declarado = Number(request.headers.get('Content-Length') || 0);
-  if (declarado > maximo) return null;
-  if (!request.body) return new ArrayBuffer(0);
-  const leitor = request.body.getReader();
-  let alvo = declarado > 0 ? new Uint8Array(declarado) : null; // caminho comum: tudo cabe aqui
-  const partes = []; let total = 0;
-  for (;;) {
-    const { done, value } = await leitor.read();
-    if (done) break;
-    if (total + value.byteLength > maximo) { try { await leitor.cancel(); } catch { /* já fechado */ } return null; }
-    if (alvo && total + value.byteLength <= alvo.byteLength) alvo.set(value, total);
-    else {
-      if (alvo) { partes.push(alvo.slice(0, total)); alvo = null; } // veio mais do que o declarado: junta no fim
-      partes.push(value);
-    }
-    total += value.byteLength;
-  }
-  if (alvo) return total === alvo.byteLength ? alvo.buffer : alvo.slice(0, total).buffer;
-  const junto = new Uint8Array(total); let pos = 0;
-  for (const p of partes) { junto.set(p, pos); pos += p.byteLength; }
-  return junto.buffer;
-}
+// a leitura com limite mora em corpo.mjs (um lugar só para todos os módulos); continua exportada daqui para quem já importa
+export { lerAteLimite };
 
 async function lerBytes(request, maximo) {
   const corpo = await lerAteLimite(request, maximo);
@@ -649,7 +627,7 @@ export async function baixarPdfPublico(request, env) {
   if (registro.vence_em < new Date().toISOString()) throw new ErroFicha(410, 'O prazo deste link acabou. Peça um novo para quem enviou.');
   const obj = registro.pdf ? await env.DADOS.get(chavePdf(fichaId, pessoa)) : null;
   if (!obj) throw new ErroFicha(404, 'A ficha em PDF ainda não está disponível.');
-  return new Response(obj.body, { headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${pessoa === 'interessado' ? 'ficha-cadastral' : 'ficha-do-fiador'}.pdf"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
+  return respostaDeArquivo(obj.body, { tipo: 'application/pdf', nome: `${pessoa === 'interessado' ? 'ficha-cadastral' : 'ficha-do-fiador'}.pdf`, extras: { 'Referrer-Policy': 'no-referrer', ...HSTS } });
 }
 
 // ---------------------------------------------------------------------------
@@ -667,6 +645,8 @@ export async function atenderFicha(request, env, { avisar = null, caminho = null
     if (rota === '/reserva' && m === 'GET') return paginaDoAceite(); // termo de aceite da reserva (aceite-reserva.mjs)
     if (rota === '/robots.txt') return new Response('User-agent: *\nDisallow: /\n', { headers: { 'Content-Type': 'text/plain' } });
     if (!rota.startsWith('/api/publico/')) return json(404, { erro: 'Não encontrado.' });
+    // limite por endereço de internet (limite-ip.mjs): antes de ler o R2 ou mandar e-mail
+    if (passouDoLimite(request, 'publico')) return json(429, { erro: 'Muitos pedidos deste endereço. Espere um minuto e tente de novo.' }, { 'Retry-After': '60' });
     if (m !== 'GET') {
       // gravação só da própria página (o navegador manda o cabeçalho; outro site não consegue)
       if (request.headers.get('X-Ficha') !== '1') throw new ErroFicha(403, 'Pedido recusado.');
