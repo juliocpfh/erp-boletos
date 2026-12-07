@@ -1286,6 +1286,10 @@ async function montarExtras(raiz, vivo = () => true) {
 /** Celular: tabelas que não cabem viram cartões (com o nome da coluna em cada valor); caixas com rolagem ganham o aviso. */
 function arrumarTabelas(raiz) {
   encaixarFaturas(raiz);
+  arrumarCartoes(raiz);
+}
+
+function arrumarCartoes(raiz) {
   if (window.matchMedia?.('(max-width: 760px)').matches) cartoesNoCelular(raiz);
   // no celular, as tabelas largas viram cartões: cada célula mostra o nome da coluna (ver estilo.css, @media)
   for (const tabela of raiz.querySelectorAll('table.responsiva')) {
@@ -1307,6 +1311,21 @@ function arrumarTabelas(raiz) {
 if (typeof document.addEventListener === 'function') {
   document.addEventListener('toggle', (ev) => { if (ev.target && ev.target.tagName === 'DETAILS' && ev.target.open) arrumarTabelas(ev.target); }, true);
   document.addEventListener('caixa-aberta', (ev) => { if (ev.target && ev.target.querySelectorAll) arrumarTabelas(ev.target); });
+}
+
+// celular girado (deitado → em pé) ou janela que mudou de largura: as tabelas largas viram cartões e o aviso de rolagem é medido de
+// novo (06/12/2026: antes só no desenho da tela, e a tabela ficava cortada até trocar de tela); espera a largura parar de mudar
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  let esperaGiro = null;
+  let largura = window.innerWidth;
+  const rearrumar = () => {
+    if (window.innerWidth === largura) return; // só a altura mudou (teclado do celular abrindo): nada a refazer
+    largura = window.innerWidth;
+    clearTimeout(esperaGiro);
+    esperaGiro = setTimeout(() => { const app = document.getElementById('app'); if (app) arrumarCartoes(app); }, 300);
+  };
+  window.addEventListener('resize', rearrumar);
+  window.addEventListener('orientationchange', rearrumar);
 }
 
 /** Tabelas com desenho próprio (fatura, contrato, vistoria, boleto, cartas): continuam como estão no celular. */
@@ -1574,7 +1593,7 @@ document.addEventListener('change', async (ev) => {
     ev.target.closest('form').querySelectorAll('input[name=ids]').forEach((x) => { x.checked = ev.target.checked; });
     return;
   }
-  // caixa marcada mostra um campo (ex.: baixa em lote "pagaram atrasado, em" → a data)
+  // caixa marcada mostra um campo (data-mostra → data-grupo-mostra)
   if (ev.target.matches('input[data-mostra]')) {
     ev.target.closest('form').querySelectorAll(`[data-grupo-mostra="${ev.target.dataset.mostra}"]`).forEach((x) => { x.hidden = !ev.target.checked; });
     return;

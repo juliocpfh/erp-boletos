@@ -91,6 +91,7 @@ function mundo({ hostname = 'erp.exemplo.com.br', publicada = A, armazem = new M
     Object.defineProperty(req, 'mode', { value: modo });
     let resposta;
     ouvintes.fetch({ request: req, respondWith: (p) => { resposta = p; }, waitUntil: (p) => { fundo.push(p); } });
+    if (!resposta) return null; // o service worker deixou passar direto ao site (ex.: /api/, offline/)
     return (await resposta).text();
   };
   const terminarFundo = async () => {
@@ -234,6 +235,34 @@ test('o aparelho para no meio da troca pela versão nova: a abertura seguinte te
   assert.match(await outro.pedir('js/exportar.js'), /@ Sun, 08/);
   assert.ok(!outro.armazem.has('imoveis-telas-nova'));
   assert.equal(await emUso.get('https://erp.exemplo.com.br/__versao-publicada').clone().text(), B);
+});
+
+test('versão PC (offline/) nunca passa pela cópia: não é guardada nem baixada de novo a cada publicação (06/12/2026)', async () => {
+  const PROG = 'offline/administracao-imoveis.html';
+  for (const lista of [false, true]) {
+    const m = mundo();
+    m.site.lista = lista;
+    await m.abrir();
+    assert.equal(await m.pedir(PROG), null, 'vai direto ao site (o backup seguro confere a data com HEAD e baixa com GET: os dois do site)');
+    await m.terminarFundo();
+    assert.ok(!m.guardados().includes(`/${PROG}`));
+    // cópia de antes da mudança, com a versão PC guardada: na publicação nova ela não é baixada de novo e sai da cópia na troca
+    m.armazem.get('imoveis-telas-v3').set(`https://erp.exemplo.com.br/${PROG}`, new Response('velha', { headers: { 'last-modified': A } }));
+    m.site.publicada = B;
+    m.pedidos.length = 0;
+    await m.abrir();
+    await m.terminarFundo();
+    assert.deepEqual(m.pedidos.filter((p) => p.includes('offline/')), [], `nada da versão PC foi baixado (lista: ${lista})`);
+    assert.ok(!m.guardados().includes(`/${PROG}`), 'saiu da cópia');
+    assert.match((await m.abrir())[1], /08 Nov 2026/, 'a versão nova entrou em uso');
+  }
+});
+
+test('"Atualizar agora" só recarrega: nunca apaga a cópia do aparelho (sem internet nessa hora, o aplicativo abriria em branco)', () => {
+  const acoes = fs.readFileSync(new URL('../docs/js/telas/acoes.js', import.meta.url), 'utf8');
+  const corpo = acoes.slice(acoes.indexOf('async atualizarSistema()'), acoes.indexOf('location.reload()', acoes.indexOf('async atualizarSistema()')));
+  assert.ok(corpo.length > 0 && corpo.length < 1500);
+  assert.doesNotMatch(corpo, /caches\.delete/);
 });
 
 test('sem internet: a página e os arquivos vêm da cópia', async () => {

@@ -299,11 +299,12 @@ tr.cancelada td:last-child, tr.cancelada td:nth-last-child(2) { text-decoration:
 tr.linha-controle td { background: #faf8ff; }
 
 /* Mensagens do topo com botão de fechar */
-dialog.janela-erro { border: 2px solid var(--perigo); border-radius: 8px; max-width: 460px; padding: 18px 20px; }
+/* min(): no celular fica uma margem de 12 px em volta (72 = 2 x 12 + espaço interno e borda); antes a janela encostava nas bordas */
+dialog.janela-erro { border: 2px solid var(--perigo); border-radius: 8px; max-width: min(460px, calc(100% - 72px)); padding: 18px 20px; }
 dialog.janela-erro::backdrop { background: rgba(0, 0, 0, .45); }
 dialog.janela-erro p { margin: 0 0 14px; font-size: 16px; }
 /* Janela de pergunta (confirmações); "forte" = a segunda confirmação, mais chamativa */
-dialog.janela-pergunta { border-color: var(--aviso); max-width: 560px; }
+dialog.janela-pergunta { border-color: var(--aviso); max-width: min(560px, calc(100% - 72px)); }
 dialog.janela-pergunta h3 { margin: 0 0 10px; }
 dialog.janela-pergunta .corpo { margin-bottom: 14px; }
 dialog.janela-pergunta label.check { display: block; padding: 4px 0; }
@@ -495,6 +496,8 @@ input.doc-invalido { border-color: var(--perigo); }
 .grupo-baixa { border-top: 1px solid #bbf7d0; padding: 8px 0; }
 .lista-baixa { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 6px 0; }
 .lista-baixa .check-mini { font-weight: 400; }
+/* boleto vencido na baixa em lote: uma linha cada, com o dia em que pagou e "Pago em dia" */
+.lista-baixa .linha-baixa { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .historico-iptu { margin-top: 14px; border-top: 1px solid var(--borda); padding-top: 8px; }
 .historico-iptu summary { cursor: pointer; }
 .caixa-historico summary { cursor: pointer; }
@@ -626,7 +629,8 @@ button.q-aberto:hover { outline: 2px solid #791F1F; }
   /* tabela "responsiva": cada linha vira um cartão com o nome da coluna antes de cada valor */
   table.responsiva, table.responsiva tbody { display: block; }
   table.responsiva tr { display: block; border: 1px solid var(--borda); border-radius: 8px; padding: 6px 10px; margin-bottom: 10px; background: var(--cartao); }
-  table.responsiva tr:first-child { display: none; }
+  /* só a linha de títulos (1ª do 1º tbody): tabela com outro tbody (ex.: os depósitos do FCI) não perde a 1ª linha dele */
+  table.responsiva > tbody:first-of-type > tr:first-child { display: none; }
   table.responsiva td { display: block; padding: 5px 0; border-bottom: 1px dashed var(--borda); text-align: left; white-space: normal; }
   table.responsiva td:last-child { border-bottom: 0; }
   table.responsiva td:empty { display: none; }
@@ -710,6 +714,8 @@ body.com-visualizador { overflow: hidden; }
   .botoes-doc .botao { display: inline-flex; align-items: center; justify-content: center; }
   .tel-inq { white-space: nowrap; }
   a.so-celular { display: inline-block; }
+  /* "Selecionar todos" dos Boletos e "Marcar todos" da Régua: a linha de títulos some nos cartões, a caixa vem fora da tabela */
+  label.so-celular { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-weight: 600; }
   .linha-inq { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: clamp(11px, calc((100vw - 76px) / (var(--letras) * 0.5)), 15px); }
 }
 

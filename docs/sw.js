@@ -29,6 +29,9 @@ const SEMPRE_CONFERIR = ['localhost', '127.0.0.1'].includes(self.location.hostna
 const VERSAO_VENDOR = '2026-11-13';
 const VENDOR = './__versao-vendor'; // entrada do cache com a VERSAO_VENDOR das bibliotecas guardadas
 const EH_VENDOR = /\/vendor\//;
+// Versão PC (offline/, 5 MB, só o backup seguro do computador a baixa): nunca passa pela cópia do aparelho (06/12/2026). Guardada,
+// era baixada de novo a cada publicação sem ninguém pedir, e com sinal fraco o sistema gravava a versão anterior com a data da nova.
+const FORA_DA_COPIA = /\/offline\//;
 const FOLGA_DATA = 60 * 1000; // o GitHub grava os arquivos de uma publicação um a um: a data de cada um varia alguns segundos
 const ESPERA_SEGUNDO_PLANO = 3000; // ms: o que fica em segundo plano começa depois da abertura, sem disputar a internet com ela
 // Sinal fraco (celular): a conferência da versão e a página não seguram a abertura além destes limites; passou disso, abre a cópia
@@ -333,6 +336,7 @@ async function conferirVersao(doSite) {
     p = new Map();
     for (const k of await c.keys()) {
       if (INTERNOS.includes(k.url) || k.url === PAGINA) continue;
+      if (FORA_DA_COPIA.test(new URL(k.url).pathname)) continue; // guardada antes de 06/12/2026: sai da cópia na troca
       if (!vendorMudou && EH_VENDOR.test(new URL(k.url).pathname)) continue; // biblioteca igual: fica como está, sem baixar de novo
       p.set(k.url, 0);
     }
@@ -389,6 +393,7 @@ async function baixarPendentes() {
     const c = await caches.open(paraNova ? NOVA : CACHE);
     for (const url of [...pendentes.keys()]) {
       if (marca !== versao || atualizando !== paraNova) return; // outra abertura achou uma versão mais nova (ou a nova entrou em uso)
+      if (FORA_DA_COPIA.test(new URL(url).pathname)) { await c.delete(url); marcarPendente(url, false); continue; }
       const guardada = await c.match(url);
       if (guardada && daVersao(guardada)) { marcarPendente(url, false); continue; } // a página já pediu
       let r;
@@ -436,7 +441,7 @@ async function emSegundoPlano() {
 self.addEventListener('fetch', (ev) => {
   const req = ev.request;
   const url = new URL(req.url);
-  if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.includes('/api/') || url.pathname.includes('/cdn-cgi/')) return;
+  if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.includes('/api/') || url.pathname.includes('/cdn-cgi/') || FORA_DA_COPIA.test(url.pathname)) return;
   if (url.pathname.endsWith('/__versao-publicada') || url.pathname.endsWith('/__para-baixar')) return;
   if (req.mode === 'navigate') {
     // uma ida ao site: a própria página, sem o cache do navegador (que a guardaria por 10 min), traz a data de publicação

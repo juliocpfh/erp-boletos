@@ -952,7 +952,13 @@ export const ACOES = {
   },
 
   async condominioConferido({ id, mes }) {
-    await alterar((db) => R.marcarCondominioConferido(db, Number(id), mes, login()));
+    await alterar((db) => {
+      // os meses são conferidos em ordem: conferir 11/2026 com 10/2026 por conferir não fecha 10/2026 (06/12/2026)
+      const c = R.buscar(db, 'contratos', Number(id));
+      const antes = c && R.condominioPendenteAntes(c, mes);
+      if (antes) throw new C.ErroUsuario(`Nada foi marcado: antes do condomínio de ${compBr(mes)}, confira o de ${compBr(antes)} (os meses são conferidos em ordem).`);
+      R.marcarCondominioConferido(db, Number(id), mes, login());
+    });
     await mostrar();
   },
 
@@ -2548,7 +2554,9 @@ export const ACOES = {
 
   /** Sistema: apaga as telas guardadas no aparelho (não os dados nem o que espera envio) e abre a versão nova. */
   async atualizarSistema() {
-    if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
+    // só recarrega: o sw.js baixa a versão nova e mantém a guardada até a nova chegar inteira. Antes apagava a cópia do aparelho
+    // primeiro, e com a internet caindo nessa hora o aplicativo não abria mais sem internet (06/12/2026)
+    if (navigator.onLine === false) throw new C.ErroUsuario('Sem internet agora: tente atualizar quando tiver sinal. O sistema continua funcionando com a versão guardada.');
     for (const reg of (await navigator.serviceWorker?.getRegistrations?.()) || []) await reg.update().catch(() => {});
     location.reload();
   },

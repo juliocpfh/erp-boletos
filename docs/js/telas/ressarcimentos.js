@@ -33,7 +33,9 @@ export function linhasDoMes(mes, hoje = C.hojeIso()) {
       const lancados = doMes.filter((x) => x.contrato_id === c.id);
       const antesDaEntrada = mes < C.competenciaDe(c.data_entrada || hoje);
       const conferido = lancados.length > 0 || antesDaEntrada || (!!c.condominio_conferido_ate && c.condominio_conferido_ate >= mes);
-      return { c, i, predio: chaveDoPredio(i), lancados, conferido, antesDaEntrada };
+      // mês mais antigo por conferir (os meses são conferidos em ordem, 06/12/2026): o botão leva até ele
+      const faltaAntes = !conferido ? R.condominioPendenteAntes(c, mes, hoje) : null;
+      return { c, i, predio: chaveDoPredio(i), lancados, conferido, antesDaEntrada, faltaAntes };
     })
     .sort((a, b) => a.predio.localeCompare(b.predio, 'pt-BR') || String(a.i ? a.i.nome : '').localeCompare(String(b.i ? b.i.nome : ''), 'pt-BR'));
 }
@@ -48,7 +50,9 @@ export function telaRessarcimentos(q) {
   const total = linhas.reduce((t, x) => t + x.lancados.reduce((s, r) => s + r.valor, 0), 0);
   const aqui = (extra = {}) => `#/ressarcimentos?${new URLSearchParams({ mes, ...(porInquilino ? { ver: 'inquilino' } : {}), ...extra })}`;
   const lancar = (c) => link(`#/novo/ressarcimentos?contrato=${c.id}&de=ressarcimentos&mes=${mes}`, 'Lançar taxa', 'botao pequeno');
-  const conferir = (x) => (!x.conferido && opera() ? botao('condominioConferido', 'Conferido: sem taxa', { id: x.c.id, mes }, 'secundario pequeno') : '');
+  const conferir = (x) => (x.conferido || !opera() ? ''
+    : x.faltaAntes ? link(aqui({ mes: x.faltaAntes }), `Falta conferir ${compBr(x.faltaAntes)} antes`, 'botao secundario pequeno')
+      : botao('condominioConferido', 'Conferido: sem taxa', { id: x.c.id, mes }, 'secundario pequeno'));
   const situacao = (x) => (x.antesDaEntrada ? etiqueta('antes da entrada', 'neutra') : x.lancados.length ? etiqueta(`${C.plural(x.lancados.length, 'taxa lançada', 'taxas lançadas')}`, 'ok')
     : x.conferido ? etiqueta('conferido: sem taxa', 'ok') : etiqueta('a conferir', 'aviso'));
   const taxas = (x) => x.lancados.map((r) => `<div>${esc(r.descricao)} <b>${reais(r.valor)}</b> · ${r.data_pagamento ? `pago ${dataBr(r.data_pagamento)}` : etiqueta('falta o comprovante', 'aviso')}

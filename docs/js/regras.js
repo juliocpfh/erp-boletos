@@ -8208,12 +8208,26 @@ export function reaplicarRessarcimentos(d, contratoId, usuario) {
  * reais: o do Ascot de 11/2026, que vence em 05/12, chegou em 24/11 e o fechamento de 12/2026 dizia "nada a conferir").
  */
 export function condominioAConferir(c, hoje = C.hojeIso(), { ate = null } = {}) {
-  if (!inquilinoPagaCondominio(c) || !contratoAtivo(c, hoje)) return null;
-  const ultimo = C.somarMeses(C.competenciaDe(hoje), -1); // o mês que acabou: o inquilino já pagou o condomínio dele
-  const limite = ate || ultimo;
-  const inicio = C.competenciaDe(c.data_entrada || hoje);
-  const proximo = c.condominio_conferido_ate ? C.somarMeses(c.condominio_conferido_ate, 1) : (inicio > ultimo ? inicio : ultimo);
+  const proximo = proximoCondominio(c, hoje);
+  const limite = ate || C.somarMeses(C.competenciaDe(hoje), -1); // o mês que acabou: o inquilino já pagou o condomínio dele
   return proximo && proximo <= limite ? proximo : null;
+}
+
+/** Primeiro mês de condomínio ainda não conferido, sem limite de data (o próximo que o "Conferido" pode fechar), ou null. */
+function proximoCondominio(c, hoje) {
+  if (!inquilinoPagaCondominio(c) || !contratoAtivo(c, hoje)) return null;
+  const ultimo = C.somarMeses(C.competenciaDe(hoje), -1);
+  const inicio = C.competenciaDe(c.data_entrada || hoje);
+  return c.condominio_conferido_ate ? C.somarMeses(c.condominio_conferido_ate, 1) : (inicio > ultimo ? inicio : ultimo);
+}
+
+/**
+ * Mês anterior a ``mes`` com o condomínio ainda por conferir, ou null: os meses são conferidos em ordem (06/12/2026). Ex.:
+ * conferido até 09/2026 e a tela em 11/2026 → '2026-10' (antes de 11/2026 é preciso conferir 10/2026).
+ */
+export function condominioPendenteAntes(c, mes, hoje = C.hojeIso()) {
+  const proximo = proximoCondominio(c, hoje);
+  return proximo && proximo < mes ? proximo : null;
 }
 
 export function alertaCondominio(c, hoje = C.hojeIso()) {
@@ -8295,11 +8309,21 @@ export function alertaRessarcimentoEmAcordo(d, c) {
   return null;
 }
 
-export function marcarCondominioConferido(d, contratoId, mes, usuario) {
+/**
+ * Marca o condomínio de ``mes`` como conferido. O "conferido até" só anda sem pular mês (06/12/2026: conferir 11/2026 com
+ * 10/2026 por conferir dava 10/2026 como conferido sem ninguém olhar): mês depois de um pendente não muda nada (devolve
+ * false). Ao andar, passa também pelos meses seguintes que já têm taxa lançada (lançar a taxa é conferir aquele mês). Ex.:
+ * conferido até 09/2026, taxa lançada em 11/2026 e depois 10/2026 conferido → conferido até 11/2026.
+ */
+export function marcarCondominioConferido(d, contratoId, mes, usuario, hoje = C.hojeIso()) {
   const c = buscar(d, 'contratos', contratoId);
-  if (!c.condominio_conferido_ate || mes > c.condominio_conferido_ate) {
-    atualizar(d, 'contratos', c.id, { condominio_conferido_ate: mes }, usuario, `${c.inquilino_nome}: condomínio de ${C.compBr(mes)} conferido`);
-  }
+  if (c.condominio_conferido_ate && mes <= c.condominio_conferido_ate) return true;
+  if (condominioPendenteAntes(c, mes, hoje)) return false;
+  let ate = mes;
+  const lancados = new Set((d.ressarcimentos || []).filter((r) => r.contrato_id === c.id).map((r) => r.competencia_condominio));
+  while (lancados.has(C.somarMeses(ate, 1))) ate = C.somarMeses(ate, 1);
+  atualizar(d, 'contratos', c.id, { condominio_conferido_ate: ate }, usuario, `${c.inquilino_nome}: condomínio de ${C.compBr(mes)} conferido`);
+  return true;
 }
 
 // --------------------------------------------------------------------------

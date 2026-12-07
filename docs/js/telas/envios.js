@@ -158,19 +158,42 @@ export const FORMULARIOS = {
     if (!ids.length) throw new C.ErroUsuario('Marque os boletos deste vencimento que foram pagos.');
     const vencs = new Set(ids.map((id) => (buscar('cobrancas', id) || {}).vencimento));
     if (vencs.size > 1) throw new C.ErroUsuario('Confirme juntos só boletos do mesmo vencimento.');
-    // atrasados (D7): o grupo informa o dia em que pagaram; multa e juros até esse dia, como na confirmação um a um
-    const atrasado = fd.get('atrasado') === '1';
-    const dataPagou = atrasado ? String(fd.get('pagou') || '') || data : null;
-    if (atrasado && !/^\d{4}-\d{2}-\d{2}$/.test(dataPagou)) throw new C.ErroUsuario('Informe o dia em que pagaram.');
-    if (atrasado && dataPagou > data) throw new C.ErroUsuario('O dia em que pagaram não pode ser depois da data em que o dinheiro entrou.');
-    // vencimento em dia não útil vale até o próximo dia útil (C.limitePagamento): pagar nesse dia é em dia, sem multa e juros
-    const limiteLote = C.limitePagamento([...vencs][0]);
-    if (atrasado && dataPagou <= limiteLote) throw new C.ErroUsuario(`Pagaram até ${dataBr(limiteLote)}${limiteLote !== [...vencs][0] ? ` (o vencimento ${dataBr([...vencs][0])} não é dia útil e vale até esse dia)` : ' (o vencimento)'}: é pagamento em dia, sem multa e juros. Use a baixa sem "pagaram atrasado".`);
-    pagamentoNaoFuturo(data, dataPagou);
+    pagamentoNaoFuturo(data);
+    // boleto vencido (decisão do dono de 07/12/2026): cada um diz o dia em que pagou, ou "Pago em dia" (pagou até o vencimento, o
+    // banco compensou depois). Sem nenhum dos dois, nada é baixado (antes, a baixa era em dia e a multa e os juros sumiam sem
+    // pergunta). Multa e juros até o dia em que pagou, como na confirmação de um boleto só; pagar até o limite (vencimento em dia
+    // não útil vale até o próximo dia útil, C.limitePagamento) dá em dia, sem multa e juros.
+    const nome = (cb) => (buscar('contratos', cb.contrato_id) || {}).inquilino_nome || `boleto ${compBr(cb.competencia)}`;
+    const como = new Map();
+    const semData = [];
+    for (const id of ids) {
+      const cb = buscar('cobrancas', id);
+      if (!cb || !fd.has(`pagou_${id}`)) { como.set(id, { pagouEmDia: true, dataPagou: null }); continue; } // não vencido: em dia
+      if (fd.get(`emdia_${id}`) === '1') { como.set(id, { pagouEmDia: true, dataPagou: null }); continue; }
+      const pagou = String(fd.get(`pagou_${id}`) || '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(pagou)) { semData.push(nome(cb)); continue; }
+      if (pagou > data) throw new C.ErroUsuario(`${nome(cb)}: o dia em que pagou (${dataBr(pagou)}) não pode ser depois da data em que o dinheiro entrou (${dataBr(data)}).`);
+      pagamentoNaoFuturo(data, pagou);
+      como.set(id, { pagouEmDia: false, dataPagou: pagou });
+    }
+    if (semData.length) throw new C.ErroUsuario(`Boleto vencido: informe o dia em que pagou, ou marque "Pago em dia" se pagou até o vencimento. Falta em: ${semData.join(', ')}. Nada foi baixado.`);
+    // os que pagaram depois do vencimento: o valor de cada um, com multa e juros, para conferir antes de gravar
+    const atrasados = ids.map((id) => [buscar('cobrancas', id), como.get(id)]).filter(([cb, x]) => cb && R.aCobrar(cb) && !x.pagouEmDia).map(([cb, x]) => {
+      const p = R.previstoNoPagamento(cb, data, x);
+      return `${nome(cb)}: pagou em ${dataBr(x.dataPagou)}, ${p.pontual ? `até o limite do vencimento: ${reais(p.valor_devido)}, sem multa e juros` : `${reais(p.valor_devido)} com ${C.plural(p.dias_atraso, 'dia')} de atraso (multa ${reais(p.multa)} e juros ${reais(p.juros)})`}`;
+    });
+    if (atrasados.length && !(await confirmar(`• ${atrasados.join('\n• ')}\n\nO valor recebido de cada um é este. Confirmar a baixa?`, { titulo: 'Confira os pagamentos com atraso', sim: 'Confirmar a baixa', nao: 'Voltar' }))) return;
     await confirmarAvisos([dataMuitoAntiga(data)].filter(Boolean));
-    let r;
-    await alterar((db) => { r = R.baixarEmLote(db, ids, data, login(), { pagouEmDia: !atrasado, dataPagou }); });
-    aviso(`${r.feitos.length} pagamento(s) confirmado(s) ${atrasado ? `com atraso (pagaram em ${dataBr(dataPagou)}, com multa e juros)` : 'em dia'}, com entrada em ${dataBr(data)}.${r.pulados.length ? ` ${r.pulados.length} já estavam pagos ou em carência e ficaram como estavam.` : ''}`, atrasado ? 'aviso' : 'ok');
+    const r = { feitos: [], pulados: [] };
+    await alterar((db) => {
+      for (const id of ids) {
+        const um = R.baixarEmLote(db, [id], data, login(), como.get(id));
+        r.feitos.push(...um.feitos.map((cb) => R.buscar(db, 'cobrancas', cb.id))); r.pulados.push(...um.pulados);
+      }
+    });
+    const comAtraso = r.feitos.filter((cb) => cb && cb.situacao === 'Paga com atraso').length;
+    const emDia = r.feitos.length - comAtraso;
+    aviso(`${C.plural(r.feitos.length, 'pagamento confirmado', 'pagamentos confirmados')}, com entrada em ${dataBr(data)}: ${[emDia && `${emDia} em dia`, comAtraso && `${comAtraso} com atraso (com multa e juros)`].filter(Boolean).join(' e ')}.${r.pulados.length ? ` ${r.pulados.length} já estavam pagos ou em carência e ficaram como estavam.` : ''}`, comAtraso ? 'aviso' : 'ok');
     await mostrar();
   },
 
