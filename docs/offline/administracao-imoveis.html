@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-0DtrLdUT4mm4SlQ+I4NbYx2RUxvxsPD/705r/M/Gj+0=' 'sha256-MYEZI5U8smEkMPH8PEMyMIP4kdX5o79uULKhxxCSilU='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-0DtrLdUT4mm4SlQ+I4NbYx2RUxvxsPD/705r/M/Gj+0=' 'sha256-lLT6njozHIDX4AWJznLIfH1i0lXLN0SFVgAKDtvVJIs='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="referrer" content="no-referrer">
-<meta name="fontes" content="8d341d5dc958c941">
+<meta name="fontes" content="2bdf3ecc65d782d7">
 <title>Administração de Imóveis</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>">
 <style>:root {
@@ -1858,6 +1858,21 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
           explica: 'O contrato manda o inquilino avisar por escrito 30 dias antes de sair; sem o aviso, ele paga 1 mês de aluguel e encargos (IPTU e seguro do boleto). A data do aviso é informada em "Saída do inquilino" (ou "Adiar ou mudar a data"). No cálculo final aparece a multa sugerida com o botão "Usar": nada entra sozinho.',
           consequencia: "Só muda a sugestão do cálculo final; a equipe sempre pode mudar ou dispensar. Se o inquilino sair antes do fim do contrato, a multa da saída antecipada (3 aluguéis proporcionais) também aparece: o sistema sugere só a maior das duas, porque cobrar as duas pelo mesmo fato pode ser visto como multa em dobro.",
           lei: LI + ", art. 6º, parágrafo único (falta do aviso: um mês de aluguel e encargos); Código Civil, art. 413 (redução da multa)."
+        },
+        // decisão do dono de 07/12/2026 (documentacao/MULTA_SAIDA_RENOVACAO.md): renovado com prazo novo, a proporção conta desde a renovação
+        {
+          chave: "multa_saida_base_renovacao",
+          grupo: "contrato",
+          rotulo: "Saída antes do fim, depois de uma renovação: a multa é proporcional a qual prazo",
+          tipo: "opcao",
+          padrao: "prazo_renovado",
+          opcoes: [
+            ["prazo_renovado", "Só o prazo da última renovação (padrão do sistema)", "Aluguel R$ 2.000,00 (multa de 3 aluguéis = R$ 6.000,00), contrato de 30 meses renovado por mais 24 e saída 12 meses antes do fim → R$ 6.000,00 × 12/24 = R$ 3.000,00. Contrato de 12 meses renovado por mais 12, saída 6 meses antes do fim → R$ 3.000,00. Legal, mas sem posição firme na Justiça: o único acórdão achado (TJRS) contou o prazo todo, e o juiz pode reduzir a multa (Código Civil, art. 413)."],
+            ["prazo_todo", "O prazo todo, desde o início do contrato", "Mesmos exemplos: R$ 6.000,00 × 12/54 = R$ 1.333,33 e R$ 6.000,00 × 6/24 = R$ 1.500,00. É a leitura mais segura (multa menor), mas quem renovou paga menos do que pagaria sem renovar (sem renovação, 12 de 30 meses faltando = R$ 2.400,00)."]
+          ],
+          explica: 'Vale só para o contrato renovado com nova data de término (renovação registrada ou termo aditivo de prorrogação assinado). Renovado sem prazo (passou a prazo indeterminado), não há multa da saída antecipada: só a da falta do aviso de 30 dias. Contrato sem renovação: a proporção é sempre pelo prazo do contrato. A troca de titular não é renovação: o prazo continua o do contrato original. No cálculo final a multa aparece como sugestão, com o botão "Usar": nada entra sozinho.',
+          consequencia: "Só muda a multa sugerida no cálculo final dos contratos renovados com prazo; a equipe sempre pode mudar ou dispensar. Se o fiador não assinou a renovação, ele pode não responder por esta multa (Súmula 214 do STJ).",
+          lei: LI + ", art. 4º (multa proporcional ao prazo que falta); Código Civil, art. 413 (o juiz reduz a multa por equidade)."
         },
         {
           chave: "mes_seguinte_padrao",
@@ -6651,6 +6666,7 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     DIAS_ADIAR_ALERTA: () => DIAS_ADIAR_ALERTA,
     DIAS_AVISO_SAIDA: () => DIAS_AVISO_SAIDA,
     DIAS_CUIDANDO_ALERTA: () => DIAS_CUIDANDO_ALERTA,
+    DIAS_TEMPORADA: () => DIAS_TEMPORADA,
     DICA_DOCUMENTOS: () => DICA_DOCUMENTOS,
     DOCUMENTOS_ENTRADA: () => DOCUMENTOS_ENTRADA,
     DOCUMENTOS_RENDA: () => DOCUMENTOS_RENDA,
@@ -6759,7 +6775,9 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     atrasoQuitado: () => atrasoQuitado,
     atualizar: () => atualizar,
     avisoDosDocumentos: () => avisoDosDocumentos,
+    avisoFiadorDaRenovacao: () => avisoFiadorDaRenovacao,
     avisoNumeroNfNaVolta: () => avisoNumeroNfNaVolta,
+    avisosDaRenovacao: () => avisosDaRenovacao,
     avisosLegaisDoContrato: () => avisosLegaisDoContrato,
     baixarEmLote: () => baixarEmLote,
     baixarNotificacoesDeAtraso: () => baixarNotificacoesDeAtraso,
@@ -7139,6 +7157,7 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     percentualBonificacao: () => percentualBonificacao,
     perdaHerdada: () => perdaHerdada,
     periodoCarencia: () => periodoCarencia,
+    periodoDaMultaSaida: () => periodoDaMultaSaida,
     podeRemoverComprovanteGarantia: () => podeRemoverComprovanteGarantia,
     prazoContestarSaida: () => prazoContestarSaida,
     prazoDoContrato: () => prazoDoContrato,
@@ -9779,15 +9798,59 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
   }
   function multaSaidaAntecipada(d2, c) {
     if (!c || !c.data_saida || c.prazo_tipo === "Indeterminado" || fimDeVinculo(d2, c)) return null;
-    const original = c.contrato_anterior_id && cadeiaDeContratos(d2, c).antes[0] || c;
-    const inicio = original.data_entrada || original.vigencia_inicio || c.data_entrada || c.vigencia_inicio;
     const fim = fimDoContrato(d2, c);
-    if (!inicio || !fim || c.data_saida >= fim || c.data_saida < inicio) return null;
-    const total = diasEntre(inicio, fim);
+    const p2 = periodoDaMultaSaida(d2, c, c.data_saida);
+    if (!p2 || !fim || c.data_saida >= fim || c.data_saida < p2.inicio) return null;
+    const total = diasEntre(p2.inicio, fim);
     const restam = diasEntre(c.data_saida, fim);
     const aluguel = aluguelAtual(d2, c, c.data_saida);
     if (!(total > 0) || !(aluguel > 0)) return null;
-    return { valor: Math.round(3 * aluguel * restam / total), aluguel, inicio, fim, restam, total, herdado: original !== c };
+    return { valor: Math.round(3 * aluguel * restam / total), aluguel, inicio: p2.inicio, fim, restam, total, herdado: p2.herdado, renovacao: p2.renovacao, regra: p2.regra };
+  }
+  function fimAntesDaPrimeiraRenovacao(d2, x, r) {
+    if (r.prazo_tipo_anterior === "Indeterminado") return null;
+    if (dataValida(r.vigencia_fim_anterior || "")) return r.vigencia_fim_anterior;
+    if (x.contrato_anterior_id) return fimDoPrazoHerdado(d2, x);
+    const inicio = x.data_entrada || x.vigencia_inicio;
+    return inicio && r.prazo_meses_anterior > 0 ? fimDoPrazo(inicio, r.prazo_meses_anterior) : null;
+  }
+  function periodoDaMultaSaida(d2, c, data2) {
+    const cadeia = c.contrato_anterior_id ? [...cadeiaDeContratos(d2, c).antes, c] : [c];
+    const original = cadeia[0];
+    const inicioOriginal = original.data_entrada || original.vigencia_inicio || c.data_entrada || c.vigencia_inicio;
+    if (!inicioOriginal) return null;
+    const regra2 = regra("multa_saida_base_renovacao", c);
+    const semRenovacao = { inicio: inicioOriginal, renovacao: null, herdado: original !== c, regra: regra2 };
+    if (regra2 === "prazo_todo") return semRenovacao;
+    const porId = new Map(cadeia.map((x) => [x.id, x]));
+    const renovs = (d2.renovacoes || []).filter((r) => porId.has(r.contrato_id) && dataValida(r.data || "") && (dataValida(r.nova_vigencia_fim || "") || r.tipo === "Passou a prazo indeterminado")).sort((a, b) => a.data.localeCompare(b.data) || a.id - b.id);
+    if (!renovs.length) return semRenovacao;
+    let fimAntes = fimAntesDaPrimeiraRenovacao(d2, porId.get(renovs[0].contrato_id), renovs[0]);
+    let achada = null;
+    for (const r of renovs) {
+      if (r.nova_vigencia_fim) {
+        const inicio = fimAntes && fimAntes > r.data ? fimAntes : r.data;
+        if (inicio <= data2) achada = { inicio, renovacao: r };
+        fimAntes = r.nova_vigencia_fim;
+      } else fimAntes = null;
+    }
+    return achada ? { ...achada, herdado: false, regra: regra2 } : semRenovacao;
+  }
+  function avisoFiadorDaRenovacao(d2, c, ren) {
+    if (!c || !temFiador(c) || !ren || !ren.nova_vigencia_fim) return "";
+    return `A renovação de ${dataBr(ren.data)} (prazo até ${dataBr(ren.nova_vigencia_fim)}) precisa ter a assinatura do fiador: sem ela, o fiador pode não responder pela multa da saída antecipada nem pelo que foi combinado na renovação (Súmula 214 do STJ). Confira no termo assinado.`;
+  }
+  function avisosDaRenovacao(d2, c, dados) {
+    if (!c || !dados || !dataValida(dados.nova_vigencia_fim || "")) return [];
+    const out = [];
+    const fiador = avisoFiadorDaRenovacao(d2, c, { data: dados.data || hojeIso(), nova_vigencia_fim: dados.nova_vigencia_fim });
+    if (fiador) out.push(fiador);
+    const inicio = c.data_entrada || c.vigencia_inicio;
+    const fimAntes = fimDoContrato(d2, c);
+    if (inicio && fimAntes && diasEntre(inicio, fimAntes) <= DIAS_TEMPORADA && diasEntre(inicio, dados.nova_vigencia_fim) > DIAS_TEMPORADA) {
+      out.push(`Contrato curto (até ${DIAS_TEMPORADA} dias, como o de temporada) renovado para ${diasEntre(inicio, dados.nova_vigencia_fim)} dias, de ${dataBr(inicio)} a ${dataBr(dados.nova_vigencia_fim)}: passando de ${DIAS_TEMPORADA} dias, deixa de ser temporada e vira locação comum, com as regras dela (Lei 8.245/91, arts. 48 e 50). Confira com o advogado.`);
+    }
+    return out;
   }
   function multaFaltaAviso(d2, c) {
     if (!c || !c.data_saida || fimDeVinculo(d2, c)) return null;
@@ -9817,7 +9880,7 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     if (!m) return "";
     const rotulo3 = tipo === "antecipada" ? "Multa pela saída antecipada" : `Multa pela falta do aviso de ${DIAS_AVISO_SAIDA} dias`;
     if (valor !== null && valor !== m.valor) return `${rotulo3} (valor ajustado à mão: ${reais(valor)}; sugerido ${reais(m.valor)})`;
-    if (tipo === "antecipada") return `${rotulo3}: ${reais(m.valor)} (3 aluguéis de ${reais(m.aluguel)}, proporcional aos ${m.restam} de ${m.total} dias que faltavam para ${dataBr(m.fim)})`;
+    if (tipo === "antecipada") return `${rotulo3}: ${reais(m.valor)} (3 aluguéis de ${reais(m.aluguel)}, proporcional aos ${m.restam} de ${m.total} dias que faltavam para ${dataBr(m.fim)}${m.renovacao ? `, prazo da renovação, de ${dataBr(m.inicio)} a ${dataBr(m.fim)}` : ""})`;
     const conta = m.modo === "mes_inteiro" ? `1 mês de ${reais(m.mes)}` : `${reais(m.mes)} × ${m.faltaram}/${DIAS_AVISO_SAIDA} dias que faltaram`;
     const quando4 = m.sem_aviso ? "saiu sem avisar por escrito" : `avisou em ${dataBr(c.aviso_saida_data)}, ${m.antecedencia} dia(s) antes da saída`;
     return `${rotulo3}: ${reais(m.valor)} (${quando4}; ${conta})`;
@@ -15396,7 +15459,7 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     out.total = out.honorarios + out.judicial + out.despesas.reduce((s, x) => s + x.valor, 0);
     return out;
   }
-  var TABELAS, SITUACOES, CONCESSIONARIAS_POR_UF, LISTAS, CONFIG_BANCO_PADRAO, MODOS_CONTA_BOLETO, CONTA_BANCO_PADRAO, CANAIS_NOTIFICACAO, MOMENTOS_NOTIFICACAO, NOTIFICACAO_CONTRATO, lista2, buscar, OCULTOS, visivel, IMAGEM_FORA_DO_HISTORICO, semPeso, RESPOSTA_PESADA, FORMULARIOS_DA_TABELA, camposDinheiro, SEM_DESFAZER, CAMPOS_SEM_DESFAZER, CAMPOS_PAGAMENTO_BANCO, textoComparar, camposDaGravacao, CODIGO_DE, nomeCurto, correcoesDo, percentualBonificacao, dataBaseCorrecao, temCaucao, temDeposito, temFiador, fiadoresDo, fiadoresDoContrato, fiadoresAnterioresDo, trocasGarantiaDo, correcoesCaucaoAtual, correcoesGarantiaDo, aplicacoesDo, aplicacaoBaixada, aplicacoesEmVigor, TABELAS_COMPROVANTE, garantiaDepositada, trocaAtual, somaDepositos, aluguelDaCaucao, ehComplementoCaucao, indiceBoletos, boletoDoMes, ehParcelaAcordo, ehSaldoSaida, ehBoletoAvulso, semMultaJuros, emAcordo, MOTIVO_EM_ACORDO, quitadoNaSaida, boletoTravado, aCobrar, cobertoPelaReserva, QUITADO_RESERVA, quitacoesPelaReservaAte, situacaoSemPagamento, boletosCaucaoDa, parcelasIrmasDoComplemento, recebedoresUsados, notasAplicacao, justificativasPendencias, pendenciaJustificada, AVISO_MULTA_JUROS_ZERO, ignorados, textoCreditoReserva, reservaUsadaPaga, reservaParaMarcarAbatida, textoCreditoSobra, segurosDoContrato, temFci, fciDoMes, COBRANCA_IPTU_QUITADO, valoresIptu, IPTU_DIVISAO_NOVA_DESDE, dividirIptu, vencimentoParcela, mesBoletoDaParcela, usaTarifaPadrao, CAMPOS_RECALCULO, CAMPOS_MANUAIS, JUNTOS_DO_MANUAL, totais, previstoNoPagamento, pagoAMaisDo, MOTIVO_PAGO_A_MENOS, textoDiferenca, diferencaPendente, faturasDe, participacoesDo, numeroFatura, nfseVale, geraNf, MODELO_AIRBNB, CAMPOS_MODELO_AIRBNB, modeloAirbnb, chavePendente, mesFechado, entradasAirbnbSemDestino, aditivoDaRenovacao, CAMPOS_GARANTIA, fixosDoBoleto, somaValores, cobrancasEmAberto, boletosSemOcupacaoDo, DIAS_AVISO_SAIDA, nomeDebitoSaida, valorDebitoSaida, RELOGIOS, textoLeitura, porData, leiturasDoImovel, leiturasDo, CAMPOS_PESSOA, CAMPOS_CONDICOES, dadosDaPessoa, MODOS_FICHA, CAMPOS_ARQUIVO_FICHA, COMPROVANTES_DINHEIRO_FICHA, CAMPOS_PROPOSTA_FICHA, DOCUMENTOS_RENDA, DICA_DOCUMENTOS, PJ2, casadoOuUniao, fichaComConjuge, PARTES_DOCUMENTOS_PF, separacaoTotal, documentosDoFiador, VAGAS_FIADOR_FICHA, fiadoresDaFicha, fichaAberta, fichaAbertaDoImovel, fichaSemContrato, devolucaoPendente, condicoesDaReservaAgora, condicoesDaReserva, prazoDosDocumentosTexto, valorDaReserva, retencaoDaReserva, reaberturaDaFicha, devolverReservaAte, fichaSemDocumentos, inicioPrazoApagarFicha, apagarFichaEsperaDevolucao, dataApagarDocumentosFicha, FICHA_FICA, fichaFica, fichasComDadosVencidos, fichasComDocumentosVencidos, FICAM_SEM_O_CONTRATO, relogiosDoContrato, leituraObrigatoria, relogiosObrigatorios, leituraDo, encerramentoDo, boletoDoSaldo, garantiaADevolverNaSaida, COMPROVANTE_SAIDA_DESDE, pastaDoBoletoPdf, GARANTIAS_DEPOSITADAS, podeRemoverComprovanteGarantia, titularidadeDevolvida, boletosParaReemitir, DOCUMENTOS_ENTRADA, campoArquivoDoc, campoPerdidoDoc, campoPerdidoPendente, campoParcialDoc, documentoPerdido, documentoParcial, contratoHerdado, renovacaoDoPrazo, fimRenovado, continuadoPor, fimDeVinculo, aditivoDaTroca, trocaAguardaAditivo, TABELAS_GARANTIA, CAMPOS_PAGAMENTO_GARANTIA, pagamentoDoAnterior, segurosPassadosAoHerdeiro, segurosAHerdar, garantiaAHerdar, LANCAMENTOS_GARANTIA_HERDADA, lancamentosNoAnterior, garantiaNova, devolucoesGarantiaDo, devolucoesDaTrocaDeTitular, devolucaoDaTrocaDeGarantia, garantiaDevolvidaNaTroca, devolucoesDeTrocaPendentes, garantiaHerdada, documentoFalta, textoParte, anterioresEncerrados, CONTAS_ENTRADA, ETAPAS_ENTRADA, rotinaRecente, companhiaCurtaDaConta, tamanhosVistos, COMPROVANTES_NO_CONTRATO, porDataAditivo, aditivosDo, aditivoPerdido, aditivosValidos, aditivosAguardando, aditivosDeVencimento, porDataVistoria, vistoriasDo, ultimaVistoriaDoImovel, TIPOS_ALERTA, CORES_ALERTA, ENFASES_ALERTA, PADRAO_ALERTA, ESTILOS_ALERTA_PADRAO, ANTECEDENCIA_ALERTA, estiloAlerta, ordemGuardada, LIMITE_DESCRICAO_BOLETO, SITUACOES_BANCO, carteiraDaConta, centavosParaReais, reaisParaCentavos, configBanco, contasSoArquivo, contaSoArquivo, contasDoExtrato, contaBanco, limparId, contaPreMarcada, EMISSAO_EM_ANDAMENTO_MS, corta, encargosParaComparar, descontoLiberado, diasBaixaDaConta, valorNoBanco, pedidoNegativacaoC6, aguardandoCredito, emitidoNoBanco, boletosParaEmitir, vencidosSemEmissao, boletosDoMesSemEmissao, solicitacoesDo, MEIOS_NOTIFICACAO, NOTIFICACAO_ABERTA, notificacaoEmAberto, limiteNotificacao, notificacoesDo, MODELOS_ATRASO, ehNotificacaoAtraso, boletosEmAtraso, boletosDaNotificacao, numeroDaNotificacao, textoMultaNotificacao, multaSugerida, reformasDo, ganhosAirbnbDo, nfAirbnbDe, aliquotaImpostos, TIPOS_DESPESA, despesasDo, ocupadoEm, NOMES_CONTAS, inquilinoPagaCondominio, ressarcimentosDo, TAXAS_CONDOMINIO, taxasCondominioUsadas, competenciaDoMesVencimento, mesVencimentoDaCompetencia, ressarcimentoConfirmado, ressarcimentosSemComprovante, textoCreditoRessarcimento, MESES_FECHAMENTO_ATRASADO, competenciaDoReajuste, correcaoDoReajuste, cartaDoReajuste, CARTA_COM_BOLETO_CORRIGIDO_DESDE, DESTINOS_MOVIMENTACAO, contratoEncerrado, FAIXAS_ATRASO, reguaCobranca, passoDaRegua, parcelasDoAcordo, origensDoAcordo, nomeNoAcordo, IMPOSTOS, PRESUNCAO, LIMITE_ADICIONAL_IRPJ, LIMITE_LC224_TRIMESTRE, INICIO_LC224, trimestreDe, mesesDoTrimestre, mesDoPeriodoGuia, guiaDo, diaUtilAteh2, MINIMO_GUIA, guiasDoPeriodo, CONFIG_BANCO_FASE2, idPastaAno, idContador, decodificarIdContador, contaBancaria, apelidoDaConta, competenciaDoComprovante, pagosAquiAbertosNoBanco, textoDeBusca, assinaturaLembrete, DIAS_ADIAR_ALERTA, DIAS_CUIDANDO_ALERTA, chaveAlerta, alvoDoAlerta, mesmoAlvo, desligamentosOrfaos, TIPOS_ALERTA_DO_IMOVEL, PRAZO_CONTESTAR_SAIDA, prazoContestarSaida, mudarRegraSistema, voltarRegrasAoPadrao, contratosDoPerfil, TIPOS_REGISTRO_COBRANCA, registrosCobrancaDo, acordoDoBoleto, gastoDaCobranca, AVISOS_COBRANCA, textoDespesa;
+  var TABELAS, SITUACOES, CONCESSIONARIAS_POR_UF, LISTAS, CONFIG_BANCO_PADRAO, MODOS_CONTA_BOLETO, CONTA_BANCO_PADRAO, CANAIS_NOTIFICACAO, MOMENTOS_NOTIFICACAO, NOTIFICACAO_CONTRATO, lista2, buscar, OCULTOS, visivel, IMAGEM_FORA_DO_HISTORICO, semPeso, RESPOSTA_PESADA, FORMULARIOS_DA_TABELA, camposDinheiro, SEM_DESFAZER, CAMPOS_SEM_DESFAZER, CAMPOS_PAGAMENTO_BANCO, textoComparar, camposDaGravacao, CODIGO_DE, nomeCurto, correcoesDo, percentualBonificacao, dataBaseCorrecao, temCaucao, temDeposito, temFiador, fiadoresDo, fiadoresDoContrato, fiadoresAnterioresDo, trocasGarantiaDo, correcoesCaucaoAtual, correcoesGarantiaDo, aplicacoesDo, aplicacaoBaixada, aplicacoesEmVigor, TABELAS_COMPROVANTE, garantiaDepositada, trocaAtual, somaDepositos, aluguelDaCaucao, ehComplementoCaucao, indiceBoletos, boletoDoMes, ehParcelaAcordo, ehSaldoSaida, ehBoletoAvulso, semMultaJuros, emAcordo, MOTIVO_EM_ACORDO, quitadoNaSaida, boletoTravado, aCobrar, cobertoPelaReserva, QUITADO_RESERVA, quitacoesPelaReservaAte, situacaoSemPagamento, boletosCaucaoDa, parcelasIrmasDoComplemento, recebedoresUsados, notasAplicacao, justificativasPendencias, pendenciaJustificada, AVISO_MULTA_JUROS_ZERO, ignorados, textoCreditoReserva, reservaUsadaPaga, reservaParaMarcarAbatida, textoCreditoSobra, segurosDoContrato, temFci, fciDoMes, COBRANCA_IPTU_QUITADO, valoresIptu, IPTU_DIVISAO_NOVA_DESDE, dividirIptu, vencimentoParcela, mesBoletoDaParcela, usaTarifaPadrao, CAMPOS_RECALCULO, CAMPOS_MANUAIS, JUNTOS_DO_MANUAL, totais, previstoNoPagamento, pagoAMaisDo, MOTIVO_PAGO_A_MENOS, textoDiferenca, diferencaPendente, faturasDe, participacoesDo, numeroFatura, nfseVale, geraNf, MODELO_AIRBNB, CAMPOS_MODELO_AIRBNB, modeloAirbnb, chavePendente, mesFechado, entradasAirbnbSemDestino, aditivoDaRenovacao, CAMPOS_GARANTIA, fixosDoBoleto, somaValores, cobrancasEmAberto, boletosSemOcupacaoDo, DIAS_TEMPORADA, DIAS_AVISO_SAIDA, nomeDebitoSaida, valorDebitoSaida, RELOGIOS, textoLeitura, porData, leiturasDoImovel, leiturasDo, CAMPOS_PESSOA, CAMPOS_CONDICOES, dadosDaPessoa, MODOS_FICHA, CAMPOS_ARQUIVO_FICHA, COMPROVANTES_DINHEIRO_FICHA, CAMPOS_PROPOSTA_FICHA, DOCUMENTOS_RENDA, DICA_DOCUMENTOS, PJ2, casadoOuUniao, fichaComConjuge, PARTES_DOCUMENTOS_PF, separacaoTotal, documentosDoFiador, VAGAS_FIADOR_FICHA, fiadoresDaFicha, fichaAberta, fichaAbertaDoImovel, fichaSemContrato, devolucaoPendente, condicoesDaReservaAgora, condicoesDaReserva, prazoDosDocumentosTexto, valorDaReserva, retencaoDaReserva, reaberturaDaFicha, devolverReservaAte, fichaSemDocumentos, inicioPrazoApagarFicha, apagarFichaEsperaDevolucao, dataApagarDocumentosFicha, FICHA_FICA, fichaFica, fichasComDadosVencidos, fichasComDocumentosVencidos, FICAM_SEM_O_CONTRATO, relogiosDoContrato, leituraObrigatoria, relogiosObrigatorios, leituraDo, encerramentoDo, boletoDoSaldo, garantiaADevolverNaSaida, COMPROVANTE_SAIDA_DESDE, pastaDoBoletoPdf, GARANTIAS_DEPOSITADAS, podeRemoverComprovanteGarantia, titularidadeDevolvida, boletosParaReemitir, DOCUMENTOS_ENTRADA, campoArquivoDoc, campoPerdidoDoc, campoPerdidoPendente, campoParcialDoc, documentoPerdido, documentoParcial, contratoHerdado, renovacaoDoPrazo, fimRenovado, continuadoPor, fimDeVinculo, aditivoDaTroca, trocaAguardaAditivo, TABELAS_GARANTIA, CAMPOS_PAGAMENTO_GARANTIA, pagamentoDoAnterior, segurosPassadosAoHerdeiro, segurosAHerdar, garantiaAHerdar, LANCAMENTOS_GARANTIA_HERDADA, lancamentosNoAnterior, garantiaNova, devolucoesGarantiaDo, devolucoesDaTrocaDeTitular, devolucaoDaTrocaDeGarantia, garantiaDevolvidaNaTroca, devolucoesDeTrocaPendentes, garantiaHerdada, documentoFalta, textoParte, anterioresEncerrados, CONTAS_ENTRADA, ETAPAS_ENTRADA, rotinaRecente, companhiaCurtaDaConta, tamanhosVistos, COMPROVANTES_NO_CONTRATO, porDataAditivo, aditivosDo, aditivoPerdido, aditivosValidos, aditivosAguardando, aditivosDeVencimento, porDataVistoria, vistoriasDo, ultimaVistoriaDoImovel, TIPOS_ALERTA, CORES_ALERTA, ENFASES_ALERTA, PADRAO_ALERTA, ESTILOS_ALERTA_PADRAO, ANTECEDENCIA_ALERTA, estiloAlerta, ordemGuardada, LIMITE_DESCRICAO_BOLETO, SITUACOES_BANCO, carteiraDaConta, centavosParaReais, reaisParaCentavos, configBanco, contasSoArquivo, contaSoArquivo, contasDoExtrato, contaBanco, limparId, contaPreMarcada, EMISSAO_EM_ANDAMENTO_MS, corta, encargosParaComparar, descontoLiberado, diasBaixaDaConta, valorNoBanco, pedidoNegativacaoC6, aguardandoCredito, emitidoNoBanco, boletosParaEmitir, vencidosSemEmissao, boletosDoMesSemEmissao, solicitacoesDo, MEIOS_NOTIFICACAO, NOTIFICACAO_ABERTA, notificacaoEmAberto, limiteNotificacao, notificacoesDo, MODELOS_ATRASO, ehNotificacaoAtraso, boletosEmAtraso, boletosDaNotificacao, numeroDaNotificacao, textoMultaNotificacao, multaSugerida, reformasDo, ganhosAirbnbDo, nfAirbnbDe, aliquotaImpostos, TIPOS_DESPESA, despesasDo, ocupadoEm, NOMES_CONTAS, inquilinoPagaCondominio, ressarcimentosDo, TAXAS_CONDOMINIO, taxasCondominioUsadas, competenciaDoMesVencimento, mesVencimentoDaCompetencia, ressarcimentoConfirmado, ressarcimentosSemComprovante, textoCreditoRessarcimento, MESES_FECHAMENTO_ATRASADO, competenciaDoReajuste, correcaoDoReajuste, cartaDoReajuste, CARTA_COM_BOLETO_CORRIGIDO_DESDE, DESTINOS_MOVIMENTACAO, contratoEncerrado, FAIXAS_ATRASO, reguaCobranca, passoDaRegua, parcelasDoAcordo, origensDoAcordo, nomeNoAcordo, IMPOSTOS, PRESUNCAO, LIMITE_ADICIONAL_IRPJ, LIMITE_LC224_TRIMESTRE, INICIO_LC224, trimestreDe, mesesDoTrimestre, mesDoPeriodoGuia, guiaDo, diaUtilAteh2, MINIMO_GUIA, guiasDoPeriodo, CONFIG_BANCO_FASE2, idPastaAno, idContador, decodificarIdContador, contaBancaria, apelidoDaConta, competenciaDoComprovante, pagosAquiAbertosNoBanco, textoDeBusca, assinaturaLembrete, DIAS_ADIAR_ALERTA, DIAS_CUIDANDO_ALERTA, chaveAlerta, alvoDoAlerta, mesmoAlvo, desligamentosOrfaos, TIPOS_ALERTA_DO_IMOVEL, PRAZO_CONTESTAR_SAIDA, prazoContestarSaida, mudarRegraSistema, voltarRegrasAoPadrao, contratosDoPerfil, TIPOS_REGISTRO_COBRANCA, registrosCobrancaDo, acordoDoBoleto, gastoDaCobranca, AVISOS_COBRANCA, textoDespesa;
   var init_regras = __esm({
     "docs/js/regras.js"() {
       init_alertas();
@@ -15663,6 +15726,7 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
       somaValores = (l) => l.reduce((s, e) => s + (e.valor || 0), 0);
       cobrancasEmAberto = (d2, contratoId) => d2.cobrancas.filter((cb) => cb.contrato_id === contratoId && aCobrar(cb) && !ehComplementoCaucao(cb) && !ehSaldoSaida(cb) && !boletoSemOcupacao(d2, cb));
       boletosSemOcupacaoDo = (d2, c) => d2.cobrancas.filter((cb) => cb.contrato_id === c.id && boletoSemOcupacao(d2, cb, c)).sort((a, b) => a.competencia.localeCompare(b.competencia));
+      DIAS_TEMPORADA = 90;
       DIAS_AVISO_SAIDA = 30;
       nomeDebitoSaida = (cb) => ehParcelaAcordo(cb) ? `Parcela ${cb.acordo_parcela || "única"} do acordo (vence ${dataBr(cb.vencimento)})` : `Aluguel ${compBr(cb.competencia)}`;
       valorDebitoSaida = (cb, data2) => vencido(cb.vencimento, data2) ? liquidar(cb, data2).valor_devido : totais(cb).a_pagar_pontual;
@@ -33160,6 +33224,7 @@ Salvar assim mesmo?`, { titulo: "Confira antes de salvar", sim: "Salvar assim me
     const out = [dataNoPassado(dados.nova_vigencia_fim, "A nova data de término")];
     const atual = c ? aluguelAtual(d(), c) : 0;
     if (dados.novo_valor > 0 && diferencaGrande(dados.novo_valor, atual)) out.push(`Novo aluguel de ${reais(dados.novo_valor)} está ${pctDif(dados.novo_valor, atual)} do aluguel atual (${reais(atual)}). Os boletos em aberto são refeitos com ele e sai um termo aditivo.`);
+    if (!r && c && dados.tipo === "Renovado com nova data de término") out.push(...avisosDaRenovacao(d(), c, dados));
     return out.filter(Boolean);
   }
   function conferirLeitura(dados, r, q) {
@@ -34376,7 +34441,11 @@ Salvar assim mesmo?`, { titulo: "Confira antes de salvar", sim: "Salvar assim me
     const usar = (valor, tipo) => ` <button type="button" class="secundario pequeno" data-usar-multa data-contrato="${c.id}" data-tipo="${tipo}" data-valor="${valor}" data-texto="${esc(linhaDaMultaSaida(d(), c, tipo))}">Usar ${esc(reais(valor))}</button>`;
     const deixar = ' <span class="suave">(não some as duas: vale só a maior)</span>';
     if (m) {
-      linhas2.push(`<li><b>Saída antes do fim do contrato (${esc(dataBr(m.fim))})</b>: ${esc(reais(m.valor))} (3 aluguéis de ${esc(reais(m.aluguel))}, proporcional aos ${m.restam} de ${m.total} dias que faltavam${m.herdado ? `, contados desde o início do contrato original, em ${esc(dataBr(m.inicio))}: na troca de titular o prazo não recomeça` : ""}; confira a cláusula no contrato assinado). A lei dispensa esta multa se o inquilino foi transferido pelo empregador e avisou com 30 dias (Lei 8.245/91, art. 4º): nesse caso, deixe de fora e anote o motivo na descrição.${vale === "antecipada" ? usar(m.valor, "antecipada") : deixar}</li>`);
+      const base = m.renovacao ? `, contados do prazo da renovação, de ${esc(dataBr(m.inicio))} a ${esc(dataBr(m.fim))}` : m.herdado ? `, contados desde o início do contrato original, em ${esc(dataBr(m.inicio))}: na troca de titular o prazo não recomeça` : "";
+      const dispensa = c.inquilino_tipo === "Pessoa jurídica (empresa)" ? " Inquilino empresa: a dispensa por transferência do empregador (Lei 8.245/91, art. 4º) não vale, é só para pessoa física empregada." : " A lei dispensa esta multa se o inquilino (pessoa física) foi transferido pelo empregador para outra cidade e avisou com 30 dias (Lei 8.245/91, art. 4º): nesse caso, deixe de fora e anote o motivo na descrição.";
+      linhas2.push(`<li><b>Saída antes do fim do contrato (${esc(dataBr(m.fim))})</b>: ${esc(reais(m.valor))} (3 aluguéis de ${esc(reais(m.aluguel))}, proporcional aos ${m.restam} de ${m.total} dias que faltavam${base}; confira a cláusula no contrato assinado).${dispensa}${vale === "antecipada" ? usar(m.valor, "antecipada") : deixar}</li>`);
+      const fiador = m.renovacao && temFiador(c) ? avisoFiadorDaRenovacao(d(), c, m.renovacao) : "";
+      if (fiador) linhas2.push(`<li data-aviso-fiador-renovacao>${esc(fiador)}</li>`);
     }
     if (a) {
       const conta = a.modo === "mes_inteiro" ? `1 mês de ${reais(a.mes)}` : `${reais(a.mes)} × ${a.faltaram}/${DIAS_AVISO_SAIDA} dias que faltaram`;
