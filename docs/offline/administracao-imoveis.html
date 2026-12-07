@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-0DtrLdUT4mm4SlQ+I4NbYx2RUxvxsPD/705r/M/Gj+0=' 'sha256-cEIaL/Qz7XVutw69a8ZAoqQIgdX901Z1wZjyTfLkWVg='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-0DtrLdUT4mm4SlQ+I4NbYx2RUxvxsPD/705r/M/Gj+0=' 'sha256-axeDdknDRi42NacthRULTzpJcjeT6BXfGibq9Uh1ZBc='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="referrer" content="no-referrer">
-<meta name="fontes" content="a923a4773ed78706">
+<meta name="fontes" content="00b8a40fac0dfa2b">
 <title>Administração de Imóveis</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>">
 <style>:root {
@@ -3438,7 +3438,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
       pasta: i.pasta || null,
       situacao: ["impresso", "ja_tinha", "fora"].includes(i.situacao) ? i.situacao : "impresso"
     }));
-    const resumo4 = (l2) => {
+    const resumo5 = (l2) => {
       const n = (s) => l2.filter((i) => i.situacao === s).length;
       return [n("impresso") && `${n("impresso")} impresso(s)`, n("ja_tinha") && `${n("ja_tinha")} já em papel`, n("fora") && `${n("fora")} fora da pasta`].filter(Boolean).join(", ");
     };
@@ -3447,7 +3447,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
       const a = buscar(d2, "contratos", anterior.contrato_id);
       if (!a) throw new Error("Contrato anterior não encontrado.");
       const la = limpa(anterior.itens);
-      if (la.length) inserir(d2, "pastas_fisicas", { contrato_id: a.id, momento: "inicio", data: data2, por: usuario, itens: la, pasta_anterior: null }, usuario, `${a.inquilino_nome}: pasta física completada na troca de titular (${resumo4(la)})`);
+      if (la.length) inserir(d2, "pastas_fisicas", { contrato_id: a.id, momento: "inicio", data: data2, por: usuario, itens: la, pasta_anterior: null }, usuario, `${a.inquilino_nome}: pasta física completada na troca de titular (${resumo5(la)})`);
       if (anterior.guardada) pastaAnterior = { contrato_id: a.id, guardada_em: data2 };
     }
     const l = limpa(itens);
@@ -3457,7 +3457,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
       "pastas_fisicas",
       { contrato_id: c.id, momento, data: data2, por: usuario, itens: l, pasta_anterior: pastaAnterior },
       usuario,
-      `${c.inquilino_nome}: pasta física (${MOMENTOS[momento]}) · ${[resumo4(l), pastaAnterior && `pasta de ${buscar(d2, "contratos", pastaAnterior.contrato_id).inquilino_nome} posta dentro`].filter(Boolean).join("; ")}`
+      `${c.inquilino_nome}: pasta física (${MOMENTOS[momento]}) · ${[resumo5(l), pastaAnterior && `pasta de ${buscar(d2, "contratos", pastaAnterior.contrato_id).inquilino_nome} posta dentro`].filter(Boolean).join("; ")}`
     );
   }
   var ligado, soltosConhecidos, versaoSoltos, anotarSoltos, GRUPOS_PASTA, MOMENTOS, MONTADA, semAcento2, RENDA, PESSOA, PAGAMENTO, montagensDe, pastaMontada, saidaFechada, guardarAte;
@@ -4936,7 +4936,7 @@ ${RESUMO_CONTRATO}`, "RESUMO DO CONTRATO EM PERGUNTAS E RESPOSTAS"],
       const n = midias.length;
       return imagemX(idDesenho += 1, `rIdFoto${n}`, larguraCm, larguraCm * (f.altura / f.largura));
     };
-    const celula = (conteudo, largura, { cab = false, destaque = false, borda = true } = {}) => `<w:tc><w:tcPr><w:tcW w:w="${largura}" w:type="dxa"/>${borda ? "" : '<w:tcBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/></w:tcBorders>'}${cab ? '<w:shd w:val="clear" w:color="auto" w:fill="E5E7EB"/>' : destaque ? '<w:shd w:val="clear" w:color="auto" w:fill="FEF3C7"/>' : ""}</w:tcPr>${conteudo}</w:tc>`;
+    const celula = (conteudo2, largura, { cab = false, destaque = false, borda = true } = {}) => `<w:tc><w:tcPr><w:tcW w:w="${largura}" w:type="dxa"/>${borda ? "" : '<w:tcBorders><w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/></w:tcBorders>'}${cab ? '<w:shd w:val="clear" w:color="auto" w:fill="E5E7EB"/>' : destaque ? '<w:shd w:val="clear" w:color="auto" w:fill="FEF3C7"/>' : ""}</w:tcPr>${conteudo2}</w:tc>`;
     const parCel = (t, { b = false, centro = false, rPr = "" } = {}) => `<w:p><w:pPr><w:spacing w:before="20" w:after="20" w:line="260" w:lineRule="auto"/>${centro ? '<w:jc w:val="center"/>' : ""}</w:pPr>${runX({ t, b }, rPr)}</w:p>`;
     if (logo2) {
       const lado = prop > 1 ? LOGO.larguraCm / prop : LOGO.larguraCm;
@@ -16126,8 +16126,8 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     }
     return out.join("\n");
   }
-  function nomesDoCertificado(hex2) {
-    const h = String(hex2 || "").replace(/[^0-9a-f]/gi, "").toLowerCase();
+  function nomesDoCertificado(hex3) {
+    const h = String(hex3 || "").replace(/[^0-9a-f]/gi, "").toLowerCase();
     const nomes = [];
     for (let i = h.indexOf("0603550403"); i >= 0; i = h.indexOf("0603550403", i + 10)) {
       const tipo = h.slice(i + 10, i + 12);
@@ -16156,9 +16156,9 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
       const fecha = texto3.indexOf(">", abre + 1);
       if (abre < 0 || fecha < 0 || vistos.has(abre)) continue;
       vistos.add(abre);
-      const hex2 = texto3.slice(abre + 1, fecha);
+      const hex3 = texto3.slice(abre + 1, fecha);
       const dic = texto3.slice(ini, Math.min(texto3.length, Math.max(fecha + 400, m.index + 400)));
-      const certs = nomesDoCertificado(hex2);
+      const certs = nomesDoCertificado(hex3);
       const emissores = certs.filter(ehAutoridade);
       const govbr = emissores.some((c) => /governo federal do brasil/i.test(c));
       const icp = !govbr && emissores.some((c) => /icp-brasil|serasa|certisign|soluti|valid|serpro|safeweb|digitalsign|caixa|receita federal|\brfb\b/i.test(c));
@@ -16487,8 +16487,8 @@ ${corpo}
       const h = num(p2.altura);
       objeto(pg, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${w} ${h}] /Resources << /XObject << /Im0 ${im} 0 R >> >> /Contents ${ct} 0 R >>`);
       objeto(im, `<< /Type /XObject /Subtype /Image /Width ${p2.px} /Height ${p2.py} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p2.jpeg.length} >>`, p2.jpeg);
-      const conteudo = enc.encode(`q ${w} 0 0 ${h} 0 0 cm /Im0 Do Q`);
-      objeto(ct, `<< /Length ${conteudo.length} >>`, conteudo);
+      const conteudo2 = enc.encode(`q ${w} 0 0 ${h} 0 0 cm /Im0 Do Q`);
+      objeto(ct, `<< /Length ${conteudo2.length} >>`, conteudo2);
     });
     const total = 3 + n * 3;
     const xref = pos;
@@ -16633,7 +16633,7 @@ ${xref}
       doc2.destroy();
     }
   }
-  async function compactarTodos(raiz, { ler: ler2, gravar: gravar2, compactar = compactarAnexo, conferido = () => false, aoAndar = () => {
+  async function compactarTodos(raiz, { ler: ler3, gravar: gravar2, compactar = compactarAnexo, conferido = () => false, aoAndar = () => {
   } }) {
     const lista3 = [];
     const juntar2 = async (dir, partes) => {
@@ -16656,7 +16656,7 @@ ${xref}
         lote.feitos = i;
         avisarAndamento(`"${nome}"`);
         try {
-          const f = await ler2(h);
+          const f = await ler3(h);
           const c = await compactar(f, { manterNome: true });
           if (c.mudou) {
             await gravar2(dir, nome, c.arquivo, partes);
@@ -16829,17 +16829,17 @@ ${xref}
     if (banco && typeof banco === "object" && Number.isFinite(arq.lastModified)) assinaturas2.set(banco, assinaturaDoArquivo(arq));
     return banco;
   }
-  async function escreverTexto(dir, nome, conteudo) {
+  async function escreverTexto(dir, nome, conteudo2) {
     const fh = await dir.getFileHandle(nome, { create: true });
     const w = await fh.createWritable();
-    await w.write(conteudo);
+    await w.write(conteudo2);
     await w.close();
   }
   async function gravarBanco(pasta, dados) {
-    const conteudo = new Blob([JSON.stringify(dados)], { type: "application/json" });
-    await escreverTexto(pasta, ARQUIVO_BANCO, conteudo);
+    const conteudo2 = new Blob([JSON.stringify(dados)], { type: "application/json" });
+    await escreverTexto(pasta, ARQUIVO_BANCO, conteudo2);
     const assinatura = await assinaturaDoBanco(pasta);
-    return assinatura && assinatura.endsWith(`:${conteudo.size}`) ? assinatura : null;
+    return assinatura && assinatura.endsWith(`:${conteudo2.size}`) ? assinatura : null;
   }
   async function backupDiario(pasta, dados) {
     const dir = await pasta.getDirectoryHandle(PASTA_BACKUPS, { create: true });
@@ -17161,9 +17161,9 @@ ${naoIncluidos.join("\r\n")}\r
       entradas.push({ entrada, pastas, nome: limparNome(partes.at(-1)) });
     }
     const bruto = dadosDoZip(await banco.async("string"));
-    const resumo4 = { contratos: bruto.contratos.length, imoveis: Array.isArray(bruto.imoveis) ? bruto.imoveis.length : 0 };
+    const resumo5 = { contratos: bruto.contratos.length, imoveis: Array.isArray(bruto.imoveis) ? bruto.imoveis.length : 0 };
     const temHoje = !!dadosAtuais && (dadosAtuais.contratos || []).length + (dadosAtuais.imoveis || []).length > 0;
-    if (temHoje && !resumo4.contratos && !resumo4.imoveis && info.perguntar && !await info.perguntar(resumo4)) return null;
+    if (temHoje && !resumo5.contratos && !resumo5.imoveis && info.perguntar && !await info.perguntar(resumo5)) return null;
     const novos = normalizar(bruto);
     if (!novos.usuarios.length && dadosAtuais) {
       novos.usuarios = dadosAtuais.usuarios;
@@ -17524,16 +17524,16 @@ ${naoIncluidos.join("\r\n")}\r
       chave: { iteracoes: chave.iteracoes, privada_cifrada: chave.privada_cifrada, sal: chave.sal, iv: chave.iv }
     };
     const cabecalhoBytes = texto(JSON.stringify(cabecalho));
-    const conteudo = await sutil().encrypt({ name: "AES-GCM", iv, additionalData: cabecalhoBytes }, aes, bytes2);
+    const conteudo2 = await sutil().encrypt({ name: "AES-GCM", iv, additionalData: cabecalhoBytes }, aes, bytes2);
     const prefixo = texto(`${MAGICO}
 `);
     const topo3 = new Uint8Array(prefixo.length + cabecalhoBytes.length + 1);
     topo3.set(prefixo, 0);
     topo3.set(cabecalhoBytes, prefixo.length);
     topo3[topo3.length - 1] = 10;
-    const saida = new Uint8Array(topo3.length + conteudo.byteLength);
+    const saida = new Uint8Array(topo3.length + conteudo2.byteLength);
     saida.set(topo3, 0);
-    saida.set(new Uint8Array(conteudo), topo3.length);
+    saida.set(new Uint8Array(conteudo2), topo3.length);
     return saida;
   }
   function cabecalhoDe(bytes2) {
@@ -17585,10 +17585,10 @@ ${naoIncluidos.join("\r\n")}\r
     if (!ultimo) return true;
     return (Date.parse(hojeIso2) - Date.parse(ultimo)) / 864e5 >= DIAS_ENTRE_COMPLETOS;
   }
-  async function gravar(dir, nome, conteudo) {
+  async function gravar(dir, nome, conteudo2) {
     const fh = await dir.getFileHandle(nome, { create: true });
     const w = await fh.createWritable();
-    await w.write(conteudo);
+    await w.write(conteudo2);
     await w.close();
   }
   async function nomesEm(dir) {
@@ -17598,16 +17598,16 @@ ${naoIncluidos.join("\r\n")}\r
   }
   async function lerChave(dir) {
     const falhou = (e) => Object.assign(new Error(`Não consegui ler a chave do backup seguro (${e?.message || e?.name || "erro desconhecido"}). O sistema tenta de novo sozinho.`), { esperado: true, causa: e });
-    let conteudo;
+    let conteudo2;
     try {
-      conteudo = await (await (await dir.getFileHandle(ARQUIVO_CHAVE)).getFile()).text();
+      conteudo2 = await (await (await dir.getFileHandle(ARQUIVO_CHAVE)).getFile()).text();
     } catch (e) {
       if (e?.name === "NotFoundError") return null;
       throw falhou(e);
     }
     let chave;
     try {
-      chave = JSON.parse(conteudo);
+      chave = JSON.parse(conteudo2);
     } catch (e) {
       throw falhou(e);
     }
@@ -18107,7 +18107,7 @@ Não mova nem renomeie os arquivos desta pasta. chave-do-backup.json é a chave:
     const pai = await pastaDe(await dir.getDirectoryHandle(PASTA_COPIA), p2.slice(0, -1), false);
     return (await pai.getFileHandle(p2.at(-1))).getFile();
   }
-  async function atualizarCopia(dir, { listar: listar2, ler: ler2, aoAndar = () => {
+  async function atualizarCopia(dir, { listar: listar2, ler: ler3, aoAndar = () => {
   }, por = "site", diasApagados = DIAS_APAGADOS, agora = /* @__PURE__ */ new Date() }) {
     const reg = await lerRegistro(dir) || { arquivos: {} };
     const arquivos = { ...reg.arquivos || {} };
@@ -18146,7 +18146,7 @@ Não mova nem renomeie os arquivos desta pasta. chave-do-backup.json é a chave:
     const baixarUm = async (c) => {
       const p2 = caminhoLocal(c);
       try {
-        const blob = await ler2(c);
+        const blob = await ler3(c);
         const w = await (await (await pastaDe(raiz, p2.slice(0, -1), true)).getFileHandle(p2.at(-1), { create: true })).createWritable();
         await w.write(blob);
         await w.close();
@@ -20273,6 +20273,187 @@ Não mova nem renomeie os arquivos desta pasta. chave-do-backup.json é a chave:
     }
   });
 
+  // docs/js/conferir-assinatura.js
+  function ler2(b, pos, limite = b.length) {
+    if (pos + 2 > limite) throw new ErroDer("fim inesperado");
+    const tag2 = b[pos];
+    let len = b[pos + 1];
+    let p2 = pos + 2;
+    if (len & 128) {
+      const n = len & 127;
+      if (n < 1 || n > 4) throw new ErroDer("tamanho inválido");
+      len = 0;
+      for (let i = 0; i < n; i += 1) len = len * 256 + b[p2 + i];
+      p2 += n;
+    }
+    if (p2 + len > limite) throw new ErroDer("elemento maior que o arquivo");
+    return { tag: tag2, ini: p2, fim: p2 + len, cab: pos };
+  }
+  function oid(b, no) {
+    const v = conteudo(b, no);
+    const partes = [Math.floor(v[0] / 40), v[0] % 40];
+    let n = 0;
+    for (let i = 1; i < v.length; i += 1) {
+      n = n * 128 + (v[i] & 127);
+      if (!(v[i] & 128)) {
+        partes.push(n);
+        n = 0;
+      }
+    }
+    return partes.join(".");
+  }
+  function tempo(b, no) {
+    const t = latin1(conteudo(b, no));
+    const m = no.tag === 23 ? /^(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)?Z$/.exec(t) : /^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)?(?:\.\d+)?Z$/.exec(t);
+    if (!m) throw new ErroDer("data do certificado inválida");
+    const ano = no.tag === 23 ? (Number(m[1]) < 50 ? 2e3 : 1900) + Number(m[1]) : Number(m[1]);
+    return Date.UTC(ano, Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6] || 0));
+  }
+  function nomeComum(b, nome) {
+    for (const rdn of filhos(b, nome)) for (const at of filhos(b, rdn)) {
+      const [o, v] = filhos(b, at);
+      if (o && v && oid(b, o) === OID.cn) return v.tag === 30 ? latin1(conteudo(b, v)).replace(/\0/g, "") : utf8(conteudo(b, v));
+    }
+    return "";
+  }
+  function lerCertificado(b, no) {
+    const [tbs] = filhos(b, no);
+    const campos = filhos(b, tbs);
+    let i = 0;
+    if (campos[0].tag === 160) i = 1;
+    const serial = campos[i];
+    const emissor = campos[i + 2];
+    const validade = campos[i + 3];
+    const sujeito = campos[i + 4];
+    const spki = campos[i + 5];
+    const [antes, depois] = filhos(b, validade);
+    const cn = nomeComum(b, sujeito);
+    let cnpj = (/:(\d{14})\s*$/.exec(cn) || [])[1] || "";
+    if (!cnpj) {
+      const der = latin1(bytesDe(b, tbs));
+      const marca2 = "`L";
+      const k = der.indexOf(marca2);
+      if (k >= 0) cnpj = (/(\d{14})/.exec(der.slice(k + marca2.length, k + marca2.length + 40)) || [])[1] || "";
+    }
+    return {
+      der: bytesDe(b, no),
+      serial: conteudo(b, serial),
+      emissorDer: bytesDe(b, emissor),
+      emissor: nomeComum(b, emissor),
+      nome: cn.replace(/:\d{14}\s*$/, "").trim(),
+      cnpj,
+      desde: tempo(b, antes),
+      ate: tempo(b, depois),
+      spki: bytesDe(b, spki)
+    };
+  }
+  function assinaturaDoPdf(pdf) {
+    const texto3 = latin1(pdf);
+    const todos = [...texto3.matchAll(/\/ByteRange\s*\[\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*\]/g)];
+    if (!todos.length) throw new ErroDer("o PDF não tem assinatura digital");
+    const [a, b, c, d2] = todos.at(-1).slice(1).map(Number);
+    if (a !== 0 || b <= 0 || c <= b || c + d2 !== pdf.length) throw new ErroDer("a assinatura não cobre o arquivo inteiro (algo foi acrescentado depois de assinar)");
+    if (texto3[b] !== "<" || texto3[c - 1] !== ">" || !/^[0-9a-fA-F]*$/.test(texto3.slice(b + 1, c - 1))) throw new ErroDer("o espaço da assinatura no PDF não está no formato esperado");
+    const h = texto3.slice(b + 1, c - 1);
+    const cms = new Uint8Array(h.length / 2);
+    for (let i = 0; i < cms.length; i += 1) cms[i] = parseInt(h.substr(i * 2, 2), 16);
+    const cobertos = new Uint8Array(b + d2);
+    cobertos.set(pdf.subarray(0, b), 0);
+    cobertos.set(pdf.subarray(c, c + d2), b);
+    return { cobertos, cms };
+  }
+  async function conferirPdfAssinado(pdf, { quando: quando4 = Date.now() } = {}) {
+    try {
+      const bytes2 = pdf instanceof Uint8Array ? pdf : new Uint8Array(pdf);
+      const { cobertos, cms } = assinaturaDoPdf(bytes2);
+      const raiz = ler2(cms, 0);
+      const [tipo, envelope] = filhos(cms, raiz);
+      if (!tipo || oid(cms, tipo) !== OID.signedData || !envelope) throw new ErroDer("a assinatura não é do tipo esperado (CMS)");
+      const sd = filhos(cms, filhos(cms, envelope)[0]);
+      const certs = sd.filter((x) => x.tag === 160).flatMap((x) => filhos(cms, x)).filter((x) => x.tag === 48).map((x) => lerCertificado(cms, x));
+      const infos = filhos(cms, sd.at(-1));
+      if (sd.at(-1).tag !== 49 || infos.length !== 1) throw new ErroDer("a assinatura precisa ter um só assinante");
+      const si = filhos(cms, infos[0]);
+      const emissorSerial = si[1].tag === 48 ? filhos(cms, si[1]) : null;
+      const alg = HASHES[oid(cms, filhos(cms, si[2])[0])];
+      if (!alg) throw new ErroDer("o resumo da assinatura não é SHA-256/384/512");
+      const atributos = si[3];
+      if (!atributos || atributos.tag !== 160) throw new ErroDer("a assinatura não tem os atributos assinados");
+      const algAss = oid(cms, filhos(cms, si[4])[0]);
+      if (!ASSINATURAS_RSA.includes(algAss)) throw new ErroDer("tipo de assinatura que o sistema não confere (só RSA)");
+      const valor = conteudo(cms, si[5]);
+      let digest = null;
+      let assinadoEm = null;
+      for (const at of filhos(cms, atributos)) {
+        const [o, conj] = filhos(cms, at);
+        const v = filhos(cms, conj)[0];
+        if (oid(cms, o) === OID.messageDigest) digest = conteudo(cms, v);
+        if (oid(cms, o) === OID.signingTime) assinadoEm = tempo(cms, v);
+      }
+      if (!digest) throw new ErroDer("a assinatura não tem o resumo do documento");
+      if (!iguais(await resumo2(alg, cobertos), digest)) throw new ErroDer("o documento foi mudado depois de assinado (o resumo não confere)");
+      const cert = emissorSerial ? certs.find((c) => iguais(c.emissorDer, bytesDe(cms, emissorSerial[0])) && iguais(c.serial, conteudo(cms, emissorSerial[1]))) : certs[0];
+      if (!cert) throw new ErroDer("o certificado de quem assinou não veio junto");
+      const assinados = new Uint8Array(bytesDe(cms, atributos));
+      assinados[0] = 49;
+      const chave = await globalThis.crypto.subtle.importKey("spki", cert.spki, { name: "RSASSA-PKCS1-v1_5", hash: alg }, false, ["verify"]);
+      if (!await globalThis.crypto.subtle.verify("RSASSA-PKCS1-v1_5", chave, valor, assinados)) throw new ErroDer("a assinatura não confere com o certificado (assinatura falsa ou estragada)");
+      const em = assinadoEm || quando4;
+      if (em < cert.desde - 3e5 || em > cert.ate) throw new ErroDer(`o certificado não estava na validade quando assinou (válido até ${new Date(cert.ate).toISOString().slice(0, 10).split("-").reverse().join("/")})`);
+      return { ok: true, nome: cert.nome, cnpj: cert.cnpj, impressao: hex2(await resumo2("SHA-256", cert.der)), validade: new Date(cert.ate).toISOString().slice(0, 10), emissor: cert.emissor };
+    } catch (e) {
+      return { ok: false, motivo: e instanceof ErroDer ? e.message : `não deu para ler a assinatura (${e.message})` };
+    }
+  }
+  function aceitarAssinatura(r, { cnpjs = [], certificados = [] } = {}) {
+    if (!r || !r.ok) return { ok: false, motivo: `O PDF devolvido pelo PC não tem uma assinatura digital válida: ${r ? r.motivo : "sem conferência"}.` };
+    const daEmpresa = cnpjs.map(soNumeros).filter(Boolean);
+    if (daEmpresa.length && !daEmpresa.includes(soNumeros(r.cnpj))) return { ok: false, motivo: `O PDF foi assinado com um certificado que não é de uma empresa do cadastro (${r.nome}${r.cnpj ? `, CNPJ ${r.cnpj}` : ""}).` };
+    const doCnpj = certificados.filter((c) => soNumeros(c.cnpj) === soNumeros(r.cnpj));
+    if (doCnpj.length && !doCnpj.some((c) => c.impressao === r.impressao)) {
+      return { ok: false, novo: true, motivo: `O PDF foi assinado com um certificado de ${r.nome} que o administrador ainda não confirmou (válido até ${r.validade.split("-").reverse().join("/")}). Se é o certificado novo da empresa, o administrador confirma em Sistema → Empresas → Certificado digital.` };
+    }
+    return { ok: true, motivo: "", novo: !doCnpj.length };
+  }
+  var OID, HASHES, ASSINATURAS_RSA, ErroDer, filhos, bytesDe, conteudo, latin1, utf8, hex2, iguais, resumo2, soNumeros;
+  var init_conferir_assinatura = __esm({
+    "docs/js/conferir-assinatura.js"() {
+      OID = {
+        signedData: "1.2.840.113549.1.7.2",
+        messageDigest: "1.2.840.113549.1.9.4",
+        signingTime: "1.2.840.113549.1.9.5",
+        cn: "2.5.4.3",
+        cnpjIcp: "2.16.76.1.3.3"
+      };
+      HASHES = { "2.16.840.1.101.3.4.2.1": "SHA-256", "2.16.840.1.101.3.4.2.2": "SHA-384", "2.16.840.1.101.3.4.2.3": "SHA-512" };
+      ASSINATURAS_RSA = ["1.2.840.113549.1.1.1", "1.2.840.113549.1.1.11", "1.2.840.113549.1.1.12", "1.2.840.113549.1.1.13"];
+      ErroDer = class extends Error {
+      };
+      filhos = (b, no) => {
+        const out = [];
+        let p2 = no.ini;
+        while (p2 < no.fim) {
+          const f = ler2(b, p2, no.fim);
+          out.push(f);
+          p2 = f.fim;
+        }
+        return out;
+      };
+      bytesDe = (b, no) => b.subarray(no.cab, no.fim);
+      conteudo = (b, no) => b.subarray(no.ini, no.fim);
+      latin1 = (u8) => {
+        let s = "";
+        for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode(...u8.subarray(i, i + 8192));
+        return s;
+      };
+      utf8 = (u8) => new TextDecoder().decode(u8);
+      hex2 = (u8) => [...u8].map((x) => x.toString(16).padStart(2, "0")).join("");
+      iguais = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+      resumo2 = async (alg, dados) => new Uint8Array(await globalThis.crypto.subtle.digest(alg, dados));
+      soNumeros = (v) => String(v || "").replace(/\D/g, "");
+    }
+  });
+
   // docs/js/assinatura.js
   function situacaoDoCertificado(pc, agora = Date.now()) {
     if (!pc) return { anexado: null, texto: "Nenhum computador com o programa do PC olhou a fila de assinatura ainda. Anexe o certificado no computador que vai assinar.", cor: "neutra", aviso: "" };
@@ -20313,11 +20494,11 @@ Não mova nem renomeie os arquivos desta pasta. chave-do-backup.json é a chave:
     if (p2.situacao === "assinado") return { pedido: p2, ok: true, motivo: "" };
     return { pedido: p2, ok: false, motivo: p2.situacao === "erro" ? `o PC não conseguiu assinar (${p2.erro})` : "ainda na fila do PC para assinar" };
   }
-  async function pedir(caminho, opcoes2 = {}, tempo = 2e4) {
+  async function pedir(caminho, opcoes2 = {}, tempo2 = 2e4) {
     if (local2() || globalThis.navigator?.onLine === false) throw new ErroUsuario("A assinatura digital só funciona pela internet.");
     let r;
     try {
-      r = await cfg.buscar(`${cfg.base}${caminho}`, { cache: "no-store", credentials: "same-origin", signal: limiteDeTempo(tempo), ...opcoes2 });
+      r = await cfg.buscar(`${cfg.base}${caminho}`, { cache: "no-store", credentials: "same-origin", signal: limiteDeTempo(tempo2), ...opcoes2 });
     } catch (e) {
       throw new ErroUsuario(e?.name === "TimeoutError" ? "A nuvem demorou demais para responder. Tente de novo." : "Sem internet: tente de novo quando a conexão voltar.");
     }
@@ -20340,13 +20521,57 @@ Não mova nem renomeie os arquivos desta pasta. chave-do-backup.json é a chave:
     filaGuardada = null;
     return d2.pedido;
   }
+  function ligarConferencia(fn) {
+    cadastroDaConferencia = fn;
+  }
+  async function conferirAssinado(bytes2) {
+    const r = await conferirPdfAssinado(bytes2);
+    const regra2 = aceitarAssinatura(r, cadastroDaConferencia ? cadastroDaConferencia() : {});
+    if (!regra2.ok) throw new ErroUsuario(`${regra2.motivo} O documento não foi usado.`);
+    return { ...r, novo: regra2.novo };
+  }
   async function baixarAssinado(id) {
     const r = await pedir(`assinaturas/${encodeURIComponent(id)}.pdf?assinado=1`, {}, 6e4);
     if (!r.ok) {
       const d2 = ehJson(r) ? await r.json().catch(() => ({})) : {};
       throw new ErroUsuario(d2.erro || `Não consegui baixar o PDF assinado (erro ${r.status}).`);
     }
-    return new Blob([await r.arrayBuffer()], { type: "application/pdf" });
+    const bytes2 = new Uint8Array(await r.arrayBuffer());
+    if (cadastroDaConferencia) await conferirAssinado(bytes2);
+    return new Blob([bytes2], { type: "application/pdf" });
+  }
+  async function certificadoDoUltimoAssinado(dados) {
+    const p2 = (dados?.pedidos || []).filter((x) => x.situacao === "assinado").sort((a, b) => String(b.assinado_em).localeCompare(String(a.assinado_em)))[0];
+    if (!p2) return null;
+    try {
+      const r = await pedir(`assinaturas/${encodeURIComponent(p2.id)}.pdf?assinado=1`, {}, 6e4);
+      if (!r.ok) return null;
+      const resultado2 = await conferirPdfAssinado(new Uint8Array(await r.arrayBuffer()));
+      return { pedido: p2, resultado: resultado2, regra: aceitarAssinatura(resultado2, cadastroDaConferencia ? cadastroDaConferencia() : {}) };
+    } catch {
+      return null;
+    }
+  }
+  async function aprovarAssinatura(id) {
+    const r = await pedir(`assinaturas/${encodeURIComponent(id)}/aprovar`, { method: "POST", headers: { "X-Sistema": "imoveis" } });
+    const d2 = ehJson(r) ? await r.json().catch(() => ({})) : {};
+    if (!r.ok) throw new ErroUsuario(d2.erro || `Não consegui aprovar (erro ${r.status}).`);
+    filaGuardada = null;
+  }
+  async function autorizarComputador(aparelho, autorizar) {
+    const r = await pedir("assinaturas/computadores", { method: "POST", headers: { "Content-Type": "application/json", "X-Sistema": "imoveis" }, body: JSON.stringify({ aparelho: Number(aparelho), autorizar: !!autorizar }) });
+    const d2 = ehJson(r) ? await r.json().catch(() => ({})) : {};
+    if (!r.ok) throw new ErroUsuario(d2.erro || `Não consegui mudar a autorização (erro ${r.status}).`);
+    filaGuardada = null;
+  }
+  function computadoresDaFila(dados) {
+    return (dados?.computadores || []).filter((p2) => p2.aparelho).map((p2) => {
+      const quem = `${p2.computador || "Computador sem nome"}${p2.por ? ` (ligado por ${p2.por})` : ""}`;
+      const visto = p2.visto_em ? `, olhou a fila em ${dataHoraBr(p2.visto_em)}` : "";
+      if (p2.autorizado) return { aparelho: p2.aparelho, autorizado: true, texto: `${quem}: autorizado a assinar${visto}.`, acao: "tirar" };
+      if (p2.diz_ter_certificado) return { aparelho: p2.aparelho, autorizado: false, texto: `${quem}: diz ter o certificado e ainda não pode assinar nem emitir notas${visto}. Autorize só se for um computador da empresa que você conhece.`, acao: "autorizar" };
+      return { aparelho: p2.aparelho, autorizado: false, texto: `${quem}: sem certificado${visto}.`, acao: "" };
+    });
   }
   async function cancelarAssinatura(id) {
     const r = await pedir(`assinaturas/${encodeURIComponent(id)}`, { method: "DELETE", headers: { "X-Sistema": "imoveis" } });
@@ -20357,6 +20582,7 @@ Não mova nem renomeie os arquivos desta pasta. chave-do-backup.json é a chave:
     if (!p2) return { texto: "Ainda não enviado para assinar.", cor: "neutra" };
     if (p2.situacao === "assinado") return { texto: `Assinado digitalmente em ${dataHoraBr(p2.assinado_em)}.`, cor: "ok" };
     if (p2.situacao === "erro") return { texto: `O PC não conseguiu assinar: ${p2.erro}`, cor: "perigo" };
+    if (p2.situacao === "aprovacao") return { texto: "Esperando o administrador aprovar (não é um recibo nem termo montado pelo sistema): ele aprova em Sistema → Empresas → Certificado digital.", cor: "aviso" };
     const parado = !pc || agora - Date.parse(pc.visto_em) > PC_PARADO_MS;
     return { texto: `Aguardando a assinatura do PC (enviado em ${dataHoraBr(p2.pedido_em)})${parado ? `. O PC com o certificado não olha a fila ${pc ? `desde ${dataHoraBr(pc.visto_em)}` : "ainda"}: ligue o computador.` : "."}`, cor: "aviso" };
   }
@@ -20369,11 +20595,12 @@ Não mova nem renomeie os arquivos desta pasta. chave-do-backup.json é a chave:
     if (erros.length) out.push(`${erros.length} ${erros.length === 1 ? "documento não foi assinado" : "documentos não foram assinados"} pelo PC (${erros[0].erro}).`);
     return out;
   }
-  var cfg, SEM_ASSINATURA_DA_EMPRESA, AVISO_CERTIFICADO_DIAS, diaDaqui, diasAte, PC_PARADO_MS, chaveDoDocumento, pedidosDoDocumento, ehJson, local2, filaGuardada, pedidoDe;
+  var cfg, SEM_ASSINATURA_DA_EMPRESA, AVISO_CERTIFICADO_DIAS, diaDaqui, diasAte, PC_PARADO_MS, chaveDoDocumento, pedidosDoDocumento, ehJson, local2, filaGuardada, pedidoDe, cadastroDaConferencia;
   var init_assinatura = __esm({
     "docs/js/assinatura.js"() {
       init_calculos();
       init_nuvem();
+      init_conferir_assinatura();
       cfg = { base: "api/", buscar: (...a) => fetch(...a) };
       SEM_ASSINATURA_DA_EMPRESA = ["ficha", "ficha_fiador"];
       AVISO_CERTIFICADO_DIAS = 30;
@@ -20383,12 +20610,13 @@ Não mova nem renomeie os arquivos desta pasta. chave-do-backup.json é a chave:
       };
       diasAte = (iso2, agora) => Math.round((Date.parse(`${iso2}T12:00:00Z`) - Date.parse(`${diaDaqui(agora)}T12:00:00Z`)) / 864e5);
       PC_PARADO_MS = 10 * 60 * 1e3;
-      chaveDoDocumento = (tipo, alvo, conteudo) => `${prefixoDoDocumento(tipo, alvo)}v${resumoDoTexto(conteudo)}`;
+      chaveDoDocumento = (tipo, alvo, conteudo2) => `${prefixoDoDocumento(tipo, alvo)}v${resumoDoTexto(conteudo2)}`;
       pedidosDoDocumento = (dados, prefixo) => (dados?.pedidos || []).filter((p2) => String(p2.chave || "").startsWith(prefixo)).sort((a, b) => String(b.pedido_em).localeCompare(String(a.pedido_em)));
       ehJson = (r) => (r.headers.get("content-type") || "").includes("json");
       local2 = () => globalThis.location && !/^https?:$/.test(globalThis.location.protocol);
       filaGuardada = null;
       pedidoDe = (dados, chave) => (dados?.pedidos || []).find((p2) => p2.chave === chave) || null;
+      cadastroDaConferencia = null;
     }
   });
 
@@ -20478,11 +20706,11 @@ Não mova nem renomeie os arquivos desta pasta. chave-do-backup.json é a chave:
   async function planilhaDeTudo(ExcelJS, d2) {
     const wb = new ExcelJS.Workbook();
     const lista3 = dadosParaExportar(d2);
-    const resumo4 = wb.addWorksheet("Resumo");
-    resumo4.columns = [{ header: "Cadastro", width: 40 }, { header: "Registros", width: 12 }];
-    resumo4.addRow([`Todos os dados em ${agoraBr()}`, ""]);
-    for (const t of lista3) resumo4.addRow([t.titulo, t.registros.length]);
-    resumo4.getRow(1).font = { bold: true };
+    const resumo5 = wb.addWorksheet("Resumo");
+    resumo5.columns = [{ header: "Cadastro", width: 40 }, { header: "Registros", width: 12 }];
+    resumo5.addRow([`Todos os dados em ${agoraBr()}`, ""]);
+    for (const t of lista3) resumo5.addRow([t.titulo, t.registros.length]);
+    resumo5.getRow(1).font = { bold: true };
     const usados = /* @__PURE__ */ new Set(["resumo"]);
     for (const t of lista3) {
       const ws = wb.addWorksheet(nomeAba(t.titulo, usados));
@@ -24056,7 +24284,7 @@ ${DICA_DOCUMENTOS}`].join("\n");
     if (local3() || !cfg4.online()) return false;
     return (await estadoEmail()).ligado;
   }
-  async function pedirAgendados(rota, { metodo = "POST", corpo, tempo = TEMPO_ESTADO } = {}) {
+  async function pedirAgendados(rota, { metodo = "POST", corpo, tempo: tempo2 = TEMPO_ESTADO } = {}) {
     if (local3() || !cfg4.online()) throw new ErroUsuario(SEM_NUVEM);
     let r;
     try {
@@ -24064,7 +24292,7 @@ ${DICA_DOCUMENTOS}`].join("\n");
         method: metodo,
         cache: "no-store",
         credentials: "same-origin",
-        signal: limiteDeTempo(tempo),
+        signal: limiteDeTempo(tempo2),
         ...metodo === "POST" ? { headers: { "Content-Type": "application/json", "X-Sistema": "imoveis" }, body: JSON.stringify(corpo || {}) } : {}
       });
     } catch (e) {
@@ -24122,7 +24350,7 @@ ${DICA_DOCUMENTOS}`].join("\n");
     if (h.dentro) return "";
     return `<p class="alerta aviso" data-fora-do-horario>Agora é fora do horário comercial (${esc(textoHorarioComercial())}). O comum é falar com o inquilino só no horário: o próximo é ${esc(h.rotulo)}.</p>`;
   }
-  async function perguntarQuando({ resumo: resumo4 = "", alertas = [], agora = /* @__PURE__ */ new Date() } = {}) {
+  async function perguntarQuando({ resumo: resumo5 = "", alertas = [], agora = /* @__PURE__ */ new Date() } = {}) {
     const h = horarioComercialAgora(agora);
     if (h.dentro) return { modo: "agora", perguntou: false };
     const pode2 = await podeAgendar();
@@ -24132,7 +24360,7 @@ ${DICA_DOCUMENTOS}`].join("\n");
       nao: "Cancelar",
       forte: alertas.length > 0,
       html: `${alertas.map((a) => `<p class="alerta aviso">${esc(a)}</p>`).join("")}
-      <p>Agora é fora do horário comercial (${esc(textoHorarioComercial())}).${resumo4 ? ` ${esc(resumo4)}` : ""}</p>
+      <p>Agora é fora do horário comercial (${esc(textoHorarioComercial())}).${resumo5 ? ` ${esc(resumo5)}` : ""}</p>
       <p><label><input type="radio" name="modo" value="agendar"${pode2 ? " checked" : " disabled"}> <b>Agendar para ${esc(h.rotulo)}</b> <span class="suave">(sai sozinho pela nuvem, mesmo com o computador desligado)</span></label></p>
       ${pode2 ? "" : '<p class="suave" data-sem-agendar>Agendar só funciona no sistema na nuvem (erp.ankjck.com.br), com o Gmail da empresa ligado. Aqui, envie agora ou cancele.</p>'}
       <p><label><input type="radio" name="modo" value="agora"${pode2 ? "" : " checked"}> Enviar agora mesmo</label></p>
@@ -26626,7 +26854,7 @@ Confirma o envio?`, { titulo: "Enviar os e-mails da régua", sim: `${agendar ? "
     <label style="margin:0">até</label><input type="date" name="ate" value="${esc(filtro.ate)}" style="width:160px">
     <label style="margin:0">Pessoa</label><select name="quem" style="width:auto"><option value="">Todas</option>${(r.emails || []).map((e) => `<option${e === filtro.email ? " selected" : ""}>${esc(e)}</option>`).join("")}</select>
     <button class="secundario">Ver</button>${filtro.de || filtro.ate || filtro.email ? ` ${link("#/acessos", "Limpar")}` : ""}</form>`;
-    const resumo4 = (r.resumo || []).map((x) => `<tr><td>${esc(x.email)}</td><td class="n">${x.acessos}</td><td class="n">${tamanho(x.bytes)}${x.bytes > MUITO ? ` ${etiqueta("muito", "aviso")}` : ""}</td><td class="n">${x.recusados ? etiqueta(String(x.recusados), "perigo") : "0"}</td></tr>`).join("");
+    const resumo5 = (r.resumo || []).map((x) => `<tr><td>${esc(x.email)}</td><td class="n">${x.acessos}</td><td class="n">${tamanho(x.bytes)}${x.bytes > MUITO ? ` ${etiqueta("muito", "aviso")}` : ""}</td><td class="n">${x.recusados ? etiqueta(String(x.recusados), "perigo") : "0"}</td></tr>`).join("");
     const linhas2 = (r.acessos || []).map((a) => `<tr><td class="nw">${esc(dataHoraBr(a.em))}</td><td>${esc(a.email)}</td><td>${esc(descreverAcesso(a.rota))} ${resultadoDoAcesso(a.resultado)}</td>
     <td class="n">${tamanho(a.bytes)}</td><td>${a.origem === "pc" ? "Programa do PC" : "Site"}${a.ip ? `<br><span class="suave">${esc(a.ip)}</span>` : ""}</td></tr>`).join("");
     const ultimo = (r.acessos || []).at(-1);
@@ -26636,7 +26864,7 @@ Confirma o envio?`, { titulo: "Enviar os e-mails da régua", sim: `${agendar ? "
       <p class="suave">Use para conferir se alguém baixou dados demais ou tentou entrar sem poder (linhas "Recusado"). Abrir telas e listas de anexos não entra.</p></div>
     ${form}
     <div class="cartao"><h2>Por pessoa${filtro.de || filtro.ate ? " no período" : ""}</h2>
-      ${resumo4 ? `<table><tr><th>Pessoa</th><th class="n">Acessos</th><th class="n">Baixou ou enviou</th><th class="n">Recusados</th></tr>${resumo4}</table>` : '<p class="suave">Nenhum acesso anotado.</p>'}</div>
+      ${resumo5 ? `<table><tr><th>Pessoa</th><th class="n">Acessos</th><th class="n">Baixou ou enviou</th><th class="n">Recusados</th></tr>${resumo5}</table>` : '<p class="suave">Nenhum acesso anotado.</p>'}</div>
     <div class="cartao"><h2>Acessos${filtro.antes ? " (mais antigos)" : ""}</h2>
       ${linhas2 ? `<div class="rolagem"><table><tr><th>Quando</th><th>Quem</th><th>O quê</th><th class="n">Tamanho</th><th>De onde</th></tr>${linhas2}</table></div>${mais}` : '<p class="suave">Nenhum acesso anotado.</p>'}</div>`;
   }
@@ -27075,12 +27303,12 @@ Confirma o envio?`, { titulo: "Enviar os e-mails da régua", sim: `${agendar ? "
     conferirRespostas: () => conferirRespostas,
     telaNfse: () => telaNfse
   });
-  async function pedir4(caminho, opcoes2 = {}, tempo = 2e4) {
+  async function pedir4(caminho, opcoes2 = {}, tempo2 = 2e4) {
     if (!E.nuvem) throw new ErroUsuario("A NFS-e nacional só sai pela internet (o programa do PC busca a nota na nuvem).");
     if (globalThis.navigator?.onLine === false) throw new ErroUsuario("Sem internet: tente de novo quando a conexão voltar.");
     let r;
     try {
-      r = await fetch(`api/${caminho}`, { cache: "no-store", credentials: "same-origin", signal: limiteDeTempo(tempo), ...opcoes2 });
+      r = await fetch(`api/${caminho}`, { cache: "no-store", credentials: "same-origin", signal: limiteDeTempo(tempo2), ...opcoes2 });
     } catch (e) {
       throw new ErroUsuario(e?.name === "TimeoutError" ? "A nuvem demorou demais para responder. Tente de novo." : "Sem internet: tente de novo quando a conexão voltar.");
     }
@@ -27734,6 +27962,7 @@ Confirma o envio?`, { titulo: "Enviar os e-mails da régua", sim: `${agendar ? "
       init_certificado_pc();
       init_formularios();
       init_regras();
+      init_assinatura();
       DEMORA_AJUDA = 8e3;
       INTERVALO = 1e3;
       descricao = (c) => `<b>${esc(c.nome)}</b>${c.cnpj ? `, CNPJ ${esc(c.cnpj)}` : ""}${c.validade ? `, válido até ${esc(dataBr(c.validade))}` : ""}`;
@@ -27748,6 +27977,37 @@ Confirma o envio?`, { titulo: "Enviar os e-mails da régua", sim: `${agendar ? "
         },
         removerCertificado() {
           acordarPrograma("remover");
+        },
+        /** Autoriza (liga = '1') ou tira (liga = '0') um computador da lista dos que assinam (pacote 100mil, melhoria 65). */
+        async autorizarComputador({ aparelho, liga }) {
+          if (!podeUsuario("admin")) throw new ErroUsuario("Só o administrador autoriza os computadores que assinam.");
+          await autorizarComputador(aparelho, liga === "1");
+          aviso(liga === "1" ? "Computador autorizado: ele passa a assinar e a emitir as notas da fila." : "Autorização tirada: este computador não assina mais.", "ok");
+          await mostrar();
+        },
+        /** Aprova um documento que não é do sistema (melhoria 70). */
+        async aprovarAssinaturaFila({ id }) {
+          if (!podeUsuario("admin")) throw new ErroUsuario("Só o administrador aprova.");
+          await aprovarAssinatura(id);
+          aviso("Aprovado: o PC com o certificado assina em cerca de 1 minuto (se estiver ligado).", "ok");
+          await mostrar();
+        },
+        /** Confirma o certificado que assinou o último documento (melhoria 66): passa a ser o único aceito para aquele CNPJ. */
+        async confirmarCertificadoAssinatura({ pedido }) {
+          if (!podeUsuario("admin")) throw new ErroUsuario("Só o administrador confirma o certificado da empresa.");
+          const f = await fila({ fresca: true });
+          const ultimo = await certificadoDoUltimoAssinado({ pedidos: (f.pedidos || []).filter((x) => x.id === pedido) });
+          if (!ultimo || !ultimo.resultado.ok) throw new ErroUsuario(`Não consegui conferir a assinatura deste documento${ultimo ? `: ${ultimo.resultado.motivo}` : ""}.`);
+          const r = ultimo.resultado;
+          await alterar((db) => {
+            const antes = db.certificados_assinatura || [];
+            if (antes.some((x) => x.impressao === r.impressao)) return;
+            const novo = [...antes, { cnpj: r.cnpj, nome: r.nome, validade: r.validade, impressao: r.impressao, emissor: r.emissor || "", confirmado_em: (/* @__PURE__ */ new Date()).toISOString(), confirmado_por: login() }];
+            registrar(db, login(), "Alteração", null, null, `Certificado digital confirmado: ${r.nome} (CNPJ ${r.cnpj}), válido até ${dataBr(r.validade)}`, { certificados_assinatura: { de: antes, para: novo } });
+            db.certificados_assinatura = novo;
+          });
+          aviso("Certificado confirmado: só os documentos assinados com ele vão aos inquilinos.", "ok");
+          await mostrar();
         }
       };
     }
@@ -29814,7 +30074,7 @@ ${m.texto}
     if (x.email_em || x.whats_em) return { texto: "Não abriu", cor: "perigo", peso: 1 };
     return { texto: "Não enviado", cor: "neutra", peso: 3 };
   }
-  function resumo2(com) {
+  function resumo3(com) {
     const ds = com.destinos || [];
     return {
       total: ds.length,
@@ -29855,17 +30115,17 @@ ${m.texto}
     if (x.tipo === "solidario" || x.tipo === "representante") return [];
     if (x.tipo === "fiador") {
       const f = buscar(d2, "fiadores", x.fiador_id);
-      const doc3 = f ? soNumeros(f.cpf) : "";
+      const doc3 = f ? soNumeros2(f.cpf) : "";
       if (!doc3) return [];
-      return (d2.fiadores || []).filter((g) => g.id !== f.id && soNumeros(g.cpf) === doc3 && g.contrato_id).filter((g) => {
+      return (d2.fiadores || []).filter((g) => g.id !== f.id && soNumeros2(g.cpf) === doc3 && g.contrato_id).filter((g) => {
         const c2 = buscar(d2, "contratos", g.contrato_id);
         return c2 && contratoAtivo(c2, hoje3) && fiadoresDo(d2, c2.id, hoje3).some((h) => h.id === g.id);
       }).map((g) => ({ tipo: "fiador", contrato_id: g.contrato_id, fiador_id: g.id }));
     }
     const c = buscar(d2, "contratos", x.contrato_id);
-    const doc2 = c ? soNumeros(c.inquilino_cpf) : "";
+    const doc2 = c ? soNumeros2(c.inquilino_cpf) : "";
     if (!doc2) return [];
-    return d2.contratos.filter((o) => o.id !== c.id && soNumeros(o.inquilino_cpf) === doc2 && contratoAtivo(o, hoje3)).map((o) => ({ tipo: "inquilino", contrato_id: o.id, fiador_id: null }));
+    return d2.contratos.filter((o) => o.id !== c.id && soNumeros2(o.inquilino_cpf) === doc2 && contratoAtivo(o, hoje3)).map((o) => ({ tipo: "inquilino", contrato_id: o.id, fiador_id: null }));
   }
   function destinoAtivo(d2, x, hoje3 = hojeIso()) {
     const c = x && buscar(d2, "contratos", x.contrato_id);
@@ -29963,7 +30223,30 @@ ${m.texto}
 <tr><td style="padding:12px 20px;border-top:1px solid #d9dde3;font-size:12px;color:#616e7c">${escH(rodape || [empresas.join(" e "), cnpjs.length ? `CNPJ ${cnpjs.join(" · ")}` : "", cidade].filter(Boolean).join(" · "))}</td></tr>
 </table></td></tr></table></body></html>`;
   }
-  var MODELOS, PAPEIS2, preencher, soNumeros, escH;
+  function trocasDeContatoPeloLink(d2, contratoId, hoje3 = hojeIso()) {
+    const limite = somarDias(hoje3, -DIAS_AVISO_TROCA);
+    const out = [];
+    for (const com of d2.comunicados || []) {
+      for (const x of com.destinos || []) {
+        const r = x.resposta;
+        if (Number(x.contrato_id) !== Number(contratoId) || !r || !r.troca || !r.em || dataDeBrasilia(r.em) < limite) continue;
+        out.push({
+          nome: x.nome,
+          tipo: x.tipo,
+          em: r.em,
+          titulo: com.titulo,
+          email_antes: r.troca.email_antes,
+          email_novo: r.email,
+          telefone_antes: r.troca.telefone_antes,
+          telefone_novo: r.telefone,
+          email_trocado: !!r.troca.email_trocado,
+          aviso_antigo_em: r.troca.aviso_antigo_em || null
+        });
+      }
+    }
+    return out.sort((a, b) => String(b.em).localeCompare(String(a.em)));
+  }
+  var MODELOS, PAPEIS2, preencher, soNumeros2, escH, DIAS_AVISO_TROCA;
   var init_comunicados = __esm({
     "docs/js/comunicados.js"() {
       init_calculos();
@@ -30003,8 +30286,9 @@ A conta e o Pix de pagamento não mudam. Nunca pedimos pagamento em outra conta.
       };
       PAPEIS2 = { fiador: "fiador", solidario: "inquilino solidário", representante: "representante da empresa" };
       preencher = (texto3, dados) => preencherEmail(texto3, dados);
-      soNumeros = (v) => String(v || "").replace(/\D/g, "");
+      soNumeros2 = (v) => String(v || "").replace(/\D/g, "");
       escH = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+      DIAS_AVISO_TROCA = 90;
     }
   });
 
@@ -30225,7 +30509,7 @@ ${whatsapp || ""}`;
     if (x.agendado_id) return { texto: "E-mail agendado", cor: "info" };
     return { texto: "Não enviado", cor: "neutra" };
   }
-  function resumo3(msg) {
+  function resumo4(msg) {
     const ds = msg && msg.destinos || [];
     return { total: ds.length, email: ds.filter((x) => x.email_em).length, whats: ds.filter((x) => x.whats_em).length, agendados: ds.filter((x) => x.agendado_id && !x.email_em).length, nada: ds.filter((x) => !x.email_em && !x.whats_em && !x.agendado_id).length };
   }
@@ -30419,7 +30703,7 @@ ${FECHO2}`,
     }
     return `<div class="cartao"><div class="cabecalho"><h2>Mensagens aos inquilinos</h2>${nova}</div><div class="rolagem"><table><tr><th>Mensagem</th><th>Criada em</th><th class="n">Pessoas</th><th>Enviadas</th><th></th></tr>
     ${lista3.slice(0, 30).map((m) => {
-      const r = resumo3(m);
+      const r = resumo4(m);
       return `<tr><td><b>${esc(m.titulo)}</b></td><td>${dataHoraBr(m.criado_em)}</td><td class="n">${r.total}</td>
       <td>${[r.email && `${r.email} por e-mail`, r.whats && `${r.whats} por WhatsApp`, r.agendados && `${r.agendados} agendado(s)`].filter(Boolean).join(" · ") || '<span class="suave">nenhuma</span>'}</td>
       <td>${link(`#/comunicacoes?ver=mensagem&id=${m.id}`, "Abrir", "botao pequeno")}</td></tr>`;
@@ -30441,7 +30725,7 @@ ${FECHO2}`,
   function telaMensagem(id) {
     const msg = buscar2("mensagens", id);
     if (!msg) return naoEncontrado("Mensagem não encontrada", "#/comunicacoes", "Ver as comunicações");
-    const r = resumo3(msg);
+    const r = resumo4(msg);
     const nada2 = !msg.destinos.some((x) => x.email_em || x.whats_em || x.agendado_id);
     const linha2 = (x) => {
       const p2 = pessoaDoDestino2(d(), x);
@@ -30896,7 +31180,7 @@ ${whatsapp}`) };
       ${podeCriar ? link("#/comunicacoes?ver=novo", "Novo comunicado a todos", "botao") : opera() ? `<p class="suave">${SO_NUVEM}</p>` : ""}</div>`}`;
   }
   function cartaoComunicado(com) {
-    const r = resumo2(com);
+    const r = resumo3(com);
     const vencido2 = com.prazo < hojeIso();
     return `<div class="cartao"><div class="cabecalho"><h2>${esc(com.titulo)}</h2>${etiqueta(vencido2 ? `prazo acabou em ${dataBr(com.prazo)}` : `prazo ${dataBr(com.prazo)}`, vencido2 ? "neutra" : "aviso")}</div>
     <p class="suave">Criado em ${dataHoraBr(com.criado_em)} · ${r.total} pessoa(s)</p>
@@ -30971,7 +31255,7 @@ ${esc(m.lembrete)}</pre></details></div>`).join("")}
     }
     const gmailDesligado = E.nuvem && opera() && !await gmailLigado();
     const com = buscar2("comunicados", id);
-    const r = resumo2(com);
+    const r = resumo3(com);
     const ordem = [...com.destinos].sort((a, b) => situacaoDe(a).peso - situacaoDe(b).peso);
     const linha2 = (x) => {
       const s = situacaoDe(x);
@@ -33059,7 +33343,7 @@ Salvar assim mesmo?`, { titulo: "Confira antes de salvar", sim: "Salvar assim me
       const pctEl = form.querySelector("[name=percentual]");
       const valEl = form.querySelector("[name=valor_novo]");
       const bonEl = form.querySelector("[name=bonificado]");
-      const ler2 = (el) => {
+      const ler3 = (el) => {
         try {
           return el && el.value.trim() !== "" ? centavos(el.value) : null;
         } catch {
@@ -33082,11 +33366,11 @@ Salvar assim mesmo?`, { titulo: "Confira antes de salvar", sim: "Salvar assim me
       });
       valEl.addEventListener("input", () => {
         form.dataset.origem = "valor_novo";
-        escrever(ler2(valEl) || 0, "valor_novo");
+        escrever(ler3(valEl) || 0, "valor_novo");
       });
       if (bonEl) bonEl.addEventListener("input", () => {
         form.dataset.origem = "bonificado";
-        const b = ler2(bonEl);
+        const b = ler3(bonEl);
         escrever(b > 0 ? cheioPorBonificado(b, pctB) : 0, "bonificado");
       });
     }
@@ -33597,9 +33881,9 @@ Salvar assim mesmo?`, { titulo: "Confira antes de salvar", sim: "Salvar assim me
           for (const [n, r] of lista3.entries()) {
             for (const nome of r.arquivos || []) {
               try {
-                const conteudo = await lerConteudo(await dir.getFileHandle(nome));
+                const conteudo2 = await lerConteudo(await dir.getFileHandle(nome));
                 const noZip = `Comprovantes/${String(n + 1).padStart(2, "0")} ${limparNome(nome)}`;
-                zip.file(noZip, conteudo);
+                zip.file(noZip, conteudo2);
                 nomes.set(`${r.id}|${nome}`, noZip);
               } catch {
                 faltam.push(nome);
@@ -36083,6 +36367,7 @@ ${texto3}` : texto3;
     ${i ? `<div class="endereco">📍 ${esc(i.nome)} · ${esc(endereco(i))}</div>` : `<div class="alerta aviso">Sem imóvel vinculado. Use "Editar contrato" para escolher o imóvel.${dataApagarSemImovel(c) ? ` Se não for vinculado, este contrato será apagado em <b>${dataBr(dataApagarSemImovel(c))}</b>.` : ""}</div>`}
     ${c.ativo === false ? `<div class="alerta info">Inquilino inativo: não gera boleto.</div>` : ""}
     ${alertaArquivosFaltando(c.id)}
+    ${alertaTrocaDeContato(c)}
     ${i && geraNf(c) && contratoAtivo(c, hoje3) && !participacoesDo(d(), i.id).length ? `<div class="alerta aviso"><b>Imóvel sem empresa que emite a NF.</b> Os boletos saem normalmente, mas não dá para numerar a NF dos pagamentos até definir a empresa (e o percentual) ${link(`#/imovel/${i.id}?ir=empresas`, "na página do imóvel")}.</div>` : ""}
     ${geraNf(c) ? "" : `<div class="alerta controle"><b>Boleto de controle.</b> Este inquilino ${AVISO_CONTROLE} ${opera() ? botao("alternarNf", "Passar a emitir NF", { id: c.id }, "secundario pequeno", "Este inquilino passa a emitir NF e a contar nos resultados?") : ""}</div>`}
     ${selosContrato(c)}
@@ -36160,6 +36445,18 @@ ${texto3}` : texto3;
     ${caixaSaida(c)}
     ${caixaHistorico(`Histórico deste inquilino${historicoIds.size > 1 ? " e dos contratos ligados" : ""}`, tabelaHistorico(ultimos((h) => historicoIds.has(h.contrato_id), 80)))}`;
   }
+  function alertaTrocaDeContato(c) {
+    const trocas = trocasDeContatoPeloLink(d(), c.id);
+    if (!trocas.length) return "";
+    const linha2 = (t) => {
+      const partes = [];
+      if (t.email_trocado) partes.push(`e-mail de <b>${esc(t.email_antes)}</b> para <b>${esc(t.email_novo)}</b>`);
+      if (t.telefone_novo && String(t.telefone_antes || "").replace(/\D/g, "").replace(/^55/, "") !== String(t.telefone_novo).replace(/\D/g, "").replace(/^55/, "")) partes.push(`celular de <b>${esc(t.telefone_antes || "(sem celular)")}</b> para <b>${esc(t.telefone_novo)}</b>`);
+      const aviso2 = t.email_trocado ? t.aviso_antigo_em ? " O e-mail antigo foi avisado da troca." : " O aviso ao e-mail antigo não saiu: confirme a troca com a pessoa por telefone." : "";
+      return `<li>${esc(t.nome)}: ${partes.join(" e ") || "contatos"} pelo link do comunicado "${esc(t.titulo)}" em ${esc(dataHoraBr(t.em))}.${aviso2}</li>`;
+    };
+    return `<div class="alerta aviso"><b>Contato trocado pelo link de confirmação.</b> Se a pessoa disser que não pediu a troca, volte o contato no cadastro e mande os boletos e as NFs de novo para o contato certo.<ul>${trocas.map(linha2).join("")}</ul></div>`;
+  }
   var inicialBonificado, seloControle, AVISO_CONTROLE, caixaVerificar, EMAIL_ENTRADA, EMAIL_SAIDA, SIMBOLOS_CONTAS, BOLETOS_INQUILINO, ehTermoDeReajuste, rotinaAberta;
   var init_contrato = __esm({
     "docs/js/telas/contrato.js"() {
@@ -36178,6 +36475,7 @@ ${texto3}` : texto3;
       init_formularios();
       init_recibos();
       init_regras();
+      init_comunicados();
       init_cadastros();
       init_comum();
       inicialBonificado = (c, inicial = c.aluguel_inicial, pctB = percentualBonificacao(c)) => inicial - descontoPorPercentual(inicial, pctB);
@@ -37294,7 +37592,7 @@ ${texto3}` : texto3;
     const i = buscar2("imoveis", rota.partes[1]);
     if (!i) return naoEncontrado("Imóvel não encontrado", "#/imoveis", "Ver os imóveis");
     const outros = ordenar(d().imoveis.filter((x) => x.id !== i.id && x.modelo_vistoria), "nome");
-    const resumo4 = lerModeloVistoria(i.modelo_vistoria);
+    const resumo5 = lerModeloVistoria(i.modelo_vistoria);
     const voltar2 = /^#\/vistoria\//.test(rota.q.voltar || "") ? rota.q.voltar : `#/imovel/${i.id}`;
     return `<p class="suave"><a href="${esc(voltar2)}">← ${voltar2.startsWith("#/vistoria/") ? "Voltar para a vistoria" : esc(i.nome)}</a></p>
     <h1>Modelo de vistoria · ${esc(i.nome)}</h1>
@@ -37306,7 +37604,7 @@ ${texto3}` : texto3;
       ${outros.length ? `<div class="acoes" style="margin:8px 0"><label style="margin:0">Copiar de outro imóvel</label><select name="copiar_de" style="width:auto">${outros.map((x) => `<option value="${x.id}">${esc(x.nome)}</option>`).join("")}</select>
         <button type="button" class="secundario pequeno" data-acao="copiarModeloVistoria">Copiar</button></div>` : ""}
       <textarea name="modelo" class="texto-modelo">${esc(i.modelo_vistoria || "")}</textarea>
-      <p class="suave">${resumo4.length ? `Salvo: ${resumo4.length} cômodo(s), ${resumo4.reduce((t, x) => t + x.itens.length, 0)} itens.` : "Ainda sem modelo."}</p>
+      <p class="suave">${resumo5.length ? `Salvo: ${resumo5.length} cômodo(s), ${resumo5.reduce((t, x) => t + x.itens.length, 0)} itens.` : "Ainda sem modelo."}</p>
       <div class="acoes"><button>Salvar modelo</button><a class="botao secundario" href="${esc(voltar2)}">Cancelar</a></div></form>`;
   }
   async function reduzirFoto(arquivo) {
@@ -37330,10 +37628,10 @@ ${texto3}` : texto3;
     const lidas = await Promise.all(Object.entries(v.fotos).map(async ([k, nome]) => {
       try {
         const arq = await (await dir.getFileHandle(nome)).getFile();
-        const [img, conteudo] = await Promise.all([createImageBitmap(arq), arq.arrayBuffer()]);
+        const [img, conteudo2] = await Promise.all([createImageBitmap(arq), arq.arrayBuffer()]);
         const [largura, altura] = [img.width, img.height];
         img.close?.();
-        return [k, arq, { bytes: new Uint8Array(conteudo), largura, altura }];
+        return [k, arq, { bytes: new Uint8Array(conteudo2), largura, altura }];
       } catch {
         return null;
       }
@@ -38738,6 +39036,7 @@ ${ROTEIROS[comodo].map((x) => `- ${x}: `).join("\n")}
       init_regras();
       init_arquivo_impresso();
       init_ficha_online();
+      init_assinatura();
       ENDERECO_ANTIGO = "O endereço pode ser antigo ou o registro foi excluído.";
       naoEncontrado = (titulo2, href = "#/", texto3 = "Voltar ao painel", explica = ENDERECO_ANTIGO) => `<h1>${esc(titulo2)}</h1>
   ${explica ? `<p class="suave">${esc(explica)}</p>` : ""}<p class="acoes">${link(href, texto3, "botao")}${href !== "#/" ? ` ${link("#/", "Voltar ao painel", "botao secundario")}` : ""}</p>`;
@@ -38771,13 +39070,14 @@ ${ROTEIROS[comodo].map((x) => `- ${x}: `).join("\n")}
           "esquecerNaoEnviado"
         ]] },
         nfse: { importar: () => Promise.resolve().then(() => (init_nfse2(), nfse_exports)), acoes: ["ACOES_NFSE", ["pedirNfse", "conferirNfse", "tirarNfseDaFila", "baixarNfse", "completarIbge"]], formularios: ["FORMULARIOS_NFSE", ["cancelarNfse"]] },
-        certificado: { importar: () => Promise.resolve().then(() => (init_certificado(), certificado_exports)), acoes: ["ACOES_CERTIFICADO", ["anexarCertificado", "removerCertificado", "assinaturaDigital"]] },
+        certificado: { importar: () => Promise.resolve().then(() => (init_certificado(), certificado_exports)), acoes: ["ACOES_CERTIFICADO", ["anexarCertificado", "removerCertificado", "assinaturaDigital", "autorizarComputador", "aprovarAssinaturaFila", "confirmarCertificadoAssinatura"]] },
         // TEMPORÁRIA (20/11/2026): teste de todos os PDFs pelo dono; apagar depois do teste
         testePdfs: { importar: () => Promise.resolve().then(() => (init_teste_pdfs(), teste_pdfs_exports)), acoes: ["ACOES_TESTE_PDFS", ["testePdfRecibo", "testePdfCarta"]] }
       };
       parteAdiada = (qual) => carregarParte(PARTES_ADIADAS[qual].importar);
       SO_ADMIN_NUMERACAO = "Só o administrador desfaz a numeração das NFs (as NFs desfeitas são apagadas da lista).";
       d = () => E.d;
+      ligarConferencia(() => ({ cnpjs: (E.d && E.d.emitentes || []).map((e) => e.cnpj), certificados: E.d && E.d.certificados_assinatura || [] }));
       indicesPorId = /* @__PURE__ */ new WeakMap();
       buscar2 = (t, id) => {
         const lista3 = E.d && E.d[t];
@@ -38872,7 +39172,7 @@ ${ROTEIROS[comodo].map((x) => `- ${x}: `).join("\n")}
       };
       MOSTRAR_ALERTAS = 5;
       alertasAbertos = /* @__PURE__ */ new Set();
-      caixaHistorico = (titulo2, conteudo) => `<details class="cartao caixa-historico"><summary><b>${titulo2}</b> <span class="suave">· clique para expandir</span></summary>${conteudo}</details>`;
+      caixaHistorico = (titulo2, conteudo2) => `<details class="cartao caixa-historico"><summary><b>${titulo2}</b> <span class="suave">· clique para expandir</span></summary>${conteudo2}</details>`;
       ACEITA_ANEXOS = `${ACEITA_DOCUMENTOS},.xlsx,.docx,.zip`;
       urls2 = [];
     }
@@ -41539,6 +41839,7 @@ ${xref}
     return `<div class="cartao" id="certificado-digital"><h2>Certificado digital da empresa</h2>
     <p>Anexe o certificado A1 (.pfx ou .p12) e digite a senha: o programa do PC guarda os dois cifrados e passa a assinar os recibos e termos sozinho. Para a nota fiscal nacional (NFS-e), anexe também o certificado de cada outra empresa (outro CNPJ): ele fica junto do principal e só emite as notas dela.</p>
     <div class="alerta neutra" data-situacao-certificado role="status">Conferindo o certificado anexado…</div>
+    <div data-computadores-certificado></div>
     ${aqui ? `<div class="acoes">${botao("anexarCertificado", "Anexar ou trocar o certificado", {}, "")} ${botao("removerCertificado", "Remover o certificado", {}, "perigo pequeno")}</div>
       <p class="suave">Faça no computador que vai assinar, com o programa do PC instalado. O navegador pergunta se pode abrir o programa e falar com este computador: responda Abrir e Permitir. O arquivo e a senha não vão para a nuvem nem para os backups.</p>` : '<p class="suave">Para anexar, trocar ou remover, abra esta tela no computador com Windows que assina (o certificado fica guardado só nele).</p>'}
     ${ligaDesligaAssinatura()}</div>`;
@@ -41558,6 +41859,39 @@ ${xref}
       };
       colocar();
     });
+    preencherComputadoresECertificado();
+  }
+  async function preencherComputadoresECertificado() {
+    let f;
+    try {
+      f = await fila({ fresca: true });
+    } catch {
+      return;
+    }
+    const partes = [];
+    const pcs = computadoresDaFila(f);
+    if (pcs.length) {
+      partes.push(`<h3>Computadores que assinam e emitem notas</h3>
+      <p class="suave">Só os autorizados recebem os documentos e as notas da fila. Computador ligado por um administrador e com o certificado entra sozinho.</p>
+      <ul>${pcs.map((x) => `<li>${esc(x.texto)} ${x.acao === "autorizar" ? botao("autorizarComputador", "Autorizar", { aparelho: x.aparelho, liga: "1" }, "secundario mini", "Autorizar este computador a assinar os documentos da empresa e a emitir as notas? Só autorize um computador da empresa que você conhece.") : x.acao === "tirar" ? botao("autorizarComputador", "Tirar a autorização", { aparelho: x.aparelho, liga: "0" }, "secundario mini", "Tirar a autorização deste computador? Ele para de assinar e de emitir notas na hora. Para voltar, autorize de novo aqui.") : ""}</li>`).join("")}</ul>`);
+    }
+    const esperando2 = (f.pedidos || []).filter((x) => x.situacao === "aprovacao");
+    if (esperando2.length) {
+      partes.push(`<h3>Esperando a sua aprovação para assinar</h3>
+      <p class="suave">Documentos que não são recibos nem termos montados pelo sistema: o certificado assina em nome da empresa, por isso só vão ao PC com a sua aprovação.</p>
+      <ul>${esperando2.map((x) => `<li>${esc(x.titulo)} <span class="suave">(pedido por ${esc(x.pedido_por || "")} em ${esc(dataHoraBr(x.pedido_em))})</span> ${botao("aprovarAssinaturaFila", "Aprovar", { id: x.id }, "secundario mini", `Aprovar a assinatura de "${x.titulo}" com o certificado da empresa?`)}</li>`).join("")}</ul>`);
+    }
+    const ultimo = await certificadoDoUltimoAssinado(f);
+    if (ultimo && ultimo.resultado.ok) {
+      const r = ultimo.resultado;
+      const quem = `${r.nome}${r.cnpj ? `, CNPJ ${r.cnpj}` : ""}, válido até ${dataBr(r.validade)} (impressão digital ${r.impressao.slice(0, 16)}…)`;
+      partes.push(ultimo.regra.ok && !ultimo.regra.novo ? `<p class="suave">Último documento assinado com o certificado confirmado: ${esc(quem)}.</p>` : `<div class="alerta aviso">O último documento foi assinado com: <b>${esc(quem)}</b>. ${ultimo.regra.novo ? "Este certificado ainda não foi confirmado" : "Este certificado é diferente do confirmado"}: confirme se é o certificado da empresa (o sistema passa a recusar documento assinado com outro certificado do mesmo CNPJ).
+        ${botao("confirmarCertificadoAssinatura", "Confirmar: este é o certificado da empresa", { pedido: ultimo.pedido.id }, "secundario mini", `Confirmar que ${r.nome} (válido até ${dataBr(r.validade)}) é o certificado da empresa? Documento assinado com outro certificado deste CNPJ deixa de ir aos inquilinos até você confirmar.`)}</div>`);
+    } else if (ultimo && !ultimo.resultado.ok) {
+      partes.push(`<div class="alerta perigo">O último documento assinado pelo PC não passou na conferência: ${esc(ultimo.resultado.motivo)}. Ele não vai aos inquilinos.</div>`);
+    }
+    const el = document.querySelector("[data-computadores-certificado]");
+    if (el) el.innerHTML = partes.join("");
   }
   function ligaDesligaAssinatura() {
     const def = definicaoRegra("assinatura_digital");
@@ -41991,7 +42325,7 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
       ${g.itens.map((x) => `<p style="margin:6px 0"><a href="${x.link}"><b>${esc(x.titulo)}</b></a>${x.extra ? ` ${etiqueta(x.extra, "neutra")}` : ""}<br><span class="suave">${esc(x.detalhe)}</span></p>`).join("")}</div>`).join("") || (texto3 ? `<div class="alerta info">Nada encontrado para "<b>${esc(texto3)}</b>"${filtro ? ` em ${filtro[1].toLocaleLowerCase("pt-BR")}` : ""}. Tente parte do nome, só os números do CPF ou telefone, o número da NF (ex.: 77) ou o valor do boleto (ex.: 1.350,00).</div>` : '<p class="suave">Digite parte do nome do imóvel ou do inquilino, CPF/CNPJ, telefone, e-mail, o número da NF ou o valor de um boleto.</p>')}`;
   }
   function telaSolicitacoes(q) {
-    const resumo4 = resumoSolicitacoes(d());
+    const resumo5 = resumoSolicitacoes(d());
     const filtro = SITUACOES_SOLICITACAO.find((s) => s.chave === q.filtro);
     const simbolo = (sit) => (SITUACOES_SOLICITACAO.find((s) => s.nome === sit) || SITUACOES_SOLICITACAO[0]).simbolo;
     const lista3 = d().solicitacoes.filter((x) => !filtro || (x.situacao || "Aberta") === filtro.nome).sort(maisRecentePrimeiro);
@@ -41999,7 +42333,7 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
     return `<div class="cabecalho"><h1>Solicitações dos inquilinos</h1>${opera() ? link(`#/novo/solicitacoes?de=solicitacoes${volta}`, "Nova solicitação do inquilino", "botao") : ""}</div>
     ${atalhosComunicacoes("solicitacoes")}
     <div class="acoes" style="margin-bottom:12px;flex-wrap:wrap">${link("#/solicitacoes", `Todas (${d().solicitacoes.length})`, `botao ${filtro ? "secundario " : ""}pequeno`)}
-      ${SITUACOES_SOLICITACAO.map((s) => link(`#/solicitacoes?filtro=${s.chave}`, `${s.simbolo} ${resumo4[s.nome]} ${s.texto}`, `botao ${filtro === s ? "" : "secundario "}pequeno`)).join(" ")}</div>
+      ${SITUACOES_SOLICITACAO.map((s) => link(`#/solicitacoes?filtro=${s.chave}`, `${s.simbolo} ${resumo5[s.nome]} ${s.texto}`, `botao ${filtro === s ? "" : "secundario "}pequeno`)).join(" ")}</div>
     <div class="cartao rolagem"><table><tr><th>Data</th><th>Inquilino / imóvel</th><th>O que pediu</th><th>O que foi feito</th><th>Situação</th><th class="n">Custo</th><th></th></tr>
     ${lista3.map((x) => {
       const c = buscar2("contratos", x.contrato_id);
@@ -42382,7 +42716,7 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
       init_comum();
       textoDaFalta2 = (f) => typeof f === "string" ? f : f.texto;
       ABERTA_ATE = 5;
-      caixaPendencias = (titulo2, n, conteudo, aberta) => `<details class="grupo-pendencias"${aberta ? " open" : ""}><summary><b>${esc(titulo2)}</b> <span class="suave">(${n})${aberta ? "" : " · clique para ver"}</span></summary>${conteudo}</details>`;
+      caixaPendencias = (titulo2, n, conteudo2, aberta) => `<details class="grupo-pendencias"${aberta ? " open" : ""}><summary><b>${esc(titulo2)}</b> <span class="suave">(${n})${aberta ? "" : " · clique para ver"}</span></summary>${conteudo2}</details>`;
       ACOES_PENDENCIAS = {
         async justificarPendencia({ contrato }) {
           const c = buscar2("contratos", contrato);
@@ -42745,10 +43079,10 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
   function caixaGarantiasPorEmpresa() {
     const g = garantiasPorEmpresa(d());
     if (!g.lugares.length && !g.semAplicar.length) return '<div class="cartao"><p class="suave">Nenhuma caução ou depósito de garantia com a empresa.</p></div>';
-    const resumo4 = g.lugares.map((l, i) => `<b>${esc(l.nome)}</b> ${reais(l.total)} (corrigido ${corrigida(`l${i}`)})`).join(" · ");
+    const resumo5 = g.lugares.map((l, i) => `<b>${esc(l.nome)}</b> ${reais(l.total)} (corrigido ${corrigida(`l${i}`)})`).join(" · ");
     return `<div class="cartao" id="garantias-por-empresa" data-garantias-corrigidas><h2>Onde está a caução e o depósito de garantia</h2>
     <p>Depositado: <b>${reais(g.aplicado)}</b> · corrigido hoje pela poupança: <b>${corrigida("aplicado")}</b>${g.total > g.aplicado ? ` · falta aplicar <b>${reais(g.total - g.aplicado)}</b> (corrigido ${corrigida("faltaAplicar")})` : ""}.</p>
-    ${resumo4 ? `<p class="suave">${resumo4}</p>` : ""}
+    ${resumo5 ? `<p class="suave">${resumo5}</p>` : ""}
     <p class="suave" data-corrigido="aviso"></p>
     ${g.lugares.map((l, i) => `<h3>${esc(l.nome)}${l.pessoa ? ` ${etiqueta("outra pessoa", "info")}` : ""} · ${reais(l.total)} <span class="suave">(${new Set(l.itens.map((x) => x.contrato.id)).size} inquilino(s))</span></h3>
       <div class="rolagem"><table class="compacta"><tr><th>Inquilino</th><th>Imóvel</th><th>Garantia</th><th>Aplicado em</th><th class="n">Valor aplicado</th><th class="n">Corrigido hoje</th><th>Depósitos do inquilino</th><th></th></tr>
@@ -48596,7 +48930,7 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
     logoDoTopo.url = url;
     return url;
   }
-  function layout(conteudo, rota) {
+  function layout(conteudo2, rota) {
     trocarIconeDaAba(false);
     const ehForm = ["novo", "editar"].includes(rota.partes[0]);
     const deIptu = ehForm && rota.partes[1] === "iptus" && rota.q.de === "iptu";
@@ -48609,7 +48943,7 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
       <div class="conta">${esc(E.usuario.nome)}<br><a href="#/minha-senha">Trocar senha</a> · <a href="#" data-acao="sair">Sair</a></div>
     </header>
     <div class="faixa nao-imprimir" id="faixa"></div>
-    <main id="conteudo" tabindex="-1"><div id="mensagens" class="nao-imprimir" role="status" aria-live="polite"></div>${conteudo}</main>`;
+    <main id="conteudo" tabindex="-1"><div id="mensagens" class="nao-imprimir" role="status" aria-live="polite"></div>${conteudo2}</main>`;
   }
   function carregarClipes() {
     const quem = E.usuario?.login || "";
@@ -48682,9 +49016,9 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
         gravarSessao(E.usuario.login);
         const nome = rota.partes[0] || "painel";
         const tela = telaDaRota(nome);
-        const conteudo = tela ? `${avisoDoEndereco(rota)}${await tela(rota, estadoForm)}` : TELAS._naoEncontrado("Página não encontrada");
+        const conteudo2 = tela ? `${avisoDoEndereco(rota)}${await tela(rota, estadoForm)}` : TELAS._naoEncontrado("Página não encontrada");
         if (meu !== desenhos) return;
-        html = rota.partes[0] === "imprimir" ? `<div id="mensagens" class="nao-imprimir" role="status" aria-live="polite"></div>${conteudo}` : layout(conteudo, rota);
+        html = rota.partes[0] === "imprimir" ? `<div id="mensagens" class="nao-imprimir" role="status" aria-live="polite"></div>${conteudo2}` : layout(conteudo2, rota);
       }
       if (meu !== desenhos) return;
       const endereco2 = location.hash.split("?")[0];
