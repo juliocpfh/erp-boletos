@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-0DtrLdUT4mm4SlQ+I4NbYx2RUxvxsPD/705r/M/Gj+0=' 'sha256-EHsJ0v1d6ketgFlwQTYVe7UFdSCF1WCHl52LnPraMZk='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-0DtrLdUT4mm4SlQ+I4NbYx2RUxvxsPD/705r/M/Gj+0=' 'sha256-iG87v+U6taRpJEQmD6nGRZwAybWMCA2CYHvwYoUalmA='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="referrer" content="no-referrer">
-<meta name="fontes" content="646ee408607f0a5a">
+<meta name="fontes" content="18d44413fdc7467f">
 <title>Administração de Imóveis</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>">
 <style>:root {
@@ -446,6 +446,8 @@ textarea.texto-modelo { min-height: 60vh; font-family: Consolas, 'Courier New', 
 }
 .destaque-contas { font-weight: 700; }
 /* Financeiro: lançar custo / Airbnb (campos que se ajeitam na largura) e colunas da tabela de resultados */
+ol.sem-marcador { list-style: none; padding-left: 0; }
+.etapa-config label { display: block; margin-top: 6px; }
 .grade-lancar { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px 10px; align-items: end; margin-bottom: 12px; }
 .grade-lancar label { margin: 0; font-size: 13px; }
 .grade-lancar input, .grade-lancar select { width: 100%; margin-top: 2px; }
@@ -2683,6 +2685,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
     liquidar: () => liquidar,
     maisAntigoPrimeiro: () => maisAntigoPrimeiro,
     maisRecentePrimeiro: () => maisRecentePrimeiro,
+    mesEmFechamento: () => mesEmFechamento,
     mesPorExtenso: () => mesPorExtenso,
     mesesDeMoradia: () => mesesDeMoradia,
     mesesDoPrazo: () => mesesDoPrazo,
@@ -3130,7 +3133,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
     const partes = t.split(",").map((x) => x.trim()).filter(Boolean);
     return { rua: partes.join(", "), numero: "S/N", resto: "", certo: false };
   }
-  var ErroUsuario, faltamDias, FMT_REAIS, FMT_PCT, MS_DIA2, fimDoExpediente, inicioDoPrazoAgora, dataBrDe, DIAS_DA_SEMANA, hojeBrasilia, ehFeriado, horasComerciais, FMT_DATA_HORA, agoraBr, NOMES_MESES, mesPorExtenso, tituloFechamento, FERIADOS, PRAZO_VISTORIA_ENTRADA, limiteVistoriaEntrada, PARCELAS_NOVAS_DESDE, parcelasDesde, preenchido, multaDoContrato, jurosDoContrato, FAIXAS_CEP, maisRecentePrimeiro, maisAntigoPrimeiro, semAcento, paraNomeDeArquivo, COMPETENCIA_RE, DATA_RE, FORMATOS_PARAMETRO;
+  var ErroUsuario, faltamDias, FMT_REAIS, FMT_PCT, MS_DIA2, fimDoExpediente, inicioDoPrazoAgora, dataBrDe, DIAS_DA_SEMANA, hojeBrasilia, ehFeriado, horasComerciais, FMT_DATA_HORA, agoraBr, NOMES_MESES, mesPorExtenso, mesEmFechamento, tituloFechamento, FERIADOS, PRAZO_VISTORIA_ENTRADA, limiteVistoriaEntrada, PARCELAS_NOVAS_DESDE, parcelasDesde, preenchido, multaDoContrato, jurosDoContrato, FAIXAS_CEP, maisRecentePrimeiro, maisAntigoPrimeiro, semAcento, paraNomeDeArquivo, COMPETENCIA_RE, DATA_RE, FORMATOS_PARAMETRO;
   var init_calculos = __esm({
     "docs/js/calculos.js"() {
       init_config_regras();
@@ -3158,6 +3161,7 @@ function(t){t.__bidiEngine__=t.prototype.__bidiEngine__=function(t){var n,r,i,a,
       agoraBr = () => dataHoraBr(Date.now());
       NOMES_MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
       mesPorExtenso = (mes) => `${NOMES_MESES[Number(String(mes).slice(5, 7)) - 1]} de ${String(mes).slice(0, 4)}`;
+      mesEmFechamento = (hoje3) => somarMeses(competenciaDe(hoje3), -1);
       tituloFechamento = (mes) => `Fechamento de ${mesPorExtenso(somarMeses(mes, 1))} (referente a ${mesPorExtenso(mes)})`;
       FERIADOS = /* @__PURE__ */ new Map();
       PRAZO_VISTORIA_ENTRADA = 5;
@@ -7000,6 +7004,7 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     desfazerAcordo: () => desfazerAcordo,
     desfazerAditivo: () => desfazerAditivo,
     desfazerAlteracoes: () => desfazerAlteracoes,
+    desfazerCondominioConferido: () => desfazerCondominioConferido,
     desfazerJustificativa: () => desfazerJustificativa,
     desfazerNumeracao: () => desfazerNumeracao,
     desfazerReajuste: () => desfazerReajuste,
@@ -14215,6 +14220,12 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     atualizar(d2, "contratos", c.id, { condominio_conferido_ate: ate }, usuario, `${c.inquilino_nome}: condomínio de ${compBr(mes)} conferido`);
     return true;
   }
+  function desfazerCondominioConferido(d2, contratoId, mes, usuario) {
+    const c = buscar(d2, "contratos", contratoId);
+    if (!c || !c.condominio_conferido_ate || mes > c.condominio_conferido_ate) throw new ErroUsuario(`O condomínio de ${compBr(mes)} não está marcado como conferido.`);
+    if ((d2.ressarcimentos || []).some((r) => r.contrato_id === c.id && r.competencia_condominio === mes)) throw new ErroUsuario(`O condomínio de ${compBr(mes)} tem taxa lançada: para desfazer, exclua a taxa.`);
+    atualizar(d2, "contratos", c.id, { condominio_conferido_ate: somarMeses(mes, -1) }, usuario, `${c.inquilino_nome}: "conferido" do condomínio de ${compBr(mes)} desfeito`);
+  }
   function marcarCondominiosConferidos(d2, contratoIds, mes, usuario, hoje3 = hojeIso()) {
     const marcados = [];
     const pulados = [];
@@ -14354,11 +14365,11 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
       })()] : [],
       (() => {
         const avulsas = d2.avulsas.filter((a) => !a.airbnb_competencia && String(a.data_pagamento || "").slice(0, 7) === mes);
-        const recente = mes >= somarMeses(competenciaDe(hoje3), -1);
+        const recente2 = mes >= somarMeses(competenciaDe(hoje3), -1);
         return {
           chave: "avulsas",
           titulo: `Lançar as NFs avulsas de ${compBr(mes)} (se houver)`,
-          pendentes: avulsas.length || !recente ? 0 : 1,
+          pendentes: avulsas.length || !recente2 ? 0 : 1,
           aPartirDe: `${seguinte}-01`,
           detalhe: avulsas.length ? `${plural(avulsas.length, "NF avulsa lançada", "NFs avulsas lançadas")}` : "nenhuma lançada: se não houve, marque como feito",
           link: "#/novo/avulsas"
@@ -14401,18 +14412,35 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
           link: pagam.length || conferir2.length ? `#/ressarcimentos?mes=${comp}` : null
         };
       })(),
+      // contas: só depois da virada (pedido do dono, 07/12/2026: marcada em 10/11 não dava para saber se tudo de 11/2026 foi pago)
       {
         chave: "contas",
         titulo: `Lançar as contas pagas por nós de ${compBr(mes)}`,
         pendentes: contas2.length,
+        aPartirDe: `${seguinte}-01`,
         detalhe: contas2.length ? `sem lançamento: ${contas2.map((i) => i.nome).join(", ")}` : comConta.length ? `${comConta.length} imóvel(is) com conta lançada` : "nenhum imóvel com conta nossa",
         link: "#/resultados",
         imoveis: contas2.map((i) => i.id)
       }
     ];
+    const recente = mes >= somarMeses(competenciaDe(hoje3), -1);
+    const emitidas = new Set(d2.faturas.filter((f) => f.situacao === "Emitida" && String(f.emissao || "").slice(0, 7) === mes).map((f) => f.numero)).size;
+    etapas.splice(etapas.findIndex((e) => e.chave === "nfs") + 1, 0, {
+      chave: "imprimir",
+      titulo: `Imprimir as NFs emitidas de ${compBr(mes)} e arquivar`,
+      pendentes: recente && (emitidas || nfs) ? 1 : 0,
+      aPartirDe: `${seguinte}-01`,
+      link: `#/faturas?mes=${mes}`,
+      detalhe: emitidas ? `${plural(emitidas, "NF emitida", "NFs emitidas")}: imprima, arquive na pasta e marque como feito` : nfs ? "numere as NFs antes" : "nenhuma NF emitida no mês"
+    });
     const lista3 = semPersonalizar ? etapas : aplicarEtapasPersonalizadas(d2, mes, hoje3, etapas);
     for (const e of lista3) {
       e.marcado = marcado2(e.chave);
+      if (e.marcado && recente && e.aPartirDe && e.aPartirDe >= `${seguinte}-01` && e.marcado.feito_em < e.aPartirDe && e.pendentes) {
+        e.detalhe = `${e.detalhe} · marcada em ${dataBr(e.marcado.feito_em)}, antes de o mês acabar: confira e marque de novo`;
+        e.marcadoCedo = e.marcado;
+        e.marcado = null;
+      }
       e.feito = !!e.marcado || !e.pendentes;
       e.prevista = !e.feito && !!e.aPartirDe && hoje3 < e.aPartirDe;
     }
@@ -43330,30 +43358,60 @@ ${xref}
   function telaSistemaFechamento() {
     if (!podeUsuario("admin")) return soAdministrador("Etapas do fechamento do mês");
     const hoje3 = hojeIso();
-    const mes = somarMeses(competenciaDe(hoje3), -1);
+    const mes = mesEmFechamento(hoje3);
+    const [anterior, seguinte] = [somarMeses(mes, -1), somarMeses(mes, 1)];
+    const molde = (t) => String(t || "").replace(/,? a partir de \d{2}\/\d{2}\/\d{4}( \(depois da virada do mês\))?/, "").replaceAll(compBr(seguinte), "{mes_seguinte}").replaceAll(compBr(mes), "{mes}").replaceAll(compBr(anterior), "{mes_anterior}");
+    const moldeLink = (l) => String(l || "").replaceAll(`=${seguinte}`, "={mes_seguinte}").replaceAll(`=${mes}`, "={mes}").replaceAll(`=${anterior}`, "={mes_anterior}");
+    const diaPadrao = (e) => !e.aPartirDe ? null : e.aPartirDe.slice(0, 7) === mes ? { dia: Number(e.aPartirDe.slice(8)), ref: "mes" } : e.aPartirDe.slice(0, 7) === seguinte ? { dia: Number(e.aPartirDe.slice(8)), ref: "seguinte" } : null;
     const padrao = etapasFechamento(d(), mes, hoje3, { semPersonalizar: true });
     const conf = new Map((d().etapas_fechamento || []).map((c) => [c.chave, c]));
-    const linhas2 = [
-      ...padrao.map((e, n) => ({ e, c: conf.get(e.chave) || {}, ordem: (n + 1) * 10 })),
-      ...(d().etapas_fechamento || []).filter((c) => c.personalizada).map((c) => ({ e: { chave: c.chave, titulo: "", link: "" }, c, ordem: null, nova: true })),
-      { e: { chave: "", titulo: "", link: "" }, c: {}, ordem: null, nova: true, vazia: true }
-    ];
+    const sistema = padrao.map((e, n) => ({ e, c: conf.get(e.chave) || {}, natural: (n + 1) * 10 }));
+    const daEmpresa = (d().etapas_fechamento || []).filter((c) => c.personalizada).map((c, n) => ({ e: { chave: c.chave }, c, nova: true, natural: 1e4 + n }));
+    const ordemDe = (x) => x.c.ordem !== null && x.c.ordem !== void 0 && x.c.ordem !== "" && Number.isFinite(Number(x.c.ordem)) ? Number(x.c.ordem) : x.natural;
+    const linhas2 = [...sistema, ...daEmpresa].sort((a, b) => ordemDe(a) - ordemDe(b) || a.natural - b.natural);
+    linhas2.push({ e: { chave: "" }, c: {}, nova: true, vazia: true, natural: 2e4 });
     const lista3 = `<datalist id="links-fechamento">${LINKS_FECHAMENTO.map(([l, t]) => `<option value="${esc(l)}">${esc(t)}</option>`).join("")}</datalist>`;
-    const linha2 = ({ e, c, ordem, nova, vazia }, n) => `<tr class="${c.oculta ? "suave" : ""}"><td><input type="hidden" name="chave_${n}" value="${esc(c.chave || e.chave)}"><input type="hidden" name="personalizada_${n}" value="${nova ? "1" : ""}">
-      <input name="ordem_${n}" inputmode="numeric" value="${esc(c.ordem ?? "")}" placeholder="${ordem ?? ""}" style="width:60px" aria-label="Ordem"></td>
-    <td><input name="titulo_${n}" value="${esc(c.titulo || "")}" placeholder="${esc(vazia ? "Nova etapa (ex.: Conferir o caixa de {mes})" : e.titulo)}" style="width:100%" aria-label="Nome da etapa">
-      <textarea name="explicacao_${n}" rows="1" placeholder="Explicação (opcional)" style="width:100%;margin-top:4px" aria-label="Explicação">${esc(c.explicacao || "")}</textarea></td>
-    <td><input name="link_${n}" list="links-fechamento" value="${esc(c.link || "")}" placeholder="${esc(e.link || "escolha a página")}" style="width:100%" aria-label="Atalho (página de destino)"></td>
-    <td class="nw">dia <input name="dia_${n}" inputmode="numeric" value="${esc(c.dia ?? "")}" placeholder="${e.aPartirDe ? Number(e.aPartirDe.slice(8)) : "-"}" style="width:48px" aria-label="Dia">
-      <select name="referente_${n}" aria-label="De qual mês"><option value="mes" ${c.referente === "mes" ? "selected" : ""}>do mês</option><option value="seguinte" ${c.referente !== "mes" ? "selected" : ""}>do mês seguinte</option></select></td>
-    <td class="centro"><input type="checkbox" name="mostra_${n}" value="1" ${c.oculta ? "" : "checked"} aria-label="Aparece no fechamento"></td></tr>`;
+    const caixa = ({ e, c, nova, vazia, natural }, n) => {
+      const p2 = nova ? null : diaPadrao(e);
+      const titulo2 = nova ? "" : molde(e.titulo);
+      const atalho = nova ? "" : moldeLink(e.link);
+      const dia = c.dia ?? (p2 ? p2.dia : "");
+      const ref = c.dia ? c.referente : p2 ? p2.ref : "seguinte";
+      return `<li class="cartao etapa-config${c.oculta ? " suave" : ""}" data-etapa-config data-natural="${natural}" data-chave="${esc(c.chave || e.chave)}"${vazia ? " data-vazia" : ""}>
+      <input type="hidden" name="chave_${n}" value="${esc(c.chave || e.chave)}"><input type="hidden" name="personalizada_${n}" value="${nova ? "1" : ""}"><input type="hidden" name="ordem_${n}" value="">
+      <div class="cabecalho"><b>${vazia ? "Nova etapa da empresa" : `<span data-posicao>${n + 1}</span>. ${nova ? "Etapa da empresa" : "Etapa do sistema"}`}</b>
+        ${vazia ? "" : `<span class="acoes"><button type="button" class="secundario pequeno" data-mover="-1" title="Subir" aria-label="Subir">↑</button><button type="button" class="secundario pequeno" data-mover="1" title="Descer" aria-label="Descer">↓</button></span>`}</div>
+      <label>Nome<input name="titulo_${n}" value="${esc(c.titulo || titulo2)}" data-padrao="${esc(titulo2)}" placeholder="${vazia ? "ex.: Conferir o caixa de {mes}" : ""}" style="width:100%"></label>
+      <label>Explicação (opcional)<textarea name="explicacao_${n}" rows="1" style="width:100%">${esc(c.explicacao || "")}</textarea></label>
+      <div class="grade-lancar"><label>Atalho do botão "Abrir"<input name="link_${n}" list="links-fechamento" value="${esc(c.link || atalho)}" data-padrao="${esc(atalho)}" placeholder="escolha a página"></label>
+        <label>A partir do dia<span class="nw"><input name="dia_${n}" inputmode="numeric" value="${esc(dia)}" data-padrao="${p2 ? p2.dia : ""}" style="width:56px">
+          <select name="referente_${n}" data-padrao="${p2 ? p2.ref : "seguinte"}"><option value="mes" ${ref === "mes" ? "selected" : ""}>do mês</option><option value="seguinte" ${ref !== "mes" ? "selected" : ""}>do mês seguinte</option></select></span></label>
+        ${vazia ? "" : `<label class="check-mini"><input type="checkbox" name="mostra_${n}" value="1" ${c.oculta ? "" : "checked"}> aparece no fechamento</label>`}</div>
+      ${vazia ? `<input type="hidden" name="mostra_${n}" value="1">` : ""}</li>`;
+    };
     return `${topo2("Etapas do fechamento do mês", link(`#/fechamento?mes=${mes}`, "Ver o fechamento", "botao secundario"))}
-    <div class="cartao"><p>Mude o nome, a explicação, o atalho (a página que o botão "Abrir" leva), a partir de que dia cada etapa vale e a ordem (número menor vem antes). Desmarque "Aparece" para tirar a etapa. Em branco fica como o sistema faz (o exemplo em cinza é o de ${compBr(mes)}). Na última linha, crie uma etapa da sua rotina: ela fica pendente até alguém marcar como feito.</p>
-      <p class="suave">No nome e no atalho, {mes} vira o mês do fechamento, {mes_anterior} e {mes_seguinte} os vizinhos. Ex.: "Conferir o caixa de {mes}", atalho "Financeiro (visão geral)" da lista, dia 3 do mês seguinte.</p>
-      <form data-form="etapasFechamento">${lista3}<div class="rolagem"><table class="compacta"><tr><th>Ordem</th><th>Etapa e explicação</th><th>Atalho</th><th>A partir do</th><th>Aparece</th></tr>
-      ${linhas2.map(linha2).join("")}</table></div>
+    <div class="cartao"><p>Cada caixa é uma etapa, na ordem em que aparece no fechamento: use <b>↑ ↓</b> para mudar a ordem e escreva por cima do nome, do atalho e do dia para mudar. Desmarque "aparece no fechamento" para tirar a etapa. Na última caixa, crie uma etapa da sua rotina: ela fica pendente até alguém marcar como feito.</p>
+      <p class="suave">{mes} vira o mês do fechamento ({mes} hoje = ${compBr(mes)}), {mes_anterior} e {mes_seguinte} os vizinhos. Ex.: "Conferir o caixa de {mes}", dia 3 do mês seguinte.</p></div>
+    <form data-form="etapasFechamento">${lista3}<ol class="sem-marcador" data-etapas-config>${linhas2.map(caixa).join("")}</ol>
       <input type="hidden" name="total" value="${linhas2.length}">
-      <div class="acoes"><button>Salvar as etapas</button>${(d().etapas_fechamento || []).length ? botao("etapasFechamentoPadrao", "Voltar tudo ao padrão", {}, "secundario", "Voltar todas as etapas do fechamento ao padrão do sistema? As etapas criadas pela empresa saem.") : ""}</div></form></div>`;
+      <div class="acoes"><button>Salvar as etapas</button>${(d().etapas_fechamento || []).length ? botao("etapasFechamentoPadrao", "Voltar tudo ao padrão", {}, "secundario", "Voltar todas as etapas do fechamento ao padrão do sistema? As etapas criadas pela empresa saem.") : ""}</div></form>`;
+  }
+  function ligarEtapasConfig(raiz) {
+    const ol = raiz.querySelector("[data-etapas-config]");
+    if (!ol) return;
+    ol.addEventListener("click", (ev) => {
+      const b = ev.target.closest("[data-mover]");
+      if (!b) return;
+      const li = b.closest("[data-etapa-config]");
+      const outro = Number(b.dataset.mover) < 0 ? li.previousElementSibling : li.nextElementSibling;
+      if (!outro || outro.hasAttribute("data-vazia")) return;
+      if (Number(b.dataset.mover) < 0) ol.insertBefore(li, outro);
+      else ol.insertBefore(outro, li);
+      [...ol.querySelectorAll("[data-posicao]")].forEach((s, n) => {
+        s.textContent = String(n + 1);
+      });
+      b.focus();
+    });
   }
   function telaSistemaBanco() {
     if (!podeUsuario("admin")) return soAdministrador("Banco (configuração)");
@@ -44712,16 +44770,18 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
     const hoje3 = hojeIso();
     const etapas = etapasDaTela(mes, hoje3);
     const faltam = etapas.filter((e) => !e.feito && !e.prevista).length;
+    const emFech = mesEmFechamento(hoje3);
     return `<div class="cabecalho"><h1>${esc(tituloFechamento(mes))}</h1>
       <div class="acoes">${link(`#/fechamento?mes=${somarMeses(mes, -1)}`, `← ${compBr(somarMeses(mes, -1))}`, "botao secundario")}
       ${link(`#/fechamento?mes=${somarMeses(mes, 1)}`, `${compBr(somarMeses(mes, 1))} →`, "botao secundario")}</div></div>
+    ${mes > emFech ? `<div class="alerta info"><b>${compBr(mes)} ainda não acabou:</b> este fechamento se faz depois da virada; o que vale desde já (boletos, pagamentos que vencem no mês) aparece aqui e no Painel. ${link(`#/fechamento?mes=${emFech}`, `Ir para o fechamento de agora (${tituloFechamento(emFech)})`, "botao pequeno")}</div>` : ""}
     <div class="alerta ${faltam ? "aviso" : "ok"}">${faltam ? `${faltam === 1 ? "Falta" : "Faltam"} <b>${faltam}</b> de ${plural(etapas.length, "etapa")}.` : etapas.some((e) => e.prevista) ? "O que já está liberado foi feito; falta o que é previsto para depois." : "Fechamento concluído."} As etapas ficam feitas sozinhas quando não há pendência; dá para marcar à mão quando já resolveu de outro jeito.</div>
     <div class="cartao"><ol class="fechamento">${etapas.map((e) => `<li class="${e.feito ? "feito" : ""}">
       <div class="cabecalho"><div><b>${esc(e.titulo)}</b> ${e.feito ? etiqueta(e.marcado ? `marcado em ${dataBr(e.marcado.feito_em)}` : "feito", "ok") : e.prevista ? etiqueta(String(e.titulo).includes(dataBr(e.aPartirDe)) ? "previsto" : `previsto a partir de ${dataBr(e.aPartirDe)}`, "neutra") : etiqueta(plural(e.pendentes, "pendente", "pendentes"), "aviso")}
         ${e.explicacao ? `<div>${esc(e.explicacao)}</div>` : ""}<div class="suave">${esc(e.detalhe)}</div>
         ${e.chave === "contas" && e.imoveis && e.imoveis.length ? `<div class="acoes" style="margin-top:4px">${e.imoveis.map((id) => link(`#/contas/${id}?comp=${esc(mes)}`, `Lançar: ${esc(buscar2("imoveis", id).nome)}`, "botao secundario pequeno")).join(" ")}</div>` : ""}</div>
         <div class="acoes">${e.link ? link(e.link, "Abrir", "botao pequeno") : ""}
-          ${opera() ? e.marcado ? botao("etapaFechamento", "Desmarcar", { mes, etapa: e.chave, feito: "" }, "link-botao") : !e.feito ? botao("etapaFechamento", "Marcar como feito", { mes, etapa: e.chave, feito: "1" }, "secundario pequeno") : "" : ""}</div></div></li>`).join("")}</ol>
+          ${opera() ? e.marcado ? botao("etapaFechamento", "Desmarcar", { mes, etapa: e.chave, feito: "" }, "link-botao") : !e.feito && !e.prevista ? botao("etapaFechamento", "Marcar como feito", { mes, etapa: e.chave, feito: "1" }, "secundario pequeno") : "" : ""}</div></div></li>`).join("")}</ol>
     ${podeUsuario("admin") ? `<p>${link("#/sistema-fechamento", "Personalizar as etapas (nome, explicação, atalho, dia e ordem)", "botao secundario pequeno")}</p>` : ""}
     <p class="suave">A partir do dia ${regra("dia_gerar_boletos")} geram-se os boletos de ${compBr(mes)} (mês de referência), que vencem em ${compBr(somarMeses(mes, 1))}; os que vencem em ${compBr(mes)} são os de ${compBr(somarMeses(mes, -1))}. As NFs de ${compBr(mes)} se numeram depois da virada do mês, com as avulsas e as do Airbnb já lançadas. No calendário do Painel: dia ${regra("dia_gerar_boletos")} (boletos), dia 1º (NFs do mês anterior) e o último dia com o que falta.</p></div>`;
   }
@@ -45508,7 +45568,13 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
     const aqui = (extra = {}) => `#/ressarcimentos?${new URLSearchParams({ mes, ...porInquilino ? { ver: "inquilino" } : {}, ...extra })}`;
     const lancar = (c) => link(`#/novo/ressarcimentos?contrato=${c.id}&de=ressarcimentos&mes=${mes}`, "Lançar taxa", "botao pequeno");
     const conferir2 = (x) => x.conferido || !opera() ? "" : x.faltaAntes ? link(aqui({ mes: x.faltaAntes }), `Falta conferir ${compBr(x.faltaAntes)} antes`, "botao secundario pequeno") : botao("condominioConferido", "Conferido: sem taxa", { id: x.c.id, mes }, "secundario pequeno");
-    const situacao2 = (x) => x.antesDaEntrada ? etiqueta("antes da entrada", "neutra") : x.lancados.length ? etiqueta(`${plural(x.lancados.length, "taxa lançada", "taxas lançadas")}`, "ok") : x.conferido ? etiqueta("conferido: sem taxa", "ok") : etiqueta("a conferir", "aviso");
+    const situacao2 = (x) => x.antesDaEntrada ? etiqueta("antes da entrada", "neutra") : x.lancados.length ? etiqueta(`${plural(x.lancados.length, "taxa lançada", "taxas lançadas")}`, "ok") : x.conferido ? `${etiqueta("conferido: sem taxa", "ok")}${opera() && x.c.condominio_conferido_ate >= mes ? ` ${botao(
+      "desfazerCondominioConferido",
+      "Desfazer",
+      { id: x.c.id, mes },
+      "link-botao",
+      `Desfazer o "conferido" do condomínio de ${compBr(mes)} de ${x.c.inquilino_nome}?${x.c.condominio_conferido_ate > mes ? ` Os meses seguintes até ${compBr(x.c.condominio_conferido_ate)} sem taxa lançada também voltam a conferir.` : ""}`
+    )}` : ""}` : etiqueta("a conferir", "aviso");
     const taxas = (x) => x.lancados.map((r) => `<div>${esc(r.descricao)} <b>${reais(r.valor)}</b> · ${r.data_pagamento ? `pago ${dataBr(r.data_pagamento)}` : etiqueta("falta o comprovante", "aviso")}
     · boleto ${compBr(r.competencia_abatimento)} ${situacaoNoBoleto(x.c, r)}${opera() ? ` ${link(`#/editar/ressarcimentos/${r.id}?de=ressarcimentos&mes=${mes}`, "Editar", "")}` : ""}</div>`).join("");
     const linhaInquilino = (x, comImovel) => `<tr class="${x.conferido ? "" : "amarelo"}"><td>${comImovel ? `${esc(x.i ? x.i.nome : "")}<br>` : ""}<a href="#/contrato/${x.c.id}?ir=ressarcimentos"><b>${esc(x.c.inquilino_nome)}</b></a></td>
@@ -46901,6 +46967,12 @@ ${MODELO_COMODOS[comodo].join("\n")}
             if (antes) throw new ErroUsuario(`Nada foi marcado: antes do condomínio de ${compBr(mes)}, confira o de ${compBr(antes)} (os meses são conferidos em ordem).`);
             marcarCondominioConferido(db, Number(id), mes, login());
           });
+          await mostrar();
+        },
+        /** Desfaz o "Conferido: sem taxa" (pedido do dono, 07/12/2026). */
+        async desfazerCondominioConferido({ id, mes }) {
+          await alterar((db) => desfazerCondominioConferido(db, Number(id), mes, login()));
+          aviso(`Condomínio de ${compBr(mes)} volta a conferir.`);
           await mostrar();
         },
         async condominioConferidoPredio({ ids, mes, predio }) {
@@ -49285,21 +49357,38 @@ O valor recebido de cada um é este. Confirmar a baixa?`, { titulo: "Confira os 
           aviso(`${f.tipo} de ${compBr(f.competencia)} lançada.`);
           await mostrar();
         },
-        /** Sistema → Etapas do fechamento (07/12/2026): grava o que mudou em cada etapa (só o administrador). */
+        /** Sistema → Etapas do fechamento (07/12/2026): grava o que mudou em cada etapa (só o administrador). Campo igual ao do sistema
+         * (``data-padrao``) não é gravado; a ordem só é gravada quando as setas mudaram alguma coisa. */
         async etapasFechamento(form) {
           if (!podeUsuario("admin")) throw new ErroUsuario("Só o administrador muda as etapas do fechamento.");
-          const fd = new FormData(form);
-          const linhas2 = Array.from({ length: Number(fd.get("total")) || 0 }, (_, n2) => ({
-            chave: fd.get(`chave_${n2}`),
-            personalizada: fd.get(`personalizada_${n2}`) === "1",
-            titulo: fd.get(`titulo_${n2}`),
-            explicacao: fd.get(`explicacao_${n2}`),
-            link: fd.get(`link_${n2}`),
-            dia: String(fd.get(`dia_${n2}`) || "").trim(),
-            referente: fd.get(`referente_${n2}`),
-            ordem: String(fd.get(`ordem_${n2}`) || "").trim(),
-            oculta: fd.get(`mostra_${n2}`) !== "1"
-          }));
+          const caixas = [...form.querySelectorAll("[data-etapa-config]")];
+          const campo2 = (li, nome) => li.querySelector(`[name^="${nome}_"]`);
+          const valor = (li, nome) => {
+            const el = campo2(li, nome);
+            return el ? String(el.value || "").trim() : "";
+          };
+          const mudou = (li, nome) => {
+            const el = campo2(li, nome);
+            return !!el && String(el.value || "").trim() !== String(el.dataset.padrao ?? "").trim();
+          };
+          const naOrdem = caixas.filter((li) => !li.hasAttribute("data-vazia"));
+          const natural = [...naOrdem].sort((a, b) => Number(a.dataset.natural) - Number(b.dataset.natural));
+          const ordemMudou = naOrdem.some((li, n2) => li !== natural[n2]);
+          const linhas2 = caixas.map((li) => {
+            const diaMudou = mudou(li, "dia") || mudou(li, "referente");
+            const mostra = campo2(li, "mostra");
+            return {
+              chave: valor(li, "chave"),
+              personalizada: valor(li, "personalizada") === "1",
+              titulo: mudou(li, "titulo") ? valor(li, "titulo") : "",
+              explicacao: valor(li, "explicacao"),
+              link: mudou(li, "link") ? valor(li, "link") : "",
+              dia: diaMudou ? valor(li, "dia") : "",
+              referente: valor(li, "referente"),
+              ordem: ordemMudou && !li.hasAttribute("data-vazia") ? String((naOrdem.indexOf(li) + 1) * 10) : "",
+              oculta: mostra && mostra.type === "checkbox" ? !mostra.checked : false
+            };
+          });
           let n = 0;
           await alterar((db) => {
             n = salvarEtapasFechamento(db, linhas2, login());
@@ -50110,6 +50199,7 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
           ligarMensagem(raiz);
           ligarIndiceBancoCentral(raiz);
           ligarLinhasAirbnb(raiz);
+          ligarEtapasConfig(raiz);
           ligarPagamento(raiz);
           if (raiz.querySelector("[data-nfse-pendente]")) parteAdiada("nfse").then((m) => m.conferirRespostas({ silencioso: true })).then((n) => n && mostrar()).catch(() => {
           });
@@ -50345,9 +50435,16 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
       ${d().contratos.filter((c) => dataApagarSemImovel(c)).map((c) => `<div class="alerta aviso"><b>Contrato sem imóvel:</b> <a href="#/contrato/${c.id}">${esc(c.inquilino_nome)}</a> será apagado em <b>${dataBr(dataApagarSemImovel(c))}</b> se não for vinculado a um imóvel (use "Editar" no contrato).</div>`).join("")}
       ${alertaArquivosFaltando()}
       ${pastasComArquivos.length ? `<div class="alerta aviso"><b>Pasta "${PASTA_SEM_IMOVEL}"</b> tem pasta(s) com arquivos e sem contrato: ${esc(pastasComArquivos.join(", "))}. Confira e apague à mão se não precisar mais.</div>` : ""}
-      ${!d().contratos.length ? "" : `<div class="alerta ${faltamEtapas.length ? "aviso" : "ok"}"><b>Fechamento de ${compBr(mesAtual)}:</b> ${faltamEtapas.length ? `${faltamEtapas.length === 1 ? "falta" : "faltam"} ${plural(faltamEtapas.length, "etapa")}: ${esc(faltamEtapas.map((e) => `${e.titulo.split(/ \(|, a partir/)[0]}${e.mes !== mesAtual ? ` (de ${compBr(e.mes)})` : ""}`).join("; "))}.` : "as etapas liberadas estão feitas."}
-        ${previstas.length ? `<span class="suave">Próximas: ${esc(previstas.map((e) => `${e.titulo.split(/ \(|, a partir/)[0]} a partir de ${dataBr(e.aPartirDe)}`).join("; "))}.</span>` : ""}
-        ${link(`#/fechamento?mes=${faltamEtapas.length && faltamEtapas[0].mes !== mesAtual ? faltamEtapas[0].mes : mesAtual}`, "Abrir o fechamento do mês", "botao pequeno")}</div>`}
+      ${!d().contratos.length ? "" : (() => {
+            const emFech = mesEmFechamento(hoje3);
+            const antigas = faltamEtapas.filter((e) => e.mes < mesAtual);
+            const correntes = faltamEtapas.filter((e) => e.mes === mesAtual);
+            const nome = (e) => e.titulo.split(/ \(|, a partir/)[0];
+            return `<div class="alerta ${faltamEtapas.length ? "aviso" : "ok"}"><b>${esc(tituloFechamento(emFech))}:</b> ${antigas.length ? `${antigas.length === 1 ? "falta" : "faltam"} ${plural(antigas.length, "etapa")}: ${esc(antigas.map((e) => `${nome(e)}${e.mes !== emFech ? ` (de ${compBr(e.mes)})` : ""}`).join("; "))}.` : "as etapas liberadas estão feitas."}
+        ${link(`#/fechamento?mes=${antigas.length ? antigas[0].mes : emFech}`, "Abrir o fechamento", "botao pequeno")}
+        ${correntes.length ? `<br><b>Já neste mês (${compBr(mesAtual)}):</b> ${esc(correntes.map(nome).join("; "))}. ${link(`#/fechamento?mes=${mesAtual}`, `Ver as etapas de ${compBr(mesAtual)}`, "link-botao")}` : ""}
+        ${previstas.length ? `<br><span class="suave">Próximas: ${esc(previstas.map((e) => `${nome(e)} a partir de ${dataBr(e.aPartirDe)}`).join("; "))}.</span>` : ""}</div>`;
+          })()}
       ${podeUsuario("admin") && E.seguro && E.seguro.desconectado ? `<div class="alerta aviso"><b>Backup seguro</b> desconectado neste computador: o navegador pede para liberar a pasta de novo. ${botao("reconectarSeguro", "Reconectar o backup seguro", {}, "secundario pequeno")}</div>` : ""}
       ${podeUsuario("admin") && E.seguroErro ? `<div class="alerta erro"><b>Backup seguro:</b> a última cópia falhou (${esc(E.seguroErro)}). ${link("#/backup-seguro", "Ver o backup seguro")}</div>` : ""}
       ${alertaFichas()}
@@ -50449,7 +50546,8 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
         "modelo-email": (rota) => telaModeloEmail(String(rota.partes[1] || "")),
         vistoria: (rota) => telaVistoria(rota),
         "modelo-vistoria": (rota) => telaModeloVistoria(rota),
-        fechamento: (rota) => telaFechamento(competenciaValida(rota.q.mes, competenciaDe(hojeIso()))),
+        // sem mês: o fechamento que se faz agora, o do mês que acabou (07/12/2026: abria o mês corrente, "referente a dezembro")
+        fechamento: (rota) => telaFechamento(competenciaValida(rota.q.mes, mesEmFechamento(hojeIso()))),
         "alertas-config"() {
           if (!podeUsuario("admin")) return '<div class="alerta erro">Só administradores mudam a aparência dos alertas.</div>';
           const opcoes2 = (lista3, v) => lista3.map((x) => `<option ${x === v ? "selected" : ""}>${esc(x)}</option>`).join("");
