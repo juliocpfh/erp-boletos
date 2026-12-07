@@ -11,6 +11,7 @@ import * as R from '../regras.js';
 import * as TR from '../termo-reserva.js';
 import { logoReduzida } from './comunicacoes.js';
 import { botaoEmail } from './emails.js';
+import { avisoForaDoHorario } from './horario.js';
 import { botao, buscar, d, etiqueta, link, opera } from './comum.js';
 
 /** Regra da desistência para a equipe. Ex.: 100% e 0 dias → "desistência depois do depósito: a reserva fica com a empresa". */
@@ -99,7 +100,8 @@ async function janelaDoAceite(f, l) {
   const tel = FO.telefoneWhatsapp(f, 'interessado');
   await janela({
     titulo: `Termo da reserva: ${f.inquilino_nome}`, sim: 'Fechar', nao: 'Voltar',
-    html: `<p>Vale até <b>${C.dataBrDe(l.vence_em)}</b>. É só desta pessoa: não publique.</p>
+    // fora do horário comercial: o aviso, como nos outros WhatsApp ao inquilino (pacote de 06/12/2026)
+    html: `${avisoForaDoHorario()}<p>Vale até <b>${C.dataBrDe(l.vence_em)}</b>. É só desta pessoa: não publique.</p>
       <p class="texto-aviso"><b>Copie agora:</b> por segurança, este link não fica guardado no sistema. Se você mandar agora o e-mail "Condições e termo da reserva" (botão na ficha), ele já leva o link.</p>
       <p><textarea rows="5" readonly data-texto-link style="width:100%">${esc(TR.textoWhatsappAceite(f, l))}</textarea></p>
       <p class="acoes"><button type="button" class="secundario pequeno" data-copiar-link>Copiar a mensagem</button>

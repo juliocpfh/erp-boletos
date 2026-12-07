@@ -7,8 +7,43 @@
 // (`aplicarProrrogacao`); tirar o arquivo (termo que não valeu) ou excluir o termo volta à data de antes (`desfazerProrrogacao`).
 // Funções puras sobre o banco (tests/busca-24-11-decisoes-documentos.test.mjs); gravação só por inserir/atualizar/excluir.
 import * as C from './calculos.js';
+import * as K from './contratos.js';
 import { TIPOS_DOCUMENTO } from './modelos-documentos.js';
 import * as R from './regras.js';
+
+/**
+ * Termo de troca de garantia sem a troca registrada com a data dele (pacote de 06/12/2026): o aviso, e o termo não é gerado
+ * (sairia com as cláusulas e as assinaturas da garantia de hoje, sem o fiador novo); com a troca registrada, ''.
+ */
+export function faltaTrocaDeGarantia(d, c, dataTroca) {
+  if (K.trocaDeGarantiaDoTermo(d, c, dataTroca)) return '';
+  const ult = R.trocasGarantiaDo(d, c.id)[0];
+  return `Registre antes a troca na página do inquilino ("Trocar garantia ou fiador"), com a data da troca${C.dataValida(dataTroca) ? ` (${C.dataBr(dataTroca)})` : ''}: o termo sai com as cláusulas e as assinaturas da garantia nova (o fiador novo, e o cônjuge dele, precisam estar cadastrados nela).${ult ? ` A última troca registrada é de ${C.dataBr(ult.data)} (${ult.tipo_anterior || 'sem garantia'} → ${ult.tipo_novo}): se o termo é dela, use essa data.` : ''}`;
+}
+
+const nomesDosFiadores = (lista) => { const n = lista.filter(Boolean).map((f) => String(f.nome || '').toLocaleUpperCase('pt-BR')).filter(Boolean); return n.length <= 1 ? n.join('') : `${n.slice(0, -1).join(', ')} e ${n.at(-1)}`; };
+function textoDaGarantia(tipo, valor, fiadores) {
+  const dinheiro = valor > 0 ? ` de ${C.reais(valor)}` : '';
+  const fianca = fiadores ? `a fiança prestada por ${fiadores}` : 'a fiança';
+  if (tipo === 'Caução') return `a caução${dinheiro}`;
+  if (tipo === 'Depósito garantia') return `o depósito de garantia${dinheiro}`;
+  if (tipo === 'Fiador') return fianca;
+  if (tipo === 'Fiador + depósito') return `${fianca} e o depósito de garantia${dinheiro}`;
+  if (tipo === 'Seguro fiança') return 'o seguro fiança locatícia';
+  return '';
+}
+
+/**
+ * Campos sugeridos do termo de troca de garantia a partir da troca registrada ``t``: a data e o texto da garantia que sai e da
+ * nova. Ex.: caução de R$ 6.900,00 → fiador José → { data_troca, garantia_anterior: "a caução de R$ 6.900,00",
+ * garantia_nova: "a fiança prestada por JOSÉ TESTE" }.
+ */
+export function camposDaTrocaDeGarantia(d, c, t) {
+  const saem = (t.fiadores_saida || []).map((x) => R.buscar(d, 'fiadores', x.id));
+  const novaValor = t.tipo_novo === 'Caução' ? c.caucao_valor : c.deposito_valor;
+  return { data_troca: t.data, garantia_anterior: textoDaGarantia(t.tipo_anterior, t.valor_anterior, nomesDosFiadores(saem)),
+    garantia_nova: textoDaGarantia(t.tipo_novo, novaValor, nomesDosFiadores(R.fiadoresDo(d, c.id, t.data))) };
+}
 
 /** Tipos que são termo aditivo no texto, com o tipo gravado no termo (tabela `aditivos`). */
 export const TIPOS_ADITIVO_DOCUMENTO = { aditivo_prazo: 'Prorrogação do prazo', aditivo_garantia: 'Troca de garantia' };

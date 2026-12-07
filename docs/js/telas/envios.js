@@ -444,6 +444,9 @@ export const FORMULARIOS = {
     if (tipo === 'notificacao_desocupacao' && !condicoes.retomada_livre && String(valores.motivo_retomada || '').length < DL.MOTIVO_MINIMO) {
       throw new C.ErroUsuario(`Contrato residencial de menos de 30 meses: a empresa só pode pedir o imóvel de volta nos casos do art. 47 da Lei 8.245/91. Escreva no "Motivo da retomada" qual é o caso e a prova (pelo menos ${DL.MOTIVO_MINIMO} letras).`);
     }
+    // troca de garantia (pacote de 06/12/2026): só com a troca registrada na data do termo (garantia nova, fiador novo e cônjuge)
+    const semTroca = tipo === 'aditivo_garantia' ? DL.faltaTrocaDeGarantia(d(), c, valores.data_troca) : '';
+    if (semTroca) throw new C.ErroUsuario(semTroca);
     let reg = null;
     await alterar((db) => { reg = DL.registrarDocumento(db, c.id, { tipo, modelo: m, valores, data: String(f.get('data') || ''), fim: fimParaDocumento(c) }, login()); });
     const prazos = DL.ehNotificacaoComAr(reg.registro) ? DL.prazosDaNotificacao(reg.registro) : null;

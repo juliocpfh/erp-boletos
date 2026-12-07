@@ -12,6 +12,7 @@ import * as R from '../regras.js';
 import { pdfDoRecibo } from './documentos.js';
 import { botaoEmail } from './emails.js';
 import { caixaTermoReserva, ligarTermoReserva } from './termo-reserva.js';
+import { avisoForaDoHorario } from './horario.js';
 import { botao, buscar, caixaArquivos, copiarDocumentosParaFicha, d, encerrarLinksDaFicha, etiqueta, item as itemGrade, link, naoEncontrado, nomePastaFicha, opera, PASTA_FICHAS, pastaDoEscopo, pastaFichaLivre } from './comum.js';
 
 const COR_SITUACAO = { 'Em análise': 'aviso', Aprovada: 'ok', Reprovada: 'neutra', Desistiu: 'neutra' };
@@ -625,7 +626,8 @@ async function janelaDoLink(f, pessoa, link, { lembrete = false, faltando = [] }
   const texto = FO.textoWhatsapp(f, pessoa, link, { lembrete, faltando });
   await janela({
     titulo: `Link da ficha: ${FO.nomeDaPessoa(f, pessoa)}`, sim: 'Fechar', nao: 'Voltar',
-    html: `<p>Vale até <b>${C.dataBrDe(link.vence_em)}</b>. É só desta pessoa: não publique.</p>
+    // fora do horário comercial: o aviso, como nos outros WhatsApp ao inquilino (pacote de 06/12/2026)
+    html: `${avisoForaDoHorario()}<p>Vale até <b>${C.dataBrDe(link.vence_em)}</b>. É só desta pessoa: não publique.</p>
       <p class="texto-aviso"><b>Copie agora:</b> por segurança, este link não fica guardado no sistema. Para mandar de novo depois, o sistema gera outro endereço com a mesma validade (e este continua valendo).</p>
       <p><textarea rows="5" readonly data-texto-link style="width:100%">${esc(texto)}</textarea></p>
       <p class="acoes"><button type="button" class="secundario pequeno" data-copiar-link>Copiar a mensagem</button>

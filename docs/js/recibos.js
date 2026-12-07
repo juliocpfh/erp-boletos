@@ -629,7 +629,8 @@ function termoDevolucaoChaves(d, c, base, x) {
   const horas = c.finalidade === 'Não residencial' ? '48 (quarenta e oito)' : '72 (setenta e duas)';
   const vistoria = c.vistoria_saida_data
     ? `A vistoria de saída fica marcada para ${C.dataBr(c.vistoria_saida_data)}${c.vistoria_saida_hora ? `, às ${c.vistoria_saida_hora}` : ''}, no imóvel`
-    : `A vistoria de saída será feita pela LOCADORA em até ${horas} horas desta devolução, em data e horário informados por escrito`;
+    // horas úteis, como no contrato (pacote de 06/12/2026: dizia só "horas"; chaves na sexta à tarde vencia no domingo)
+    : `A vistoria de saída será feita pela LOCADORA em até ${horas} horas úteis desta devolução, em data e horário informados por escrito`;
   return {
     ...base, data: c.data_saida, titulo: 'TERMO DE DEVOLUÇÃO DAS CHAVES',
     paragrafos: [

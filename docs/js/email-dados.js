@@ -28,9 +28,12 @@ function contasDoInquilino(d, c, alvo, imovel) {
   return out;
 }
 
-/** Texto da garantia. Ex.: "caução de R$ 6.900,00 (3 aluguéis com bonificação), aplicada em poupança e devolvida corrigida...". */
-function textoGarantia(tipo, valor, meses) {
-  if (tipo === 'Caução') return `caução de ${valor ? C.reais(valor) : 'até 3 aluguéis'}${valor && meses ? ` (${C.plural(meses, 'aluguel', 'aluguéis')} com bonificação)` : ''}, aplicada em poupança e devolvida corrigida no fim do contrato, descontados eventuais débitos`;
+/**
+ * Texto da garantia. Ex.: "caução de R$ 6.900,00 (3 aluguéis com bonificação), aplicada em poupança e devolvida corrigida...".
+ * Contrato sem bonificação: só "(3 aluguéis)" (pacote de 06/12/2026: antes falava de uma bonificação que o contrato não tem).
+ */
+function textoGarantia(tipo, valor, meses, bonificacao = true) {
+  if (tipo === 'Caução') return `caução de ${valor ? C.reais(valor) : 'até 3 aluguéis'}${valor && meses ? ` (${C.plural(meses, 'aluguel', 'aluguéis')}${bonificacao ? ' com bonificação' : ''})` : ''}, aplicada em poupança e devolvida corrigida no fim do contrato, descontados eventuais débitos`;
   if (tipo === 'Depósito garantia') return `depósito de garantia${valor ? ` de ${C.reais(valor)}` : ''}, devolvido no fim do contrato, descontados eventuais débitos`;
   if (tipo === 'Fiador') return 'fiador com imóvel próprio';
   if (tipo === 'Fiador + depósito') return `fiador e depósito de garantia${valor ? ` de ${C.reais(valor)}` : ''}`;
@@ -58,14 +61,22 @@ function textoInforme(d, c, ano) {
   return [...linhas, `Total de aluguel em ${ano}: ${C.reais(dec.total)} (IPTU, seguro e outros encargos não entram neste valor).`].join('\n');
 }
 
-/** Primeiro boleto: o do mês da entrada (ou o já gerado). Ex.: "aluguel de 12/2026, vence em 10/01/2027". */
+/**
+ * Primeiro boleto a pagar: o do mês da entrada (ou o já gerado), pulando os meses de carência; sem boleto gerado, o vencimento
+ * é o dos boletos (R.vencimentoDoContrato: dia que não existe no mês vira o último dia). Pacote de 06/12/2026.
+ * Ex.: entrada em 05/01/2027, vencimento dia 31 → "aluguel de 01/2027, vence em 28/02/2027" (antes saía 31/02/2027);
+ * entrada em 12/2026 com 2 meses de carência → "aluguel de 02/2027, vence em 10/03/2027" (antes, o de 12/2026, que não é cobrado).
+ */
 function primeiroBoleto(d, c) {
   const inicio = c.data_entrada || c.vigencia_inicio;
   if (!inicio) return '';
-  const comp = C.competenciaDe(inicio);
-  const cb = R.boletoDoMes(d, c.id, comp);
-  const venc = cb ? cb.vencimento : `${c.cobranca_mes_seguinte !== false ? C.somarMeses(comp, 1) : comp}-${String(c.dia_vencimento || 10).padStart(2, '0')}`;
-  return `aluguel de ${C.compBr(comp)}, vence em ${C.dataBr(venc)}`;
+  let comp = C.competenciaDe(inicio);
+  for (let i = 0; i < 60; i += 1, comp = C.somarMeses(comp, 1)) {
+    const cb = R.boletoDoMes(d, c.id, comp);
+    if (cb ? cb.situacao === 'Carência' : R.emCarencia(c, comp)) continue;
+    return `aluguel de ${C.compBr(comp)}, vence em ${C.dataBr(cb ? cb.vencimento : R.vencimentoDoContrato(d, c, comp))}`;
+  }
+  return '';
 }
 
 /** Documentos da ficha para o e-mail, numerados (os do tipo de renda e, com fiador, os do fiador), com o aviso do arquivo original. */
@@ -218,8 +229,10 @@ export function dadosDoEmail(d, alvo, respostas = {}, hoje = C.hojeIso()) {
     locatario: p.inquilino_nome || '', documento: p.inquilino_cpf ? `${pj ? 'CNPJ' : 'CPF'} ${p.inquilino_cpf}` : '',
     imovel: imoveis.map(curto).join(' ou '), endereco: imoveis.map(completo).join(' ou '),
     aluguel: aluguel ? C.reais(aluguel) : '', aluguel_bonificado: aluguel ? C.reais(aluguel - desconto) : '', bonificacao: desconto ? C.reais(desconto) : '',
-    vencimento: String(p.dia_vencimento || ''), garantia: textoGarantia(tipo, valorDeposito, c ? c.caucao_meses : 0),
-    tipo_deposito: g.caucao ? 'caução' : 'depósito de garantia', valor_deposito: valorDeposito ? C.reais(valorDeposito) : '',
+    vencimento: String(p.dia_vencimento || ''), garantia: textoGarantia(tipo, valorDeposito, c ? c.caucao_meses : 0, desconto > 0),
+    // com o artigo certo (pacote de 06/12/2026: saía "a depósito de garantia" e "da depósito de garantia")
+    tipo_deposito: g.caucao ? 'caução' : 'depósito de garantia', a_garantia: g.caucao ? 'a caução' : 'o depósito de garantia',
+    da_garantia: g.caucao ? 'da caução' : 'do depósito de garantia', deposito_garantia: g.caucao ? 'depósito da caução' : 'depósito de garantia', garantia_acerto: g.caucao ? 'caução corrigida' : 'depósito de garantia corrigido', valor_deposito: valorDeposito ? C.reais(valorDeposito) : '',
     prazo: c ? (c.prazo_tipo === 'Indeterminado' ? 'prazo indeterminado' : `${R.prazoDoContrato(d, c) || c.prazo_meses || ''} meses`) : r.prazo,
     inicio: inicio ? C.dataBr(inicio) : '', fim: fim ? C.dataBr(fim) : '', indice: c ? (c.indice_correcao || '') : '',
     reserva: p.reserva_valor > 0 ? C.reais(p.reserva_valor) : '', reserva_data: p.reserva_data ? C.dataBr(p.reserva_data) : '',

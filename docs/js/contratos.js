@@ -280,12 +280,15 @@ export function representacaoDoContrato(d, c, imovel = {}) {
  * Exemplo de atraso do resumo: aluguel pago 10 dias depois, com a multa e os juros por dia (mês de 30 dias), pela mesma conta
  * do boleto (`C.jurosAoDia`: os juros de um dia, sem os décimos de centavo, vezes os dias).
  * Ex.: R$ 1.900,00, multa 2%, juros 1% ao mês → multa R$ 38,00, juros 10 × R$ 0,63 = R$ 6,30, total R$ 1.944,30.
+ * ``soAluguel``: a regra `base_multa` do contrato é "Só sobre o aluguel cheio": o fim do exemplo diz que IPTU e seguro não
+ * entram (pacote de 06/12/2026: dizia sempre que o resto do boleto entra na mesma conta).
  */
-function exemploAtraso(aluguel, multaPct, jurosPct) {
+function exemploAtraso(aluguel, multaPct, jurosPct, soAluguel = false) {
   if (!(aluguel > 0)) return '';
   const multa = Math.round((aluguel * multaPct) / 100);
   const juros = C.jurosAoDia(aluguel, jurosPct) * 10;
-  return `Exemplo: o aluguel de ${C.reais(aluguel)} pago 10 (dez) dias depois do vencimento fica em ${C.reais(aluguel)} + ${C.reais(multa)} de multa + ${C.reais(juros)} de juros = ${C.reais(aluguel + multa + juros)} (o exemplo usa só o aluguel; o que mais estiver no boleto entra na mesma conta).`;
+  const fim = soAluguel ? 'multa e juros só sobre o aluguel; IPTU e seguro não entram nessa conta' : 'o exemplo usa só o aluguel; o que mais estiver no boleto entra na mesma conta';
+  return `Exemplo: o aluguel de ${C.reais(aluguel)} pago 10 (dez) dias depois do vencimento fica em ${C.reais(aluguel)} + ${C.reais(multa)} de multa + ${C.reais(juros)} de juros = ${C.reais(aluguel + multa + juros)} (${fim}).`;
 }
 
 /**
@@ -357,6 +360,8 @@ export function dadosDoContrato(d, c, extra = {}) {
     fci_indice: textoIndice(c.fci_indice),
     encargos_inquilino: lista([...inquilinoPaga, 'telefone', 'dedetização', 'limpeza de calhas']),
     encargos_inclusos: lista(inclusos),
+    // resumo do contrato: os inclusos sem o seguro, que tem frase própria (pacote de 06/12/2026: saía o seguro duas vezes)
+    outros_inclusos: lista(inclusos.filter((x) => x !== 'seguro incêndio')),
     representacao: lista(representacaoDoContrato(d, c, imovel)),
     caucao_valor: valorComExtenso(caucaoValor),
     caucao_meses: numeroComExtenso(caucaoMeses || 0),
@@ -366,7 +371,7 @@ export function dadosDoContrato(d, c, extra = {}) {
     cidade: imovel.cidade || dadoDaEmpresa(d, c, 'cidade_documentos'),
     data_assinatura: dataPorExtenso(extra.data || C.hojeIso()),
     // resumo em perguntas e respostas (RESUMO_CONTRATO): exemplos com os valores do contrato
-    exemplo_atraso: exemploAtraso(aluguel, c.multa_percentual ?? 2, c.juros_mensal_percentual ?? 1),
+    exemplo_atraso: exemploAtraso(aluguel, c.multa_percentual ?? 2, c.juros_mensal_percentual ?? 1, regra('base_multa', c) === 'aluguel'),
     exemplo_saida: exemploSaida(aluguel, Number(c.prazo_meses) || C.mesesDoPrazo(c.data_entrada || c.vigencia_inicio, c.vigencia_fim) || 0),
     // pintura na entrega do imóvel (cláusula de 24/11/2026, PINTURA_SAIDA): vida útil da regra do contrato, ex.: "48 (quarenta e oito) meses"
     pintura_vida: `${numeroComExtenso(Number(regra('pintura_vida_meses', c)))} meses`,
@@ -400,7 +405,7 @@ export function dadosDoContrato(d, c, extra = {}) {
     ...((extra.testemunhas || []).filter((t) => t.nome).map((t, i) => ({ nome: t.nome.toLocaleUpperCase('pt-BR'), doc: t.cpf ? `CPF ${t.cpf}` : '', papel: `TESTEMUNHA ${i + 1}` }))),
   ];
   // o solidário assina como "LOCATÁRIO SOLIDÁRIO"; no texto o locatário continua no singular
-  return { campos, condicoes, quantidades: { locatarios: 1, locadoras: locadoras.length, fiadores: fiadores.length },
+  return { campos, condicoes, quantidades: { locatarios: 1, locadoras: locadoras.length, fiadores: fiadores.length, inclusos: inclusos.length },
     assinaturas, locadoras, rodape: locadoras.map((e) => `${(e.razao_social || e.nome).toLocaleUpperCase('pt-BR')} – CNPJ ${e.cnpj || ''}`) };
 }
 
@@ -444,7 +449,8 @@ export function pendenciasDoContrato(d, c) {
 /**
  * Linguagem dos modelos:
  * - {campo}: texto do cadastro (ex.: {aluguel_bonificado}). {s:singular|plural} escolhe pela quantidade de locatários;
- *   {l:...|...} pela de locadoras; {f:...|...} pela de fiadores; {a:...|...} pela de locatários que saem (aditivo de troca).
+ *   {l:...|...} pela de locadoras; {f:...|...} pela de fiadores; {a:...|...} pela de locatários que saem (aditivo de troca);
+ *   {i:...|...} pela de encargos incluídos no aluguel ({encargos_inclusos}: "que {i:fica|ficam} a cargo").
  *   {cl:nome} cita o número de uma cláusula marcada.
  * - [se condição] ... [senão] ... [fim]: trecho que só entra quando a condição vale ("[se não fiador]" também).
  * - Linha "# Título", "## SEÇÃO", "> texto alinhado à direita". "CLÁUSULA #" numera sozinha ("CLÁUSULA #multa" guarda o nome);
@@ -479,8 +485,8 @@ export function montarContrato(texto, dados) {
   t = t.replace(/(^|\n)(\s*\**)#i\./g, (x, a, b) => { item += 1; return `${a}${b}${item}.`; });
   // campos
   const q = dados.quantidades;
-  const qtd = { s: q.locatarios, l: q.locadoras, f: q.fiadores, a: q.saintes || 1 };
-  t = t.replace(/\{([slfa]):([^|}]*)\|([^}]*)\}/g, (x, k, um, varios) => (qtd[k] > 1 ? varios : um));
+  const qtd = { s: q.locatarios, l: q.locadoras, f: q.fiadores, a: q.saintes || 1, i: q.inclusos ?? 2 };
+  t = t.replace(/\{([slfai]):([^|}]*)\|([^}]*)\}/g, (x, k, um, varios) => (qtd[k] > 1 ? varios : um));
   t = t.replace(/\{cl:([a-z_]+)\}/gi, (x, nome) => (rotulos[nome] ? `${rotulos[nome]}ª (${ordinalPorExtenso(rotulos[nome])})` : `[cláusula ${nome}?]`));
   // {campo} como nos e-mails: {Campo} sai com a 1ª letra maiúscula e {CAMPO} todo em maiúsculas
   t = t.replace(/\{([A-Za-z_]+)\}/g, (x, nome) => {
@@ -780,6 +786,31 @@ export function modelosDe(d, tipo = 'contrato') {
 }
 
 /**
+ * Contrato original da cadeia de trocas de titular (o primeiro, o que foi assinado). Os documentos do novo titular citam a data
+ * dele (pacote de 06/12/2026: citavam a entrada do novo titular, e o próprio termo da troca diz a data do original).
+ * Ex.: Maria assinou em 01/12/2026 e Lúcia assumiu em 01/03/2027 → os documentos de Lúcia dizem "firmado em 01 de dezembro de 2026".
+ */
+export function contratoOriginal(d, c) {
+  let original = c;
+  for (const vistos = new Set(); original.contrato_anterior_id && !vistos.has(original.id);) {
+    vistos.add(original.id);
+    original = (d.contratos || []).find((x) => x.id === original.contrato_anterior_id) || original;
+  }
+  return original;
+}
+const dataDoContratoOriginal = (d, c) => { const o = contratoOriginal(d, c); return dataPorExtenso(o.vigencia_inicio || o.data_entrada); };
+
+/**
+ * Troca de garantia registrada (página do inquilino, "Trocar garantia ou fiador") com a data do termo aditivo de troca de
+ * garantia, ou null. O termo sai com as cláusulas e as assinaturas da garantia nova dela (pacote de 06/12/2026).
+ */
+export function trocaDeGarantiaDoTermo(d, c, dataTroca) {
+  const dt = C.dataValida(String(dataTroca ?? '').trim());
+  if (!dt || !c) return null;
+  return (d.trocas_garantia || []).filter((t) => t.contrato_id === c.id && t.data === dt).sort((a, b) => b.id - a.id)[0] || null;
+}
+
+/**
  * Termo aditivo de troca do dia do vencimento: os dados do contrato (partes, imóvel, assinaturas na data do aditivo)
  * e os da troca. ``a``: registro da tabela aditivos (dia_anterior, dia_novo, primeiro_vencimento). Só muda o dia: sem valor proporcional.
  * Mês de referência: o mês de uso que vence no 1º vencimento novo (o anterior, quando a cobrança é no mês seguinte).
@@ -792,7 +823,7 @@ export function dadosDoAditivo(d, c, a) {
   const ref = mesSeguinte ? C.somarMeses(a.primeiro_vencimento.slice(0, 7), -1) : a.primeiro_vencimento.slice(0, 7);
   Object.assign(dados.campos, {
     numero_aditivo: `${a.numero || 1}º`,
-    data_contrato: dataPorExtenso(c.vigencia_inicio || c.data_entrada),
+    data_contrato: dataDoContratoOriginal(d, c),
     dia_vencimento_anterior: numeroComExtenso(a.dia_anterior),
     dia_vencimento_novo: numeroComExtenso(a.dia_novo),
     primeiro_vencimento: dataPorExtenso(a.primeiro_vencimento),
@@ -814,11 +845,16 @@ export const LINHA_EM_BRANCO = '____________________';
  */
 export function dadosDoDocumento(d, c, tipo, valores = {}, { data, testemunhas = [], fim } = {}) {
   const def = TIPOS_DOCUMENTO[tipo];
-  const dados = dadosDoContrato(d, c, { data: data || C.hojeIso(), testemunhas });
-  const fiadores = fiadoresNaData(d, c.id, data);
+  // troca de garantia (pacote de 06/12/2026): as condições ([se caucao], [se fiador]...) e as assinaturas são as da garantia nova,
+  // a da troca registrada com a data do termo, e os fiadores os dessa data (antes, os de hoje: "caução nova" num termo de caução
+  // por fiador, sem o fiador). Sem a troca registrada (termo antigo, exemplo), fica como era: a garantia do contrato.
+  const troca = tipo === 'aditivo_garantia' ? trocaDeGarantiaDoTermo(d, c, valores.data_troca) : null;
+  const fiadores = fiadoresNaData(d, c.id, troca ? troca.data : data);
+  const dados = dadosDoContrato(d, troca ? { ...c, garantia_tipo: troca.tipo_novo } : c, { data: data || C.hojeIso(), testemunhas, ...(troca ? { fiadores } : {}) });
   const termino = fim === undefined ? c.vigencia_fim : fim;
   Object.assign(dados.campos, {
-    data_contrato: dataPorExtenso(c.vigencia_inicio || c.data_entrada),
+    // novo titular (troca de titular): a data do contrato original, como no termo da troca
+    data_contrato: dataDoContratoOriginal(d, c),
     // sem data de término (prazo indeterminado) fica vazio: o texto usa [se data_fim] (busca de 24/11, DOC-04)
     data_fim: termino ? dataPorExtenso(termino) : '',
     fiadores_nomes: fiadores.map((f) => String(f.nome || '').toLocaleUpperCase('pt-BR')).join(', '),
@@ -887,7 +923,7 @@ function dadosDoAditivoValor(d, c, a) {
   const mesSeguinte = c.cobranca_mes_seguinte !== false;
   Object.assign(dados.campos, {
     numero_aditivo: `${a.numero || 1}º`,
-    data_contrato: dataPorExtenso(c.vigencia_inicio || c.data_entrada),
+    data_contrato: dataDoContratoOriginal(d, c),
     data_novo_valor: dataPorExtenso(a.data_vigencia),
     mes_novo_valor: mesPorExtenso(String(a.data_vigencia || '').slice(0, 7)),
     aluguel_anterior: valorComExtenso(a.valor_anterior || 0),
@@ -931,11 +967,6 @@ export function garantiaNovaSemValor(c) {
  */
 function dadosDoAditivoTroca(d, c, a) {
   const ant = d.contratos.find((x) => x.id === c.contrato_anterior_id) || {};
-  let original = ant.id ? ant : c;
-  for (const vistos = new Set([c.id]); original.contrato_anterior_id && !vistos.has(original.id);) {
-    vistos.add(original.id);
-    original = d.contratos.find((x) => x.id === original.contrato_anterior_id) || original;
-  }
   // fiadores: com a garantia que continua, os do contrato (ainda no de quem sai até o termo ser assinado)
   const dados = dadosDoContrato(d, c, { data: a.data, testemunhas: a.testemunhas || [], fiadores: fiadoresDaTroca(d, c, a.data) });
   const saiu = ant.id ? dadosDoContrato(d, ant, { data: a.data }) : { campos: { locatarios: '', solidario: '' }, assinaturas: [] };
@@ -944,7 +975,7 @@ function dadosDoAditivoTroca(d, c, a) {
   const troca = c.data_entrada || c.vigencia_inicio || a.data;
   Object.assign(dados.campos, {
     numero_aditivo: `${a.numero || 1}º`,
-    data_contrato: dataPorExtenso(original.vigencia_inicio || original.data_entrada),
+    data_contrato: dataDoContratoOriginal(d, c),
     data_troca: dataPorExtenso(troca),
     data_vespera: dataPorExtenso(C.somarDias(troca, -1)),
     saintes: saintes.join('; e '),
