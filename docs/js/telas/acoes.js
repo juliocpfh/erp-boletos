@@ -1011,6 +1011,13 @@ export const ACOES = {
     await mostrar();
   },
 
+  /** Desfaz o "Conferido: sem taxa" (pedido do dono, 07/12/2026). */
+  async desfazerCondominioConferido({ id, mes }) {
+    await alterar((db) => R.desfazerCondominioConferido(db, Number(id), mes, login()));
+    aviso(`Condomínio de ${compBr(mes)} volta a conferir.`);
+    await mostrar();
+  },
+
   async condominioConferidoPredio({ ids, mes, predio }) {
     const lista = String(ids || '').split(',').map(Number).filter(Boolean);
     const nomes = lista.map((id) => (buscar('contratos', id) || {}).inquilino_nome).filter(Boolean);

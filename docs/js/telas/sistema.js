@@ -40,28 +40,63 @@ export function enderecoMudado(tela, q = {}) {
 export function telaSistemaFechamento() {
   if (!podeUsuario('admin')) return soAdministrador('Etapas do fechamento do mês');
   const hoje = C.hojeIso();
-  const mes = C.somarMeses(C.competenciaDe(hoje), -1);
+  const mes = C.mesEmFechamento(hoje);
+  const [anterior, seguinte] = [C.somarMeses(mes, -1), C.somarMeses(mes, 1)];
+  // os campos vêm preenchidos com o que vale hoje, escrito com {mes}/{mes_anterior}/{mes_seguinte} (pedido do dono, 07/12/2026:
+  // com o exemplo só em cinza parecia que não dava para editar); o que ficar igual ao do sistema não é gravado (data-padrao)
+  const molde = (t) => String(t || '').replace(/,? a partir de \d{2}\/\d{2}\/\d{4}( \(depois da virada do mês\))?/, '')
+    .replaceAll(C.compBr(seguinte), '{mes_seguinte}').replaceAll(C.compBr(mes), '{mes}').replaceAll(C.compBr(anterior), '{mes_anterior}');
+  const moldeLink = (l) => String(l || '').replaceAll(`=${seguinte}`, '={mes_seguinte}').replaceAll(`=${mes}`, '={mes}').replaceAll(`=${anterior}`, '={mes_anterior}');
+  const diaPadrao = (e) => (!e.aPartirDe ? null : e.aPartirDe.slice(0, 7) === mes ? { dia: Number(e.aPartirDe.slice(8)), ref: 'mes' }
+    : e.aPartirDe.slice(0, 7) === seguinte ? { dia: Number(e.aPartirDe.slice(8)), ref: 'seguinte' } : null);
   const padrao = R.etapasFechamento(d(), mes, hoje, { semPersonalizar: true });
   const conf = new Map((d().etapas_fechamento || []).map((c) => [c.chave, c]));
-  const linhas = [...padrao.map((e, n) => ({ e, c: conf.get(e.chave) || {}, ordem: (n + 1) * 10 })),
-    ...(d().etapas_fechamento || []).filter((c) => c.personalizada).map((c) => ({ e: { chave: c.chave, titulo: '', link: '' }, c, ordem: null, nova: true })),
-    { e: { chave: '', titulo: '', link: '' }, c: {}, ordem: null, nova: true, vazia: true }];
+  const sistema = padrao.map((e, n) => ({ e, c: conf.get(e.chave) || {}, natural: (n + 1) * 10 }));
+  const daEmpresa = (d().etapas_fechamento || []).filter((c) => c.personalizada).map((c, n) => ({ e: { chave: c.chave }, c, nova: true, natural: 10000 + n }));
+  const ordemDe = (x) => (x.c.ordem !== null && x.c.ordem !== undefined && x.c.ordem !== '' && Number.isFinite(Number(x.c.ordem)) ? Number(x.c.ordem) : x.natural);
+  const linhas = [...sistema, ...daEmpresa].sort((a, b) => ordemDe(a) - ordemDe(b) || a.natural - b.natural);
+  linhas.push({ e: { chave: '' }, c: {}, nova: true, vazia: true, natural: 20000 });
   const lista = `<datalist id="links-fechamento">${R.LINKS_FECHAMENTO.map(([l, t]) => `<option value="${esc(l)}">${esc(t)}</option>`).join('')}</datalist>`;
-  const linha = ({ e, c, ordem, nova, vazia }, n) => `<tr class="${c.oculta ? 'suave' : ''}"><td><input type="hidden" name="chave_${n}" value="${esc(c.chave || e.chave)}"><input type="hidden" name="personalizada_${n}" value="${nova ? '1' : ''}">
-      <input name="ordem_${n}" inputmode="numeric" value="${esc(c.ordem ?? '')}" placeholder="${ordem ?? ''}" style="width:60px" aria-label="Ordem"></td>
-    <td><input name="titulo_${n}" value="${esc(c.titulo || '')}" placeholder="${esc(vazia ? 'Nova etapa (ex.: Conferir o caixa de {mes})' : e.titulo)}" style="width:100%" aria-label="Nome da etapa">
-      <textarea name="explicacao_${n}" rows="1" placeholder="Explicação (opcional)" style="width:100%;margin-top:4px" aria-label="Explicação">${esc(c.explicacao || '')}</textarea></td>
-    <td><input name="link_${n}" list="links-fechamento" value="${esc(c.link || '')}" placeholder="${esc(e.link || 'escolha a página')}" style="width:100%" aria-label="Atalho (página de destino)"></td>
-    <td class="nw">dia <input name="dia_${n}" inputmode="numeric" value="${esc(c.dia ?? '')}" placeholder="${e.aPartirDe ? Number(e.aPartirDe.slice(8)) : '-'}" style="width:48px" aria-label="Dia">
-      <select name="referente_${n}" aria-label="De qual mês"><option value="mes" ${c.referente === 'mes' ? 'selected' : ''}>do mês</option><option value="seguinte" ${c.referente !== 'mes' ? 'selected' : ''}>do mês seguinte</option></select></td>
-    <td class="centro"><input type="checkbox" name="mostra_${n}" value="1" ${c.oculta ? '' : 'checked'} aria-label="Aparece no fechamento"></td></tr>`;
+  const caixa = ({ e, c, nova, vazia, natural }, n) => {
+    const p = nova ? null : diaPadrao(e);
+    const titulo = nova ? '' : molde(e.titulo);
+    const atalho = nova ? '' : moldeLink(e.link);
+    const dia = c.dia ?? (p ? p.dia : '');
+    const ref = c.dia ? c.referente : p ? p.ref : 'seguinte';
+    return `<li class="cartao etapa-config${c.oculta ? ' suave' : ''}" data-etapa-config data-natural="${natural}" data-chave="${esc(c.chave || e.chave)}"${vazia ? ' data-vazia' : ''}>
+      <input type="hidden" name="chave_${n}" value="${esc(c.chave || e.chave)}"><input type="hidden" name="personalizada_${n}" value="${nova ? '1' : ''}"><input type="hidden" name="ordem_${n}" value="">
+      <div class="cabecalho"><b>${vazia ? 'Nova etapa da empresa' : `<span data-posicao>${n + 1}</span>. ${nova ? 'Etapa da empresa' : 'Etapa do sistema'}`}</b>
+        ${vazia ? '' : `<span class="acoes"><button type="button" class="secundario pequeno" data-mover="-1" title="Subir" aria-label="Subir">↑</button><button type="button" class="secundario pequeno" data-mover="1" title="Descer" aria-label="Descer">↓</button></span>`}</div>
+      <label>Nome<input name="titulo_${n}" value="${esc(c.titulo || titulo)}" data-padrao="${esc(titulo)}" placeholder="${vazia ? 'ex.: Conferir o caixa de {mes}' : ''}" style="width:100%"></label>
+      <label>Explicação (opcional)<textarea name="explicacao_${n}" rows="1" style="width:100%">${esc(c.explicacao || '')}</textarea></label>
+      <div class="grade-lancar"><label>Atalho do botão "Abrir"<input name="link_${n}" list="links-fechamento" value="${esc(c.link || atalho)}" data-padrao="${esc(atalho)}" placeholder="escolha a página"></label>
+        <label>A partir do dia<span class="nw"><input name="dia_${n}" inputmode="numeric" value="${esc(dia)}" data-padrao="${p ? p.dia : ''}" style="width:56px">
+          <select name="referente_${n}" data-padrao="${p ? p.ref : 'seguinte'}"><option value="mes" ${ref === 'mes' ? 'selected' : ''}>do mês</option><option value="seguinte" ${ref !== 'mes' ? 'selected' : ''}>do mês seguinte</option></select></span></label>
+        ${vazia ? '' : `<label class="check-mini"><input type="checkbox" name="mostra_${n}" value="1" ${c.oculta ? '' : 'checked'}> aparece no fechamento</label>`}</div>
+      ${vazia ? `<input type="hidden" name="mostra_${n}" value="1">` : ''}</li>`;
+  };
   return `${topo('Etapas do fechamento do mês', link(`#/fechamento?mes=${mes}`, 'Ver o fechamento', 'botao secundario'))}
-    <div class="cartao"><p>Mude o nome, a explicação, o atalho (a página que o botão "Abrir" leva), a partir de que dia cada etapa vale e a ordem (número menor vem antes). Desmarque "Aparece" para tirar a etapa. Em branco fica como o sistema faz (o exemplo em cinza é o de ${C.compBr(mes)}). Na última linha, crie uma etapa da sua rotina: ela fica pendente até alguém marcar como feito.</p>
-      <p class="suave">No nome e no atalho, {mes} vira o mês do fechamento, {mes_anterior} e {mes_seguinte} os vizinhos. Ex.: "Conferir o caixa de {mes}", atalho "Financeiro (visão geral)" da lista, dia 3 do mês seguinte.</p>
-      <form data-form="etapasFechamento">${lista}<div class="rolagem"><table class="compacta"><tr><th>Ordem</th><th>Etapa e explicação</th><th>Atalho</th><th>A partir do</th><th>Aparece</th></tr>
-      ${linhas.map(linha).join('')}</table></div>
+    <div class="cartao"><p>Cada caixa é uma etapa, na ordem em que aparece no fechamento: use <b>↑ ↓</b> para mudar a ordem e escreva por cima do nome, do atalho e do dia para mudar. Desmarque "aparece no fechamento" para tirar a etapa. Na última caixa, crie uma etapa da sua rotina: ela fica pendente até alguém marcar como feito.</p>
+      <p class="suave">{mes} vira o mês do fechamento ({mes} hoje = ${C.compBr(mes)}), {mes_anterior} e {mes_seguinte} os vizinhos. Ex.: "Conferir o caixa de {mes}", dia 3 do mês seguinte.</p></div>
+    <form data-form="etapasFechamento">${lista}<ol class="sem-marcador" data-etapas-config>${linhas.map(caixa).join('')}</ol>
       <input type="hidden" name="total" value="${linhas.length}">
-      <div class="acoes"><button>Salvar as etapas</button>${(d().etapas_fechamento || []).length ? botao('etapasFechamentoPadrao', 'Voltar tudo ao padrão', {}, 'secundario', 'Voltar todas as etapas do fechamento ao padrão do sistema? As etapas criadas pela empresa saem.') : ''}</div></form></div>`;
+      <div class="acoes"><button>Salvar as etapas</button>${(d().etapas_fechamento || []).length ? botao('etapasFechamentoPadrao', 'Voltar tudo ao padrão', {}, 'secundario', 'Voltar todas as etapas do fechamento ao padrão do sistema? As etapas criadas pela empresa saem.') : ''}</div></form>`;
+}
+
+/** Sistema → Etapas do fechamento: ↑ ↓ trocam a caixa de lugar e renumeram (a nova etapa fica sempre por último). */
+export function ligarEtapasConfig(raiz) {
+  const ol = raiz.querySelector('[data-etapas-config]');
+  if (!ol) return;
+  ol.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-mover]');
+    if (!b) return;
+    const li = b.closest('[data-etapa-config]');
+    const outro = Number(b.dataset.mover) < 0 ? li.previousElementSibling : li.nextElementSibling;
+    if (!outro || outro.hasAttribute('data-vazia')) return;
+    if (Number(b.dataset.mover) < 0) ol.insertBefore(li, outro); else ol.insertBefore(outro, li);
+    [...ol.querySelectorAll('[data-posicao]')].forEach((s, n) => { s.textContent = String(n + 1); });
+    b.focus();
+  });
 }
 
 /** Banco (configuração): a ponte e as contas do C6, quem emite os boletos, conciliação e pagamentos. */

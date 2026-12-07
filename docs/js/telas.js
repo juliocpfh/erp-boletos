@@ -12,7 +12,7 @@ import { compBr, dataBr, reais } from './calculos.js';
 import * as F from './formularios.js';
 import { esc } from './formularios.js';
 import * as R from './regras.js';
-import { enderecoMudado, telaLgpd, telaSistemaBanco, telaSistemaEmail, telaSistemaFechamento, telaSistemaModelos } from './telas/sistema.js';
+import { enderecoMudado, telaLgpd, telaSistemaBanco, telaSistemaEmail, telaSistemaFechamento, telaSistemaModelos, ligarEtapasConfig } from './telas/sistema.js';
 import { avisoBackupSeguro, telaBackupSeguro, telaDados, telaEmpresas, telaHistorico, telaRestaurarBackup } from './telas/admin.js';
 import { lerAvisosAoAbrir, telaBanco } from './telas/banco.js';
 import { telaFormulario } from './telas/cadastros.js';
@@ -121,6 +121,7 @@ export const TELAS = {
     ligarMensagem(raiz);
     ligarIndiceBancoCentral(raiz);
     ligarLinhasAirbnb(raiz); // Airbnb do mês: preencher o valor abre a próxima linha
+    ligarEtapasConfig(raiz); // Sistema → Etapas do fechamento: setas da ordem
     ligarPagamento(raiz); // confirmação do pagamento: valor das datas digitadas e "Pago em dia" (pacote 100mil, melhorias 1 e 3)
     // NFS-e mandada ao governo: a resposta passa para a NF ao abrir a tela de NFs (sem segurar o desenho)
     if (raiz.querySelector('[data-nfse-pendente]')) parteAdiada('nfse').then((m) => m.conferirRespostas({ silencioso: true })).then((n) => n && mostrar()).catch(() => {});
@@ -352,9 +353,18 @@ export const TELAS = {
       ${d().contratos.filter((c) => R.dataApagarSemImovel(c)).map((c) => `<div class="alerta aviso"><b>Contrato sem imóvel:</b> <a href="#/contrato/${c.id}">${esc(c.inquilino_nome)}</a> será apagado em <b>${dataBr(R.dataApagarSemImovel(c))}</b> se não for vinculado a um imóvel (use "Editar" no contrato).</div>`).join('')}
       ${alertaArquivosFaltando()}
       ${pastasComArquivos.length ? `<div class="alerta aviso"><b>Pasta "${PASTA_SEM_IMOVEL}"</b> tem pasta(s) com arquivos e sem contrato: ${esc(pastasComArquivos.join(', '))}. Confira e apague à mão se não precisar mais.</div>` : ''}
-      ${!d().contratos.length ? '' : `<div class="alerta ${faltamEtapas.length ? 'aviso' : 'ok'}"><b>Fechamento de ${compBr(mesAtual)}:</b> ${faltamEtapas.length ? `${faltamEtapas.length === 1 ? 'falta' : 'faltam'} ${C.plural(faltamEtapas.length, 'etapa')}: ${esc(faltamEtapas.map((e) => `${e.titulo.split(/ \(|, a partir/)[0]}${e.mes !== mesAtual ? ` (de ${compBr(e.mes)})` : ''}`).join('; '))}.` : 'as etapas liberadas estão feitas.'}
-        ${previstas.length ? `<span class="suave">Próximas: ${esc(previstas.map((e) => `${e.titulo.split(/ \(|, a partir/)[0]} a partir de ${dataBr(e.aPartirDe)}`).join('; '))}.</span>` : ''}
-        ${link(`#/fechamento?mes=${faltamEtapas.length && faltamEtapas[0].mes !== mesAtual ? faltamEtapas[0].mes : mesAtual}`, 'Abrir o fechamento do mês', 'botao pequeno')}</div>`}
+      ${!d().contratos.length ? '' : (() => {
+        // o fechamento que se faz agora é o do mês que acabou (07/12/2026: "Fechamento de dezembro (referente a novembro)"); o que
+        // já vale do mês corrente (boletos que vencem nele, condomínio) vem à parte, com o próprio link
+        const emFech = C.mesEmFechamento(hoje);
+        const antigas = faltamEtapas.filter((e) => e.mes < mesAtual);
+        const correntes = faltamEtapas.filter((e) => e.mes === mesAtual);
+        const nome = (e) => e.titulo.split(/ \(|, a partir/)[0];
+        return `<div class="alerta ${faltamEtapas.length ? 'aviso' : 'ok'}"><b>${esc(C.tituloFechamento(emFech))}:</b> ${antigas.length ? `${antigas.length === 1 ? 'falta' : 'faltam'} ${C.plural(antigas.length, 'etapa')}: ${esc(antigas.map((e) => `${nome(e)}${e.mes !== emFech ? ` (de ${compBr(e.mes)})` : ''}`).join('; '))}.` : 'as etapas liberadas estão feitas.'}
+        ${link(`#/fechamento?mes=${antigas.length ? antigas[0].mes : emFech}`, 'Abrir o fechamento', 'botao pequeno')}
+        ${correntes.length ? `<br><b>Já neste mês (${compBr(mesAtual)}):</b> ${esc(correntes.map(nome).join('; '))}. ${link(`#/fechamento?mes=${mesAtual}`, `Ver as etapas de ${compBr(mesAtual)}`, 'link-botao')}` : ''}
+        ${previstas.length ? `<br><span class="suave">Próximas: ${esc(previstas.map((e) => `${nome(e)} a partir de ${dataBr(e.aPartirDe)}`).join('; '))}.</span>` : ''}</div>`;
+      })()}
       ${podeUsuario('admin') && E.seguro && E.seguro.desconectado ? `<div class="alerta aviso"><b>Backup seguro</b> desconectado neste computador: o navegador pede para liberar a pasta de novo. ${botao('reconectarSeguro', 'Reconectar o backup seguro', {}, 'secundario pequeno')}</div>` : ''}
       ${podeUsuario('admin') && E.seguroErro ? `<div class="alerta erro"><b>Backup seguro:</b> a última cópia falhou (${esc(E.seguroErro)}). ${link('#/backup-seguro', 'Ver o backup seguro')}</div>` : ''}
       ${alertaFichas()}
@@ -462,7 +472,8 @@ export const TELAS = {
   'modelo-email': (rota) => telaModeloEmail(String(rota.partes[1] || '')),
   vistoria: (rota) => telaVistoria(rota),
   'modelo-vistoria': (rota) => telaModeloVistoria(rota),
-  fechamento: (rota) => telaFechamento(C.competenciaValida(rota.q.mes, C.competenciaDe(C.hojeIso()))),
+  // sem mês: o fechamento que se faz agora, o do mês que acabou (07/12/2026: abria o mês corrente, "referente a dezembro")
+  fechamento: (rota) => telaFechamento(C.competenciaValida(rota.q.mes, C.mesEmFechamento(C.hojeIso()))),
   'alertas-config'() {
     if (!podeUsuario('admin')) return '<div class="alerta erro">Só administradores mudam a aparência dos alertas.</div>';
     const opcoes = (lista, v) => lista.map((x) => `<option ${x === v ? 'selected' : ''}>${esc(x)}</option>`).join('');

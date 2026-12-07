@@ -234,13 +234,26 @@ export const FORMULARIOS = {
     await mostrar();
   },
 
-  /** Sistema → Etapas do fechamento (07/12/2026): grava o que mudou em cada etapa (só o administrador). */
+  /** Sistema → Etapas do fechamento (07/12/2026): grava o que mudou em cada etapa (só o administrador). Campo igual ao do sistema
+   * (``data-padrao``) não é gravado; a ordem só é gravada quando as setas mudaram alguma coisa. */
   async etapasFechamento(form) {
     if (!podeUsuario('admin')) throw new C.ErroUsuario('Só o administrador muda as etapas do fechamento.');
-    const fd = new FormData(form);
-    const linhas = Array.from({ length: Number(fd.get('total')) || 0 }, (_, n) => ({ chave: fd.get(`chave_${n}`), personalizada: fd.get(`personalizada_${n}`) === '1',
-      titulo: fd.get(`titulo_${n}`), explicacao: fd.get(`explicacao_${n}`), link: fd.get(`link_${n}`), dia: String(fd.get(`dia_${n}`) || '').trim(),
-      referente: fd.get(`referente_${n}`), ordem: String(fd.get(`ordem_${n}`) || '').trim(), oculta: fd.get(`mostra_${n}`) !== '1' }));
+    const caixas = [...form.querySelectorAll('[data-etapa-config]')];
+    const campo = (li, nome) => li.querySelector(`[name^="${nome}_"]`);
+    const valor = (li, nome) => { const el = campo(li, nome); return el ? String(el.value || '').trim() : ''; };
+    const mudou = (li, nome) => { const el = campo(li, nome); return !!el && String(el.value || '').trim() !== String(el.dataset.padrao ?? '').trim(); };
+    const naOrdem = caixas.filter((li) => !li.hasAttribute('data-vazia'));
+    const natural = [...naOrdem].sort((a, b) => Number(a.dataset.natural) - Number(b.dataset.natural));
+    const ordemMudou = naOrdem.some((li, n) => li !== natural[n]);
+    const linhas = caixas.map((li) => {
+      const diaMudou = mudou(li, 'dia') || mudou(li, 'referente');
+      const mostra = campo(li, 'mostra');
+      return { chave: valor(li, 'chave'), personalizada: valor(li, 'personalizada') === '1',
+        titulo: mudou(li, 'titulo') ? valor(li, 'titulo') : '', explicacao: valor(li, 'explicacao'), link: mudou(li, 'link') ? valor(li, 'link') : '',
+        dia: diaMudou ? valor(li, 'dia') : '', referente: valor(li, 'referente'),
+        ordem: ordemMudou && !li.hasAttribute('data-vazia') ? String((naOrdem.indexOf(li) + 1) * 10) : '',
+        oculta: mostra && mostra.type === 'checkbox' ? !mostra.checked : false };
+    });
     let n = 0;
     await alterar((db) => { n = R.salvarEtapasFechamento(db, linhas, login()); });
     aviso(n ? `Etapas do fechamento salvas (${C.plural(n, 'etapa')} com mudança).` : 'Etapas do fechamento como o sistema faz.', 'ok');
