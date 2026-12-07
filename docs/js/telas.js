@@ -116,6 +116,8 @@ export const TELAS = {
     ligarIndiceBancoCentral(raiz);
     // NFS-e mandada ao governo: a resposta passa para a NF ao abrir a tela de NFs (sem segurar o desenho)
     if (raiz.querySelector('[data-nfse-pendente]')) parteAdiada('nfse').then((m) => m.conferirRespostas({ silencioso: true })).then((n) => n && mostrar()).catch(() => {});
+    // NFS-e: aviso do programa do PC desligado ou sem o certificado da empresa (a fila vem da nuvem, depois do desenho)
+    if (raiz.querySelector('[data-nfse-pc]')) parteAdiada('nfse').then((m) => m.preencherSituacaoDoPc(raiz)).catch(() => {});
     if (raiz.querySelector('[data-busca-regras]')) parteAdiada('regras').then((m) => m.ligarBuscaRegras(raiz)).catch(() => {}); // só na tela das regras (já carregada)
     ligarPastaImpressao(raiz).catch((e) => aviso(`Pasta física: ${e.message}`, 'erro'));
     // campos que aparecem conforme outro campo (garantia, tipo de inquilino, prazo, IPTU à vista)

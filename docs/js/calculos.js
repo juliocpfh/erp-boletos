@@ -690,3 +690,22 @@ export function sanearParametros(q) {
   }
   return limpo;
 }
+
+/**
+ * Rua e número de um endereço escrito numa linha só (NFS-e nacional: sem o CIB vai o endereço). Ex.: "Rua das Flores, 100" →
+ * { rua: 'Rua das Flores', numero: '100', resto: '' }; "Av. Sete de Setembro, 1.500 - fundos" → { rua: 'Av. Sete de
+ * Setembro', numero: '1500', resto: 'fundos' }; "Rua XV de Novembro 1200" → { rua: 'Rua XV de Novembro', numero: '1200' };
+ * sem número → 'S/N'. `certo`: o número veio logo depois de uma vírgula (sem vírgula é palpite: "Rodovia BR 277" daria 277).
+ */
+export function ruaENumero(endereco) {
+  const t = String(endereco || '').replace(/\s+/g, ' ').trim();
+  const num = '(?:n[º°o.]?\\s*)?(\\d[\\d.]*[a-z]?)';
+  const resto = (r) => String(r || '').replace(/^[\s,–-]+/, '').trim();
+  const comVirgula = new RegExp(`^([^,]+?),\\s*${num}(?![\\d.a-z])\\s*(.*)$`, 'i').exec(t);
+  // depois do número: nada, ", fundos", " - fundos" ou " casa 2"
+  if (comVirgula) return { rua: comVirgula[1].trim(), numero: comVirgula[2].replace(/\./g, ''), resto: resto(comVirgula[3]), certo: true };
+  const semVirgula = new RegExp(`^([^,]*[a-zà-ú.])\\s+${num}(?:\\s*[–-]\\s*(.*))?$`, 'i').exec(t);
+  if (semVirgula) return { rua: semVirgula[1].trim(), numero: semVirgula[2].replace(/\./g, ''), resto: resto(semVirgula[3]), certo: false };
+  const partes = t.split(',').map((x) => x.trim()).filter(Boolean);
+  return { rua: partes.join(', '), numero: 'S/N', resto: '', certo: false };
+}

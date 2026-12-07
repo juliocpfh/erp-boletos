@@ -15,6 +15,7 @@
 // (cabeçalho X-Certificados: os CNPJs que o PC tem; volta só os pedidos dessas empresas), GET /api/aparelho/nfse/<id>/pedido.xml,
 // PUT /api/aparelho/nfse/<id>/resultado (JSON) e POST /api/aparelho/nfse/<id>/erro.
 import { lerAteLimite } from './ficha-publica.mjs';
+import { opcoesDoPedido, resumosDaFila } from './fila-indice.mjs';
 
 export class ErroNfse extends Error {
   constructor(status, mensagem) { super(mensagem); this.status = status; }
@@ -33,6 +34,8 @@ const texto = (v, max) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, ' ').tri
 const novoId = () => `${Date.now().toString(36)}${[...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(36).padStart(2, '0')).join('')}`.slice(0, 24);
 const deBase64 = (b) => Uint8Array.from(atob(String(b || '')), (c) => c.charCodeAt(0));
 const doTexto = (bytes) => new TextDecoder().decode(bytes);
+/** Data e hora de Brasília no formato do governo ("2027-01-06T10:30:00-03:00"; o Brasil não tem horário de verão), igual a docs/js/nfse.js. */
+export const horaDeBrasilia = (agora = new Date()) => `${new Date(agora.getTime() - 3 * 3600000).toISOString().slice(0, 19)}-03:00`;
 /** Espera antes de tentar de novo um pedido sem resposta certa: 1, 2, 4… até 60 minutos. */
 export const esperaDaTentativa = (n) => Math.min(60, 2 ** Math.max(0, n - 1)) * 60000;
 /**
@@ -50,7 +53,15 @@ async function lerPedido(env, id) {
   if (!o) throw new ErroNfse(404, 'Pedido de NFS-e não encontrado.');
   return JSON.parse(await o.text());
 }
-const gravarPedido = (env, p) => env.DADOS.put(`${PASTA}/${p.id}.json`, JSON.stringify(p), { httpMetadata: { contentType: 'application/json' } });
+/**
+ * Resumo do pedido nos metadados do R2 (fila-indice.mjs): o que a lista do PC, o POST e a faxina precisam, sem ler o pedido.
+ * `chave_nota`: a nota emitida (emissão feita); `chave_acesso`: a nota a cancelar (cancelamento).
+ */
+export const resumoDoPedido = (p) => ({ id: p.id, tipo: p.tipo, ambiente: p.ambiente, cnpj: p.cnpj, fatura_id: p.fatura_id, titulo: String(p.titulo || '').slice(0, 120),
+  situacao: p.situacao, id_dps: p.id_dps || null, chave_acesso: p.chave_acesso || null, chave_nota: (p.resultado && p.resultado.chave_acesso) || null,
+  pedido_em: p.pedido_em, atualizado_em: p.atualizado_em || null, enviando_em: p.enviando_em || null, talvez_no_governo: !!p.talvez_no_governo,
+  tentativas: Number(p.tentativas) || 0, tentar_depois_de: p.tentar_depois_de || null, recusada: !!p.recusada });
+const gravarPedido = (env, p) => env.DADOS.put(`${PASTA}/${p.id}.json`, JSON.stringify(p), opcoesDoPedido(resumoDoPedido(p)));
 const arquivosDo = (id) => [`${PASTA}/${id}.json`, `${PASTA}/${id}-pedido.xml`, `${PASTA}/${id}-nfse.xml`, `${PASTA}/${id}-danfse.pdf`];
 
 async function lerJson(request, max) {
@@ -59,23 +70,17 @@ async function lerJson(request, max) {
   try { return JSON.parse(doTexto(new Uint8Array(corpo))); } catch { throw new ErroNfse(400, 'Pedido inválido.'); }
 }
 
-/** Todos os pedidos, do mais novo ao mais velho; os encerrados há mais de DIAS_GUARDA saem aqui (faxina). */
-async function todos(env) {
+/**
+ * Os resumos de todos os pedidos, do mais novo ao mais velho, só pela lista do R2 (sem ler cada pedido: pacote 100mil,
+ * melhoria 42); os encerrados há mais de DIAS_GUARDA saem aqui (faxina).
+ */
+const resumos = (env) => resumosDaFila(env, PASTA, { resumoDe: resumoDoPedido, arquivos: arquivosDo,
+  velho: (p) => p.situacao !== 'pendente' && Date.parse(p.atualizado_em || p.pedido_em) < Date.now() - DIAS_GUARDA * 86400000 });
+/** Os pedidos inteiros de ``ids`` (os que existem): o site passa a resposta do governo às NFs. */
+async function pedidosDe(env, ids) {
   const out = [];
-  let cursor;
-  do {
-    const r = await env.DADOS.list({ prefix: `${PASTA}/`, cursor });
-    for (const o of r.objects.filter((x) => /\/[a-z0-9]+\.json$/.test(x.key))) {
-      const lido = await env.DADOS.get(o.key);
-      if (!lido) continue;
-      const p = JSON.parse(await lido.text());
-      const velho = p.situacao !== 'pendente' && Date.parse(p.atualizado_em || p.pedido_em) < Date.now() - DIAS_GUARDA * 86400000;
-      if (velho) { await env.DADOS.delete(arquivosDo(p.id)); continue; }
-      out.push(p);
-    }
-    cursor = r.truncated ? r.cursor : undefined;
-  } while (cursor);
-  return out.sort((a, b) => String(b.pedido_em).localeCompare(String(a.pedido_em)));
+  for (const id of ids) { try { out.push(await lerPedido(env, id)); } catch { /* tirado da fila ou da faxina: o site trata como "não está na fila" */ } }
+  return out;
 }
 
 /**
@@ -113,17 +118,20 @@ export async function atenderEquipeNfse(request, env, rota, email, { exigir, con
   if (rota === '' && m === 'GET') {
     await exigir('consulta');
     const pc = await env.DADOS.get(`${PASTA}/_pc.json`);
-    return json(200, { pedidos: await todos(env), pc: pc ? JSON.parse(await pc.text()) : null });
+    // ?ids=a,b: os pedidos inteiros (com a resposta do governo) só desses; sem ids: o resumo de todos (pacote 100mil, melhoria 42)
+    const ids = String(new URL(request.url).searchParams.get('ids') || '').split(',').filter((x) => /^[a-z0-9]{8,40}$/.test(x)).slice(0, 200);
+    return json(200, { pedidos: ids.length ? await pedidosDe(env, [...new Set(ids)]) : await resumos(env), pc: pc ? JSON.parse(await pc.text()) : null });
   }
   if (rota === '' && m === 'POST') {
     conferirGravacao(); await exigir('operador');
     const c = conferirPedido(await lerJson(request, MAX_XML * 2));
-    const fila = await todos(env);
+    const fila = await resumos(env);
+    const inteiro = (p) => lerPedido(env, p.id);
     // o mesmo pedido de novo (a resposta do 1º se perdeu no caminho): devolve o que já está guardado, sem outro
     const mesmo = c.id && fila.find((p) => p.id === c.id);
     if (mesmo) {
       if (mesmo.fatura_id !== c.fatura_id || mesmo.tipo !== c.tipo || mesmo.ambiente !== c.ambiente) throw new ErroNfse(409, 'Código de pedido já usado em outro pedido.');
-      return json(200, { ok: true, pedido: mesmo, repetido: true });
+      return json(200, { ok: true, pedido: await inteiro(mesmo), repetido: true });
     }
     // o mesmo número de DPS em outra NF: o governo faria uma só nota (dois aparelhos com o mesmo contador, backup antigo)
     const dpsDeOutra = c.id_dps && fila.find((p) => p.tipo === 'emitir' && p.ambiente === c.ambiente && p.id_dps === c.id_dps && p.fatura_id !== c.fatura_id);
@@ -134,10 +142,10 @@ export async function atenderEquipeNfse(request, env, rota, email, { exigir, con
     // site ligar a nota à NF (pedido cuja resposta se perdeu antes de chegar à NF)
     const daNf = (tipo) => fila.filter((p) => p.fatura_id === c.fatura_id && p.ambiente === c.ambiente && p.tipo === tipo && p.situacao === 'feito');
     const canceladas = new Set(daNf('cancelar').map((p) => p.chave_acesso));
-    const emitida = c.tipo === 'emitir' && daNf('emitir').find((p) => !canceladas.has(p.resultado && p.resultado.chave_acesso));
-    if (emitida) return json(409, { erro: 'Esta NF já tem a NFS-e emitida neste ambiente: cancele a NFS-e antes de pedir outra.', pedido: emitida });
-    if (c.tipo === 'cancelar' && canceladas.has(c.chave_acesso)) return json(409, { erro: 'Esta NFS-e já foi cancelada.', pedido: daNf('cancelar').find((p) => p.chave_acesso === c.chave_acesso) });
-    if (igual && !podeTrocar(igual)) return json(409, { erro: ESPERE_O_GOVERNO, pedido: igual });
+    const emitida = c.tipo === 'emitir' && daNf('emitir').find((p) => !canceladas.has(p.chave_nota));
+    if (emitida) return json(409, { erro: 'Esta NF já tem a NFS-e emitida neste ambiente: cancele a NFS-e antes de pedir outra.', pedido: await inteiro(emitida) });
+    if (c.tipo === 'cancelar' && canceladas.has(c.chave_acesso)) return json(409, { erro: 'Esta NFS-e já foi cancelada.', pedido: await inteiro(daNf('cancelar').find((p) => p.chave_acesso === c.chave_acesso)) });
+    if (igual && !podeTrocar(igual)) return json(409, { erro: ESPERE_O_GOVERNO, pedido: await inteiro(igual) });
     const agora = new Date().toISOString();
     const { xml, id: idDoSite, ...dados } = c;
     const p = { id: idDoSite || (igual ? igual.id : novoId()), ...dados, situacao: 'pendente', pedido_em: agora, pedido_por: email, atualizado_em: agora, erro: null, erros: [], resultado: null, tentativas: 0 };
@@ -208,7 +216,7 @@ export async function atenderAparelhoNfse(request, env, rota, email) {
     await env.DADOS.put(`${PASTA}/_pc.json`, JSON.stringify({ visto_em: new Date().toISOString(), por: email, cnpjs }), { httpMetadata: { contentType: 'application/json' } });
     const agora = Date.now();
     // do mais velho ao mais novo; o que ficou sem resposta certa espera um pouco antes da tentativa seguinte
-    const pendentes = (await todos(env)).filter((p) => p.situacao === 'pendente' && cnpjs.includes(p.cnpj) && !(Date.parse(p.tentar_depois_de) > agora)).reverse();
+    const pendentes = (await resumos(env)).filter((p) => p.situacao === 'pendente' && cnpjs.includes(p.cnpj) && !(Date.parse(p.tentar_depois_de) > agora)).reverse();
     // `talvez`: uma tentativa anterior pode ter virado nota (o PC confere no governo antes de aceitar uma recusa)
     return json(200, { pendentes: pendentes.map(({ id, tipo, ambiente, cnpj, titulo, chave_acesso, id_dps, pedido_em, enviando_em, talvez_no_governo, tentativas }) => ({ id, tipo, ambiente, cnpj, titulo, chave_acesso, id_dps, pedido_em,
       enviando_em: enviando_em || null, talvez: !!(talvez_no_governo || enviando_em), tentativas: tentativas || 0 })) });
@@ -219,12 +227,23 @@ export async function atenderAparelhoNfse(request, env, rota, email) {
     if (p.situacao !== 'pendente') throw new ErroNfse(409, 'Este pedido não está mais esperando.');
     const o = await env.DADOS.get(`${PASTA}/${p.id}-pedido.xml`);
     if (!o) throw new ErroNfse(404, 'Arquivo não encontrado.');
+    let xml = await o.text();
+    // hora da emissão (dhEmi) ou do evento (dhEvento) posta aqui, na 1ª vez que o PC busca, pelo relógio da nuvem (acertado): o
+    // relógio do celular ou do computador que pediu pode estar adiantado, e o governo recusa a hora depois da dele (E0008). Fica
+    // gravada no pedido: as tentativas seguintes mandam a MESMA DPS (o governo responde "repetida"). Pacote 100mil, melhoria 46.
+    if (!p.hora_posta) {
+      const agora = horaDeBrasilia(new Date(Date.now() - 30000));
+      const tag = p.tipo === 'emitir' ? 'dhEmi' : 'dhEvento';
+      xml = xml.replace(new RegExp(`<${tag}>[^<]*</${tag}>`), `<${tag}>${agora}</${tag}>`);
+      await env.DADOS.put(`${PASTA}/${p.id}-pedido.xml`, xml, { httpMetadata: { contentType: 'application/xml' } });
+      p.hora_posta = agora;
+    }
     // anota que foi buscado para mandar ao governo: daqui em diante o pedido não é trocado nem tirado da fila (o governo pode
     // ter aceito). Buscado antes sem resposta (o PC caiu no meio): pode já ser nota
     if (p.enviando_em) p.talvez_no_governo = true;
     p.enviando_em = new Date().toISOString();
     await gravarPedido(env, p);
-    return new Response(o.body, { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
+    return new Response(xml, { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
   }
   const volta = rota.match(/^([a-z0-9]+)\/(resultado|erro)$/);
   if (!volta) throw new ErroNfse(404, 'Não encontrado.');

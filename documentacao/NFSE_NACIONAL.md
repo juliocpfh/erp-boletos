@@ -9,7 +9,7 @@ só existe a **prévia** da nota (tela de NFs → "Prévia NFS-e" na linha de ca
 
 ## Como funciona
 
-1. **Site** (`docs/js/nfse.js`, sem tela): monta a DPS (o XML que o governo transforma em nota, leiaute da NT 009 v1.01) a partir
+1. **Site** (`docs/js/nfse.js`, sem tela): monta a DPS (o XML que o governo transforma em nota, leiaute da NT 009 v1.02) a partir
    da NF do sistema: uma NFS-e por NF de cada empresa. Confere o que falta nos cadastros e diz onde corrigir. Estima a CBS e o IBS
    pelas regras (o governo é quem calcula de verdade e devolve na nota).
 2. **Tela** (`docs/js/telas/nfse.js`, `#/nfse?id=<NF>` e `#/nfse`): prévia, "Emitir a NFS-e", "Tirar da fila", "Cancelar a
@@ -54,6 +54,67 @@ Antes de ligar, a revisão achou caminhos em que a mesma NF virava duas NFS-e. F
 
 Testes: `tests/nfse-dobro.test.mjs` (governo de mentira, fila e rodada do PC de verdade).
 
+## Melhorias de 07/12/2026 (pacote 100mil, 41 a 55)
+
+- **Aviso do programa do PC** (41): na tela da nota e na lista, "O programa do PC não aparece desde 06/01/2027 18:12" (mais de
+  10 minutos sem olhar a fila) e "não tem o certificado da JCK" (pelo `pc` que a fila guarda: `N.avisosDoPc`).
+- **Filas sem ler cada pedido** (42 e frente 5, B1): o resumo de cada pedido vai nos metadados do próprio arquivo no R2
+  (`nuvem/fila-indice.mjs`); a consulta do PC a cada minuto é uma listagem só, sem leitura. Vale para a NFS-e e a assinatura.
+  `GET /api/nfse` devolve os resumos; `GET /api/nfse?ids=a,b` devolve os pedidos inteiros (o site usa ao conferir as respostas).
+- **Pagamento antes de 01/01/2027** (43): a nota de verdade não sai (`N.INICIO_NFSE_NACIONAL`); no teste do governo só avisa.
+- **Emitir as NFS-e do mês** (44): `#/nfse?mes=2027-01` lista as NFs pagas no mês prontas e as que ficam de fora (com o motivo);
+  um botão e uma confirmação para todas (`N.nfsDoMes`, ação `emitirNfseDoMes`).
+- **Alertas no Painel** (45, tipo "NFS-e nacional", só com a emissão ligada): NF paga sem NFS-e há mais de 2 dias, NFS-e
+  recusada/não foi, NFS-e a confirmar no governo (`R.alertasNfse`).
+- **Hora da emissão** (46): posta pela nuvem na 1ª vez que o PC busca o pedido (relógio da Cloudflare, acertado), e guardada no
+  pedido: as tentativas seguintes mandam a mesma DPS. Um celular com o relógio adiantado não faz mais o governo recusar (E0008).
+  O mesmo para a hora do cancelamento (`dhEvento`).
+- **Conferência do leiaute** (47): `tests/nfse-leiaute.test.mjs` confere a DPS (4 casos) e o cancelamento com o quadro do
+  leiaute (ordem, quantas vezes, tamanho e formato), transcrito do AnexoVI v1.04.02 e da NT 009 v1.02. Os XSD oficiais não estão
+  no repositório (validar XSD em Node pede biblioteca nova). **A conferência achou um erro:** dentro de `cServ`, a descrição
+  (`xDescServ`) ia depois do `cNBS` e do `cIntContrib`; a ordem do esquema é cTribNac, cTribMun, xDescServ, cNBS, cAtvSN,
+  cIntContrib (corrigido; o governo recusaria toda nota pela ordem). Conferir no 1º teste real.
+- **Versão do leiaute** (48): `VERSAO_DPS` em `nfse.js` (hoje "1.01", ainda a da NT 009 v1.02). Recusa E0001/E1260 mostra na
+  tela "o governo recusou a versão do modelo da nota: o sistema precisa ser atualizado".
+- **Rua e número separados** (49): imóvel com "Rua para a nota nacional" e "Número para a nota nacional" (`nfse_rua`,
+  `nfse_numero`). O `normalizar` preenche a partir do endereço quando o número vem depois de vírgula ("Av. Sete de Setembro,
+  1.500 - fundos" → "Av. Sete de Setembro" e "1500"; o "fundos" vai no complemento); o endereço fica como estava. Sem número
+  claro ("Rua XV de Novembro 1200"), a prévia pede para conferir.
+- **Dígito do CIB** (50): pela regra publicada pela Receita (manual de importação da DOI, item 4): base 32 de Crockford sem
+  I, L, O e U; só números, módulo 11 com pesos 8 a 2; com letra, pesos 4, 3, 9, 5, 7, 1, 8 e resto da divisão por 31. Ex.:
+  A3N8Z4F-Y. Aceita minúsculas e o hífen (`N.cibValido`, `N.cibNormalizado`).
+- **Contador pelo CNPJ** (51): `nfse_numeros` passa a ter a chave `<CNPJ>:<ambiente>:<série>`; os contadores antigos (pelo
+  número interno da empresa) continuam contando no "maior número".
+- **E-mail da nota ao inquilino** (52): botão "Enviar a NFS-e por e-mail" na nota de verdade autorizada (modelo `nfse_envio`,
+  com o PDF da pasta do contador e o link de consulta); a NF do sistema mostra "NFS-e nacional nº … · chave de acesso …".
+- **Fechamento do mês para o contador** (53): na página das NFS-e do mês, "Baixar ANK (.zip)": os XML das notas autorizadas e
+  canceladas e a planilha (CSV) com a base, a CBS e o IBS do governo ao lado da estimativa.
+- **Número dado pela nuvem** (55): não foi refeito. O número da DPS já é um contador da nuvem desde o lote de correção de
+  06/12 (`CONTADORES` em `nuvem/cofre.mjs`): o aparelho só grava o número se ninguém usou antes (senão a nuvem recusa e ele refaz
+  com o seguinte), a fila recusa o mesmo Id de DPS em duas NFs, e "Voltar para este dia" não faz o número voltar.
+
+## Roteiro do 1º teste real (54: no dia em que o certificado estiver no PC)
+
+No ambiente de **teste do governo** (regra `nfse_ambiente` = restrita; nada vale como nota). Antes: certificado instalado em
+Sistema → Empresas, programa do PC ligado (a tela da nota não pode mostrar o aviso "não aparece desde…"), regra `nfse_nacional`
+ligada. Para cada caso, anote a resposta (número, chave, base, CBS e IBS que o governo calculou, ou o código da recusa).
+
+1. **Residencial 100% de uma empresa**, aluguel de R$ 2.000,00, sem CIB (vai o endereço). Esperado: autorizada; base R$ 1.400,00
+   (aluguel − R$ 600,00 do redutor social); conferir se o governo aceitou o `cClassTrib` 210003. Se recusar (E0958) ou a base
+   vier R$ 1.400,00 × 30% duas vezes, trocar a regra `nfse_classificacao_residencial` para 200027 e repetir.
+2. **Comercial dividido 60/40** entre ANK e JCK (duas NFs do mesmo pagamento). Esperado: duas notas, `pCopropriedade` 60,00 e
+   40,00, `vTotOper` igual ao aluguel inteiro, sem redutor.
+3. **Nome com "&"** (ex.: inquilino "Maria & Filhos Ltda", ou observação com "&"). Esperado: autorizada e o nome igual na nota
+   (o "&" vai escapado no XML).
+4. **Cancelamento** da nota do caso 1 (motivo "Erro na emissão" e uma explicação de 15 letras ou mais). Esperado: "cancelada" na
+   NF; o XML do evento na fila.
+5. **A mesma DPS duas vezes**: com uma nota na fila, desligar a internet do PC logo depois de ele buscar o pedido (ou tirar o
+   cabo durante o envio), religar e esperar a nova tentativa. Esperado: o governo responde "repetida" (E0014) e a NF fica com a
+   mesma nota (mesma chave), sem uma segunda nota. Conferir no site do governo que só existe uma nota para esse número de DPS.
+
+Depois dos 5: baixar o fechamento do mês (.zip) e levar ao contador com as perguntas abaixo. Só então trocar o ambiente para
+"nota de verdade".
+
 ## Onde fica cada coisa na NF
 
 - `faturas.nfse` (nota de verdade) e `faturas.nfse_teste` (ambiente de teste do governo): `situacao` (`preparada`, `na_fila`,
@@ -92,7 +153,7 @@ Testes: `tests/nfse-dobro.test.mjs` (governo de mentira, fila e rodada do PC de 
 
 - **Empresas → Nota fiscal nacional:** código IBGE do município (vem sozinho ao consultar o CNPJ), inscrição municipal, regime
   (Simples ou não), série da DPS.
-- **Imóvel:** CIB (cadastro imobiliário brasileiro, 8 letras ou números) e código IBGE do município (vem sozinho ao digitar o CEP;
+- **Imóvel:** CIB (cadastro imobiliário brasileiro, 7 letras ou números e o dígito, conferido), rua e número para a nota, e código IBGE do município (vem sozinho ao digitar o CEP;
   para os imóveis antigos, botão "Completar os códigos IBGE pelo CEP" na prévia).
 
 ## Para ligar (quando a nota começar de verdade)
@@ -113,6 +174,8 @@ Testes: `tests/nfse-dobro.test.mjs` (governo de mentira, fila e rodada do PC de 
 ## Testes
 
 `tests/nfse.test.mjs` (montagem, número, cancelamento, leitura da nota), `tests/nfse-pc.test.mjs` (programa do PC com tudo
-falso), `tests/nfse-dobro.test.mjs` (nota em dobro, número repetido, cancelamento perdido, formatos), a fila em `tests/nuvem.test.mjs`, kit `tests/kit/roteiros/17-nfse-previa.mjs` e `18-nfse-fila.mjs`. A assinatura e o
+falso), `tests/nfse-dobro.test.mjs` (nota em dobro, número repetido, cancelamento perdido, formatos), `tests/nfse-melhorias.test.mjs`
+(melhorias de 07/12), `tests/nfse-leiaute.test.mjs` (conferência com o leiaute), a fila em `tests/nuvem.test.mjs`, kit
+`tests/kit/roteiros/17-nfse-previa.mjs`, `18-nfse-fila.mjs` e `33-nfse-melhorias.mjs`. A assinatura e o
 mTLS foram testados à mão no Windows em 06/12 (assinatura conferida pelo .NET; mTLS contra um servidor de teste com certificadora
 própria). Falta o teste real no ambiente do governo, que depende do certificado.

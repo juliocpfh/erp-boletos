@@ -23,7 +23,8 @@ const LIMITE_ENDERECO = 7000;
 /** Último envio registrado deste e-mail para o contrato ou a ficha (ou null); com ``alvo.aditivo``, só o daquele termo aditivo. */
 export function ultimoEnvio(chave, alvo) {
   return (d().envios_email || []).filter((x) => x.chave === chave && ((alvo.contrato && x.contrato_id === Number(alvo.contrato)) || (alvo.ficha && x.ficha_id === Number(alvo.ficha)))
-    && (!alvo.aditivo || x.aditivo_id === Number(alvo.aditivo)) && (!alvo.notificacao || x.notificacao_id === Number(alvo.notificacao)) && (!alvo.cobranca || x.cobranca_id === Number(alvo.cobranca)))
+    && (!alvo.aditivo || x.aditivo_id === Number(alvo.aditivo)) && (!alvo.notificacao || x.notificacao_id === Number(alvo.notificacao)) && (!alvo.cobranca || x.cobranca_id === Number(alvo.cobranca))
+    && (!alvo.fatura || x.fatura_id === Number(alvo.fatura)))
     .sort((a, b) => String(b.data).localeCompare(String(a.data)))[0] || null;
 }
 
@@ -40,7 +41,7 @@ export function botaoEmail(chave, alvo, texto = '✉ E-mail') {
  */
 /** O registro de envios_email de uma etapa (data de Brasília: enviado às 21h30 de 24/11 fica 24/11). */
 const dadosDoEnvio = (chave, alvo, para, assunto, como, id = '') => ({ data: C.hojeBrasilia(), chave, contrato_id: alvo.contrato ? Number(alvo.contrato) : null, ficha_id: alvo.ficha ? Number(alvo.ficha) : null, aditivo_id: alvo.aditivo ? Number(alvo.aditivo) : null,
-  ...(alvo.notificacao ? { notificacao_id: Number(alvo.notificacao) } : {}), ...(alvo.cobranca ? { cobranca_id: Number(alvo.cobranca) } : {}), para, assunto, como, gmail_id: id || null });
+  ...(alvo.notificacao ? { notificacao_id: Number(alvo.notificacao) } : {}), ...(alvo.cobranca ? { cobranca_id: Number(alvo.cobranca) } : {}), ...(alvo.fatura ? { fatura_id: Number(alvo.fatura) } : {}), para, assunto, como, gmail_id: id || null });
 
 const registrar = (chave, alvo, para, assunto, como, id = '') => alterar((db) => {
   const dados = dadosDoEnvio(chave, alvo, para, assunto, como, id);
@@ -49,7 +50,7 @@ const registrar = (chave, alvo, para, assunto, como, id = '') => alterar((db) =>
   if (n && n.situacao === 'Rascunho') R.marcarNotificacaoEnviada(db, n.id, { data: dados.data, meio: 'E-mail' }, login());
   if (como !== 'enviado') {
     const ja = (db.envios_email || []).find((x) => x.como === como && x.data === dados.data && x.chave === chave && x.contrato_id === dados.contrato_id && x.ficha_id === dados.ficha_id && x.aditivo_id === dados.aditivo_id
-      && (x.notificacao_id || null) === (dados.notificacao_id || null) && (x.cobranca_id || null) === (dados.cobranca_id || null));
+      && (x.notificacao_id || null) === (dados.notificacao_id || null) && (x.cobranca_id || null) === (dados.cobranca_id || null) && (x.fatura_id || null) === (dados.fatura_id || null));
     if (ja) return ja;
     return R.inserir(db, 'envios_email', dados, login(), null, { historico: false });
   }
@@ -179,6 +180,10 @@ async function janelaEmail(chave, alvo) {
   if (alvo.cobranca) {
     objeto.cobranca = buscar('cobrancas', alvo.cobranca);
     if (!objeto.cobranca) throw new C.ErroUsuario('Este boleto não existe mais (pode ter sido excluído por outra pessoa). Atualize a página.');
+  }
+  if (alvo.fatura) {
+    objeto.fatura = buscar('faturas', alvo.fatura);
+    if (!objeto.fatura) throw new C.ErroUsuario('Esta NF não existe mais (pode ter sido desfeita). Atualize a página.');
   }
   const inicio = dadosDoEmail(d(), objeto);
   const ligado = await emailLigado();
@@ -384,6 +389,19 @@ export const ACOES_EMAILS = {
     if (!campo) return;
     if (await copiar(campo.value)) aviso('Endereço copiado. Mande ao técnico, para ele colar no Google Cloud.');
     else { campo.select(); aviso('O navegador não deixou copiar: o endereço ficou selecionado, é só copiar.', 'info'); }
+  },
+
+  /**
+   * "Enviar a NFS-e por e-mail" (tela da NFS-e, pacote 100mil, melhoria 52): a nota de verdade autorizada, com o PDF guardado na
+   * pasta do contador e o link de consulta do governo. A nota do teste do governo não vai ao inquilino.
+   */
+  async enviarNfseEmail({ id }) {
+    if (!opera()) throw new C.ErroUsuario('Seu usuário só consulta: não pode enviar e-mails. Peça ao administrador, se precisar.');
+    const f = buscar('faturas', id);
+    if (!f || !f.nfse || f.nfse.situacao !== 'autorizada') throw new C.ErroUsuario('Esta NF não tem NFS-e de verdade autorizada (a do teste do governo não vai ao inquilino).');
+    const cb = f.origem_tipo === 'cobranca' ? buscar('cobrancas', f.origem_id) : null;
+    if (!cb) throw new C.ErroUsuario('A NF não tem mais o boleto de origem: não sei para qual inquilino mandar.');
+    await janelaEmail('nfse_envio', { contrato: cb.contrato_id, fatura: f.id });
   },
 
   async abrirEmail({ chave, contrato, ficha, aditivo, notificacao, cobranca }) {

@@ -15,6 +15,7 @@ import * as N from '../nfse.js';
 import { limiteDeTempo } from '../nuvem.js';
 import * as R from '../regras.js';
 import { botao, buscar, buscarComLimite, d, etiqueta, link, naoEncontrado, opera, pastaDoEscopo } from './comum.js';
+import { ultimoEnvio } from './emails.js';
 
 // --------------------------------------------------------------------------
 // Fila da nuvem
@@ -69,7 +70,27 @@ export function telaNfse(q) {
     const f = buscar('faturas', q.id);
     return f ? telaDaNf(f) : naoEncontrado('NF não encontrada', '#/faturas', 'Voltar às NFs');
   }
-  return telaDaFila();
+  return telaDaFila(q);
+}
+
+/** Caixa "Emitir as NFS-e do mês" e "Fechamento do mês para o contador" (pacote 100mil, melhorias 44 e 53). */
+function caixaDoMes(mes, ambiente) {
+  const campo = N.campoNfse(ambiente);
+  const ligada = regra('nfse_nacional') && E.nuvem && opera();
+  const { prontas, comProblema } = N.nfsDoMes(d(), mes, ambiente);
+  const nav = `${link(`#/nfse?mes=${C.somarMeses(mes, -1)}`, '←')} <b>${C.compBr(mes)}</b> ${link(`#/nfse?mes=${C.somarMeses(mes, 1)}`, '→')}`;
+  const total = prontas.reduce((t, x) => t + x.f.valor, 0);
+  const empresas = [...new Set(d().faturas.filter((f) => String(f.emissao || '').slice(0, 7) === mes && f[campo] && ['autorizada', 'cancelada'].includes(f[campo].situacao)).map((f) => f.emitente_id))]
+    .map((id) => buscar('emitentes', id)).filter(Boolean);
+  return `<div class="cartao"><h2>Notas do mês ${nav}</h2>
+    <p class="suave">NFs pagas no mês (pela data do pagamento) que ainda não têm NFS-e neste ambiente (${N.nomeDoAmbiente(ambiente)}).</p>
+    ${prontas.length ? `<table><tr><th>NF</th><th>Empresa</th><th>Cliente</th><th class="n">Valor</th><th></th></tr>
+      ${prontas.map(({ f }) => `<tr><td>${R.numeroFatura(f.numero)}</td><td>${esc((buscar('emitentes', f.emitente_id) || {}).nome || '?')}</td><td>${esc(f.tomador_nome)}</td><td class="n">${reais(f.valor)}</td><td>${link(`#/nfse?id=${f.id}`, 'Prévia')}</td></tr>`).join('')}</table>
+      ${ligada ? `<p>${botao('emitirNfseDoMes', `Emitir as ${prontas.length} NFS-e do mês (${reais(total)})`, { mes })}</p>` : `<p class="suave">${C.plural(prontas.length, 'nota pronta', 'notas prontas')} para emitir quando a emissão estiver ligada.</p>`}`
+    : '<p class="suave">Nenhuma NF pronta para emitir neste mês.</p>'}
+    ${comProblema.length ? `<div class="alerta aviso"><b>Ficam de fora (falta acertar):</b><ul>${comProblema.map(({ f, problemas }) => `<li>${link(`#/nfse?id=${f.id}`, `NF ${R.numeroFatura(f.numero)}`)} · ${esc(f.tomador_nome)}: ${esc(problemas.join(' '))}</li>`).join('')}</ul></div>` : ''}
+    ${empresas.length && E.nuvem ? `<p><b>Fechamento do mês para o contador:</b> ${empresas.map((e) => botao('baixarFechamentoNfse', `Baixar ${sigla(e)} (.zip)`, { mes, empresa: e.id }, 'secundario pequeno')).join(' ')}
+      <span class="suave">Os XML das notas autorizadas e canceladas e uma planilha com o imposto calculado pelo governo ao lado da estimativa.</span></p>` : ''}</div>`;
 }
 
 function caixaLigada(ambiente) {
@@ -81,12 +102,30 @@ function caixaLigada(ambiente) {
     ${E.nuvem ? '' : ' A emissão só funciona pela internet (o programa do PC busca a nota na nuvem).'}</div>`;
 }
 
+/**
+ * Lugar do aviso sobre o programa do PC (desligado, sem o certificado da empresa): a fila vem da nuvem e o aviso entra depois
+ * do desenho (`preencherSituacaoDoPc`, chamado por _ligarDesconto em telas.js). Só com a emissão ligada e na nuvem.
+ */
+const caixaDoPc = (empresas) => (regra('nfse_nacional') && E.nuvem
+  ? `<div data-nfse-pc="${esc(JSON.stringify(empresas.filter(Boolean).map((e) => ({ nome: e.nome, cnpj: String(e.cnpj || '').replace(/\D/g, '') }))))}"></div>` : '');
+
+/** Preenche o aviso do programa do PC (pacote 100mil, melhoria 41): "não aparece desde…", "não tem o certificado da JCK". */
+export async function preencherSituacaoDoPc(raiz) {
+  const el = raiz.querySelector('[data-nfse-pc]');
+  if (!el) return;
+  let empresas = [];
+  try { empresas = JSON.parse(el.dataset.nfsePc || '[]'); } catch { empresas = []; }
+  const { pc } = await pedirJson('nfse');
+  const avisos = N.avisosDoPc(pc, empresas);
+  if (el.isConnected) el.innerHTML = avisos.map((t) => `<div class="alerta aviso">🖥 ${esc(t)}</div>`).join('');
+}
+
 function telaDaNf(f) {
   const ambiente = N.ambienteEmUso();
   const campo = N.campoNfse(ambiente);
   const n = f[campo];
   const e = buscar('emitentes', f.emitente_id);
-  const { dados, problemas } = N.dadosDaNfse(d(), f, { ambiente, numero: n && n.numero_dps });
+  const { dados, problemas, avisos } = N.dadosDaNfse(d(), f, { ambiente, numero: n && n.numero_dps });
   const sit = N.situacaoDaNfse(f, ambiente);
   const ligada = regra('nfse_nacional') && E.nuvem && opera();
   const xml = dados ? N.xmlDaDps(dados) : '';
@@ -94,10 +133,12 @@ function telaDaNf(f) {
   const voltar = link(`#/faturas?mes=${f.emissao.slice(0, 7)}`, '← NFs');
   return `<div class="cabecalho"><h1>NFS-e nacional · NF nº ${R.numeroFatura(f.numero)} · ${esc(e ? e.nome : '?')}</h1><div class="acoes">${voltar}</div></div>
     ${caixaLigada(ambiente)}
+    ${caixaDoPc([e])}
     <div class="cartao"><h2>Situação ${etiqueta(sit.texto, sit.cor)}</h2>
       ${n && n.situacao === 'autorizada' ? caixaAutorizada(f, n, campo) : ''}
       ${n && n.situacao === 'cancelada' ? `<p>Cancelada em ${esc(C.dataBrDe(n.cancelada_em) || '')}. ${n.motivo ? `Motivo: ${esc(n.motivo)}.` : ''}</p>` : ''}
       ${n && ['rejeitada', 'erro'].includes(n.situacao) ? `<div class="alerta perigo">${esc(n.erro || 'O governo recusou a nota.')}${listaErros(n.erros)}
+        ${N.versaoRecusada(n.erros) ? `<p><b>O governo recusou a versão do modelo da nota (${esc(N.VERSAO_DPS)}).</b> Saiu uma nota técnica nova: o sistema precisa ser atualizado antes de pedir de novo (avise o suporte; pedir de novo agora dá a mesma recusa).</p>` : ''}
         <p class="suave">Corrija o que o governo apontou (no cadastro do inquilino, do imóvel ou da empresa) e peça a nota de novo: o sistema usa o próximo número.</p></div>` : ''}
       ${n && n.cancelar_erro ? `<div class="alerta perigo">O cancelamento não foi aceito: ${esc(n.cancelar_erro)}${listaErros(n.cancelar_erros)}</div>` : ''}
       ${n && ANDAMENTO.includes(n.situacao) ? `<p>Pedida em ${esc(C.dataBrDe(n.pedido_em) || '')} por ${esc(n.pedido_por || '')}. O programa do PC olha a fila a cada minuto.</p>
@@ -107,6 +148,7 @@ function telaDaNf(f) {
       ${!n ? '<p class="suave">Nenhuma NFS-e pedida para esta NF neste ambiente.</p>' : ''}
       ${problemas.length ? `<div class="alerta aviso"><b>Falta acertar antes de emitir:</b><ul>${problemas.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
         ${problemas.some((p) => p.includes('código IBGE')) && opera() ? botao('completarIbge', 'Completar os códigos IBGE pelo CEP') : ''}</div>` : ''}
+      ${avisos.length ? `<div class="alerta info"><b>Para conferir:</b><ul>${avisos.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>` : ''}
       ${ligada && N.podeEmitir(f, ambiente) && !problemas.length ? `<p>${botao('pedirNfse', `Emitir a NFS-e (${N.nomeDoAmbiente(ambiente)})`, { id: f.id }, '')}</p>` : ''}</div>
     ${dados ? `<div class="cartao"><h2>Prévia da nota</h2><table>
       ${linha('Empresa (prestador)', `${esc(dados.empresa)} · CNPJ ${esc(mascarar('cnpj', dados.cnpj))}${dados.im ? ` · IM ${esc(dados.im)}` : ''}`)}
@@ -133,6 +175,8 @@ function caixaAutorizada(f, n, campo) {
       ${imp.total != null ? linha('Impostos calculados pelo governo', `base ${reais(imp.base || 0)} · CBS ${reais(imp.cbs || 0)} · IBS ${reais((imp.ibs_uf || 0) + (imp.ibs_mun || 0))}`) : ''}
       ${linha('Arquivos', `${n.arquivos ? `guardados na pasta do contador (${esc(Object.values(n.arquivos).join(', '))})` : 'na nuvem'} · ${botao('baixarNfse', 'Baixar o XML', { id: f.id, campo, qual: 'xml' }, 'link-botao')} ${botao('baixarNfse', 'Baixar o PDF', { id: f.id, campo, qual: 'pdf' }, 'link-botao')}`)}
     </table>
+    ${campo === 'nfse' && opera() ? `<p>${botao('enviarNfseEmail', 'Enviar a NFS-e por e-mail', { id: f.id }, 'secundario')}${(() => { const u = ultimoEnvio('nfse_envio', { contrato: (buscar('cobrancas', f.origem_id) || {}).contrato_id, fatura: f.id }); return u ? ` <span class="suave">${u.como === 'enviado' ? 'enviado' : 'aberto'} em ${dataBr(u.data)}</span>` : ''; })()}
+      <span class="suave">Vai com o PDF da nota e o link de consulta do governo.</span></p>` : ''}
     ${ligada && campo === N.campoNfse(N.ambienteEmUso()) ? `<details><summary class="link-botao">Cancelar a NFS-e</summary>
       <form data-form="cancelarNfse" data-id="${f.id}" class="acoes" style="margin-top:8px;flex-wrap:wrap">
         <select name="motivo">${N.MOTIVOS_CANCELAMENTO.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join('')}</select>
@@ -141,12 +185,17 @@ function caixaAutorizada(f, n, campo) {
       <p class="suave">O governo só cancela dentro do prazo do município (depois, é preciso pedir à prefeitura). Cancelada, a NF do sistema pode ser cancelada ou corrigida e a NFS-e pedida de novo.</p></details>` : ''}`;
 }
 
-function telaDaFila() {
+function telaDaFila(q = {}) {
   const ambiente = N.ambienteEmUso();
   const campo = N.campoNfse(ambiente);
   const com = d().faturas.filter((f) => f[campo]).sort((a, b) => b.numero - a.numero).slice(0, 200);
+  // mês das notas (pela data do pagamento): o do endereço (?mes=), senão o mês de hoje
+  const mes = C.competenciaValida(q.mes, C.competenciaDe(C.hojeIso()));
+  const empresasDoPc = [...new Set(d().faturas.filter((f) => f.situacao === 'Emitida').map((f) => f.emitente_id))].map((id) => buscar('emitentes', id));
   return `<div class="cabecalho"><h1>NFS-e nacional</h1><div class="acoes">${link('#/faturas', '← NFs')}</div></div>
     ${caixaLigada(ambiente)}
+    ${caixaDoPc(empresasDoPc)}
+    ${caixaDoMes(mes, ambiente)}
     <div class="cartao"><h2>Notas pedidas (${N.nomeDoAmbiente(ambiente)})</h2>
       ${com.some(emAndamento) && regra('nfse_nacional') && E.nuvem ? `<p data-nfse-pendente>${botao('conferirNfse', 'Conferir as respostas do governo')}</p>` : ''}
       ${com.length ? `<table><tr><th>NF</th><th>Empresa</th><th>Cliente</th><th class="n">Valor</th><th>NFS-e</th><th></th></tr>
@@ -200,7 +249,10 @@ async function guardarNaPasta(f, nome, xml, pdf) {
 export async function conferirRespostas({ silencioso = false } = {}) {
   const pendentes = d().faturas.filter(emAndamento);
   if (!pendentes.length) return 0;
-  const { pedidos = [] } = await pedirJson('nfse');
+  // só os pedidos destas NFs, inteiros (a lista da fila traz só o resumo de cada um: pacote 100mil, melhoria 42)
+  const ids = [...new Set(pendentes.flatMap((f) => ['nfse', 'nfse_teste'].map((k) => f[k] && (f[k].situacao === 'cancelando' ? f[k].cancelar_pedido_id : f[k].pedido_id)).filter(Boolean)))];
+  if (!ids.length) return 0;
+  const { pedidos = [] } = await pedirJson(`nfse?ids=${ids.map(encodeURIComponent).join(',')}`);
   const porId = new Map(pedidos.map((p) => [p.id, p]));
   let mudou = 0;
   for (const f of pendentes) {
@@ -294,6 +346,32 @@ async function mandarPedido(f, campo, corpo) {
   throw new C.ErroUsuario(dados.erro || `A nuvem recusou (erro ${r.status}).`);
 }
 
+/**
+ * Pede a NFS-e de uma NF (sem perguntar): o número é gasto antes de ir à fila (nunca se repete, nem se a internet cair no meio)
+ * e sai dentro da gravação, do mais novo: na nuvem é um contador, e se outro aparelho usou o número a gravação é refeita com o
+ * seguinte. Devolve 'ok', 'ligado' ou 'incerto' (mandarPedido); erro do cadastro ou da nuvem: exceção.
+ */
+async function pedirUma(f, ambiente) {
+  const campo = N.campoNfse(ambiente);
+  const e = buscar('emitentes', f.emitente_id);
+  const pedidoEm = new Date().toISOString();
+  const pedidoId = novoIdPedido();
+  let dados = null;
+  await alterar((db) => {
+    const fa = R.buscar(db, 'faturas', f.id);
+    if (!fa || !N.podeEmitir(fa, ambiente)) throw new C.ErroUsuario('Esta NF já tem NFS-e pedida ou autorizada (talvez em outro aparelho).');
+    const ea = R.buscar(db, 'emitentes', fa.emitente_id);
+    const serie = N.serieDa(ea);
+    const numero = N.proximoNumeroDps(db, ea.id, ambiente, serie);
+    const r = N.dadosDaNfse(db, fa, { ambiente, numero });
+    if (r.problemas.length) throw new C.ErroUsuario(r.problemas.join(' '));
+    dados = r.dados;
+    N.guardarNumeroDps(db, ea.id, ambiente, serie, numero);
+    R.atualizar(db, 'faturas', fa.id, { [campo]: { situacao: 'preparada', ambiente, serie, numero_dps: numero, id_dps: dados.id, pedido_id: pedidoId, pedido_em: pedidoEm, pedido_por: login() } }, login(), `NFS-e da NF nº ${R.numeroFatura(fa.numero)} pedida (${N.nomeDoAmbiente(ambiente)})`);
+  });
+  return mandarPedido(f, campo, { id: pedidoId, tipo: 'emitir', ambiente, cnpj: dados.cnpj, fatura_id: f.id, titulo: `NF ${dados.nf} · ${sigla(e)} · ${dados.toma.nome}`, xml: N.xmlDaDps(dados), id_dps: dados.id });
+}
+
 function conferirLigada() {
   if (!regra('nfse_nacional')) throw new C.ErroUsuario('A emissão da NFS-e nacional está desligada (Sistema → Regras do sistema).');
   if (!opera()) throw new C.ErroUsuario('Só operador ou administrador emite a NFS-e.');
@@ -303,35 +381,75 @@ export const ACOES_NFSE = {
   async pedirNfse({ id }) {
     conferirLigada();
     const ambiente = N.ambienteEmUso();
-    const campo = N.campoNfse(ambiente);
     const f = buscar('faturas', id);
     if (!f || !N.podeEmitir(f, ambiente)) throw new C.ErroUsuario('Esta NF já tem NFS-e pedida ou autorizada.');
     const e = buscar('emitentes', f.emitente_id);
     const previa = N.dadosDaNfse(d(), f, { ambiente });
     if (previa.problemas.length) throw new C.ErroUsuario(previa.problemas.join(' '));
     if (!await confirmar(`Emitir a NFS-e de ${reais(previa.dados.vServ)} da ${e.nome} para ${previa.dados.toma.nome}? ${ambiente === 'producao' ? 'É a nota de verdade: vai para o governo e o inquilino pode consultá-la.' : 'É o teste do governo: a nota não vale.'}`, { titulo: 'NFS-e nacional', sim: 'Emitir' })) return;
-    // o número é gasto antes de ir à fila (nunca se repete, nem se a internet cair no meio) e sai dentro da gravação, do mais novo:
-    // na nuvem é um contador, e se outro aparelho usou o número a gravação é refeita com o seguinte
-    const pedidoEm = new Date().toISOString();
-    const pedidoId = novoIdPedido();
-    let dados = null;
-    await alterar((db) => {
-      const fa = R.buscar(db, 'faturas', f.id);
-      if (!fa || !N.podeEmitir(fa, ambiente)) throw new C.ErroUsuario('Esta NF já tem NFS-e pedida ou autorizada (talvez em outro aparelho).');
-      const ea = R.buscar(db, 'emitentes', fa.emitente_id);
-      const serie = N.serieDa(ea);
-      const numero = N.proximoNumeroDps(db, ea.id, ambiente, serie);
-      const r = N.dadosDaNfse(db, fa, { ambiente, numero });
-      if (r.problemas.length) throw new C.ErroUsuario(r.problemas.join(' '));
-      dados = r.dados;
-      N.guardarNumeroDps(db, ea.id, ambiente, serie, numero);
-      R.atualizar(db, 'faturas', fa.id, { [campo]: { situacao: 'preparada', ambiente, serie, numero_dps: numero, id_dps: dados.id, pedido_id: pedidoId, pedido_em: pedidoEm, pedido_por: login() } }, login(), `NFS-e da NF nº ${R.numeroFatura(fa.numero)} pedida (${N.nomeDoAmbiente(ambiente)})`);
-    });
-    const r = await mandarPedido(f, campo, { id: pedidoId, tipo: 'emitir', ambiente, cnpj: dados.cnpj, fatura_id: f.id, titulo: `NF ${dados.nf} · ${sigla(e)} · ${dados.toma.nome}`, xml: N.xmlDaDps(dados), id_dps: dados.id });
+    const r = await pedirUma(f, ambiente);
     if (r === 'ok') aviso('NFS-e na fila: o programa do PC manda ao governo em até 1 minuto (o computador com o certificado precisa estar ligado).', 'ok');
     else if (r === 'ligado') { aviso('Esta NF já tinha um pedido na fila da nuvem: a NF passou a acompanhar esse pedido (nenhuma nota nova).', 'aviso'); await conferirRespostas({ silencioso: true }); }
     else aviso('A nuvem não confirmou o pedido: o sistema confere sozinho se ele chegou. Não peça de novo.', 'aviso');
     await mostrar();
+  },
+  /**
+   * "Emitir as NFS-e do mês" (pacote 100mil, melhoria 44): as NFs prontas do mês, uma confirmação só; as que têm problema no
+   * cadastro ficam de fora (a tela mostra o motivo). Uma nota por vez, cada uma com o seu número (o mesmo caminho de "Emitir").
+   */
+  async emitirNfseDoMes({ mes }) {
+    conferirLigada();
+    const ambiente = N.ambienteEmUso();
+    const m = C.competenciaValida(mes, '');
+    if (!m) return;
+    const { prontas, comProblema } = N.nfsDoMes(d(), m, ambiente);
+    if (!prontas.length) throw new C.ErroUsuario('Nenhuma NF pronta para emitir neste mês.');
+    const total = prontas.reduce((t, x) => t + x.f.valor, 0);
+    if (!await confirmar(`Emitir ${C.plural(prontas.length, 'NFS-e', 'NFS-e')} das NFs pagas em ${C.compBr(m)}, ${reais(total)} no total?${comProblema.length ? ` ${C.plural(comProblema.length, 'NF fica', 'NFs ficam')} de fora por falta de dados no cadastro (veja a lista na tela).` : ''} ${ambiente === 'producao' ? 'São notas de verdade: vão para o governo.' : 'É o teste do governo: as notas não valem.'}`, { titulo: 'NFS-e do mês', sim: 'Emitir todas', forte: ambiente === 'producao' })) return;
+    const conta = { ok: 0, ligado: 0, incerto: 0, erro: [] };
+    for (const { f } of prontas) {
+      try { conta[await pedirUma(f, ambiente)] += 1; } catch (err) { conta.erro.push(`NF ${R.numeroFatura(f.numero)}: ${err.message}`); }
+    }
+    const partes = [`${C.plural(conta.ok, 'nota foi', 'notas foram')} para a fila`];
+    if (conta.ligado) partes.push(`${conta.ligado} já tinha(m) pedido na fila`);
+    if (conta.incerto) partes.push(`${conta.incerto} sem confirmação da nuvem (o sistema confere sozinho: não peça de novo)`);
+    if (conta.erro.length) partes.push(`${conta.erro.length} não foi(ram): ${conta.erro.slice(0, 5).join('; ')}`);
+    aviso(`${partes.join('; ')}. O programa do PC manda ao governo em até 1 minuto por nota.`, conta.erro.length || conta.incerto ? 'aviso' : 'ok');
+    await mostrar();
+  },
+  /**
+   * Fechamento do mês para o contador (pacote 100mil, melhoria 53): um .zip com o XML de cada NFS-e autorizada ou cancelada da
+   * empresa no mês (pela data do pagamento) e a planilha com o imposto do governo ao lado da estimativa. O XML vem da fila da
+   * nuvem (guardada 120 dias); depois disso, a planilha diz que ele está na pasta do contador.
+   */
+  async baixarFechamentoNfse({ mes, empresa }) {
+    const m = C.competenciaValida(mes, '');
+    const e = buscar('emitentes', empresa);
+    if (!m || !e) return;
+    const ambiente = N.ambienteEmUso();
+    const campo = N.campoNfse(ambiente);
+    const nfs = d().faturas.filter((f) => f.emitente_id === e.id && String(f.emissao || '').slice(0, 7) === m && f[campo] && ['autorizada', 'cancelada'].includes(f[campo].situacao))
+      .sort((a, b) => a.numero - b.numero);
+    if (!nfs.length) throw new C.ErroUsuario(`Nenhuma NFS-e autorizada ou cancelada da ${e.nome} em ${C.compBr(m)}.`);
+    const JSZip = await jsZip();
+    const zip = new JSZip();
+    const linhas = [];
+    for (const f of nfs) {
+      const n = f[campo];
+      const est = (N.dadosDaNfse(d(), f, { ambiente, numero: n.numero_dps }).dados || {}).estimativa || {};
+      const imp = n.impostos || {};
+      const nome = `${ambiente === 'producao' ? '' : 'TESTE '}NFSe ${n.numero || ''} NF ${R.numeroFatura(f.numero)}`;
+      let xml = 'na pasta do contador (a fila da nuvem guarda 120 dias)';
+      try { zip.file(S.limparNome(`${nome}.xml`), await baixarDaFila(n.pedido_id, 'nfse.xml')); xml = `${nome}.xml`; } catch { /* fora da fila: fica o aviso na planilha */ }
+      if (n.situacao === 'cancelada' && n.cancelar_pedido_id) {
+        try { zip.file(S.limparNome(`${nome} CANCELAMENTO.xml`), await baixarDaFila(n.cancelar_pedido_id, 'nfse.xml')); xml += ` e ${nome} CANCELAMENTO.xml`; } catch { /* idem */ }
+      }
+      linhas.push({ nf: R.numeroFatura(f.numero), numero: n.numero, chave: n.chave, situacao: n.situacao === 'cancelada' ? 'cancelada' : 'autorizada', data: dataBr(f.emissao), inquilino: f.tomador_nome,
+        valor: f.valor, base: imp.base ?? null, cbs: imp.cbs ?? null, ibs: imp.ibs_uf == null && imp.ibs_mun == null ? null : (imp.ibs_uf || 0) + (imp.ibs_mun || 0),
+        est_base: est.base ?? null, est_cbs: est.cbs ?? null, est_ibs: est.ibs_uf == null ? null : (est.ibs_uf || 0) + (est.ibs_mun || 0), xml });
+    }
+    zip.file(S.limparNome(`Impostos ${sigla(e)} ${m}.csv`), N.planilhaDoFechamento(linhas));
+    baixar(await zip.generateAsync({ type: 'blob' }), S.limparNome(`NFS-e ${sigla(e)} ${m}.zip`));
   },
   async conferirNfse() {
     await conferirRespostas();
