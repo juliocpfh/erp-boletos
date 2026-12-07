@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-0DtrLdUT4mm4SlQ+I4NbYx2RUxvxsPD/705r/M/Gj+0=' 'sha256-u45PTlFy/LB/YUOGd4ld/cj0FyO0bevzanPqSu8Ijag='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-0DtrLdUT4mm4SlQ+I4NbYx2RUxvxsPD/705r/M/Gj+0=' 'sha256-yib3c3uRmlxkMc5FwkEg9XRVgg7GCjChSldEGOoS+zQ='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="referrer" content="no-referrer">
-<meta name="fontes" content="b50f29f4d83f031c">
+<meta name="fontes" content="64aaa50f60c2ad3a">
 <title>Administração de Imóveis</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>">
 <style>:root {
@@ -7149,6 +7149,7 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     marcarArquivoFisico: () => marcarArquivoFisico,
     marcarCartaEnviada: () => marcarCartaEnviada,
     marcarCondominioConferido: () => marcarCondominioConferido,
+    marcarCondominiosConferidos: () => marcarCondominiosConferidos,
     marcarDevolvidoAMao: () => marcarDevolvidoAMao,
     marcarDocumento: () => marcarDocumento,
     marcarDocumentoPerdido: () => marcarDocumentoPerdido,
@@ -14091,6 +14092,22 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     while (lancados.has(somarMeses(ate, 1))) ate = somarMeses(ate, 1);
     atualizar(d2, "contratos", c.id, { condominio_conferido_ate: ate }, usuario, `${c.inquilino_nome}: condomínio de ${compBr(mes)} conferido`);
     return true;
+  }
+  function marcarCondominiosConferidos(d2, contratoIds, mes, usuario, hoje3 = hojeIso()) {
+    const marcados = [];
+    const pulados = [];
+    for (const id of contratoIds) {
+      const c = buscar(d2, "contratos", id);
+      if (!c || c.condominio_conferido_ate && mes <= c.condominio_conferido_ate) continue;
+      if ((d2.ressarcimentos || []).some((r) => r.contrato_id === c.id && r.competencia_condominio === mes)) continue;
+      const antes = condominioPendenteAntes(c, mes, hoje3);
+      if (antes) {
+        pulados.push({ id: c.id, antes });
+        continue;
+      }
+      if (marcarCondominioConferido(d2, c.id, mes, usuario, hoje3)) marcados.push(c.id);
+    }
+    return { marcados, pulados };
   }
   function etapasFechamento(d2, mes, hoje3 = hojeIso(), { pendentes = null } = {}) {
     const comp = somarMeses(mes, -1);
@@ -32015,8 +32032,8 @@ ${whatsapp}`) };
     }
     const sel = form.querySelector("[data-modelo-mensagem]");
     const modelos = sel ? JSON.parse(sel.dataset.modelos || "[]") : [];
+    let antes = sel ? sel.value : "";
     if (sel) {
-      let antes = sel.value;
       sel.addEventListener("change", async () => {
         const m = modelos.find((x) => x.valor === sel.value);
         if (!m || sel.value === antes) return;
@@ -32073,7 +32090,21 @@ ${whatsapp}`) };
         if (!r) return;
         const nome = String((r.nome || [])[0] || "").trim();
         if (!nome) throw new ErroUsuario("Dê um nome ao modelo.");
-        await alterar((db) => inserir(db, "modelos_mensagem", { nome, assunto: dados.assunto.trim(), texto: dados.texto.trim(), whatsapp: dados.whatsapp.trim() }, login(), `Modelo de mensagem "${nome}" salvo`));
+        const novo = { nome, assunto: dados.assunto.trim(), texto: dados.texto.trim(), whatsapp: dados.whatsapp.trim() };
+        let id = null;
+        await alterar((db) => {
+          id = inserir(db, "modelos_mensagem", { ...novo }, login(), `Modelo de mensagem "${nome}" salvo`).id;
+        });
+        if (sel && id) {
+          const m = { valor: `s:${id}`, nome: `${nome} (salvo)`, assunto: novo.assunto, texto: novo.texto, whatsapp: novo.whatsapp };
+          modelos.push(m);
+          const op = document.createElement("option");
+          op.value = m.valor;
+          op.textContent = m.nome;
+          sel.append(op);
+          sel.value = m.valor;
+          antes = sel.value;
+        }
         aviso(`Modelo "${nome}" salvo. Aparece em "Começar de um modelo" e em Comunicações → Modelos.`);
       } catch (e) {
         erro(e);
@@ -40323,7 +40354,7 @@ ${ROTEIROS[comodo].map((x) => `- ${x}: `).join("\n")}
       aviso(`Não consegui renomear a pasta "${antigo}" para "${novo}": ${e.message}`, "aviso");
     }
   }
-  var ENDERECO_ANTIGO, naoEncontrado, memoria, botao, link, etiqueta, situacao, item, opera, taxasDaPoupanca, PARTES_ADIADAS, parteAdiada, SO_ADMIN_NUMERACAO, d, indicesPorId, buscar2, ordenar, competenciaPadrao, endereco, textoValor, ultimos, SUB_DOCS, SUB_DOCS_ANTIGA, SUB_INQUILINOS, SUB_ANUNCIO, ehMatricula, SUBPASTAS, PASTA_CONTADOR, decodificarIdContador2, pastaContador2, SUB_SEGURO, PASTA_SEM_IMOVEL, PASTA_FICHAS2, nomePastaFicha, idGuiasDoAno, SUB_ASSINADOS, SUB_ADITIVOS, SUB_ADITIVOS_ANTIGA, escopoDoContrato, SUB_DO_ESCOPO, vinculoDoEscopo, SELETOR_FORMULARIO, formularioAberto, TEMPO_DE_RESPOSTA, avisoQuitacaoSemInternet, herancasFeitas, nomesAcertados, anexosEmUso, limpezaFeita, pastasComArquivos, documentosDeFichasConferidos, arquivosFaltando, arquivoSumiu, arquivosConferidos, motivoDisco, pastasOrganizadas, extensao, semAcentoArquivo, SEM_ACENTO, classeEstilo, classeAlerta, linkAlerta, nomeAlerta, alertaAdiado, botaoDesligarAlerta, alertaDesligado, alertasGuardados, fechamentoGuardado, etapasAtrasadasDaTela, gruposDeAlertas, MOSTRAR_ALERTAS, alertasAbertos, caixaHistorico, ACEITA_ANEXOS, urls2;
+  var ENDERECO_ANTIGO, naoEncontrado, memoria, botao, link, etiqueta, situacao, item, opera, taxasDaPoupanca, PARTES_ADIADAS, parteAdiada, SO_ADMIN_NUMERACAO, d, indicesPorId, buscar2, ordenar, competenciaPadrao, endereco, textoValor, ultimos, SUB_DOCS, SUB_DOCS_ANTIGA, SUB_INQUILINOS, SUB_ANUNCIO, ehMatricula, SUBPASTAS, PASTA_CONTADOR, decodificarIdContador2, pastaContador2, SUB_SEGURO, PASTA_SEM_IMOVEL, PASTA_FICHAS2, nomePastaFicha, idGuiasDoAno, SUB_ASSINADOS, SUB_ADITIVOS, SUB_ADITIVOS_ANTIGA, escopoDoContrato, SUB_DO_ESCOPO, vinculoDoEscopo, SELETOR_FORMULARIO, formularioAberto, TEMPO_DE_RESPOSTA, avisoQuitacaoSemInternet, herancasFeitas, nomesAcertados, anexosEmUso, limpezaFeita, pastasComArquivos, documentosDeFichasConferidos, arquivosFaltando, arquivoSumiu, arquivosConferidos, motivoDisco, pastasOrganizadas, extensao, semAcentoArquivo, SEM_ACENTO, classeEstilo, classeAlerta, linkAlerta, nomeAlerta, alertaAdiado, botaoDesligarAlerta, botoesAdiarAlerta, alertaDesligado, alertasGuardados, fechamentoGuardado, etapasAtrasadasDaTela, gruposDeAlertas, MOSTRAR_ALERTAS, alertasAbertos, caixaHistorico, ACEITA_ANEXOS, urls2;
   var init_comum = __esm({
     "docs/js/telas/comum.js"() {
       init_app();
@@ -40463,6 +40494,7 @@ ${ROTEIROS[comodo].map((x) => `- ${x}: `).join("\n")}
         "secundario mini",
         `Desligar o alerta "${a.tipo}" de ${[a.imovel, a.inquilino].filter(Boolean).join(" · ")}? O sistema deixa de avisar sobre isso ${a.contrato_id ? "para este inquilino" : "neste imóvel"} até alguém religar (em "Alertas desligados", no fim dos alertas do Painel${a.contrato_id ? ", ou na página do inquilino" : ""}).`
       ) : "";
+      botoesAdiarAlerta = (a) => opera() ? `<span class="adiar-alerta nw">${botao("adiarAlerta", `Adiar ${DIAS_ADIAR_ALERTA} dias`, { chave: a.chave, modo: "adiado", tipo: a.tipo }, "secundario mini")} ${botao("adiarAlerta", "Já estou cuidando", { chave: a.chave, modo: "cuidando", tipo: a.tipo }, "secundario mini")} ${botaoDesligarAlerta(a)}</span>` : "";
       alertaDesligado = (x, comNome = true) => `<div class="alerta cor-cinza com-adiar"><span>${comNome ? `<a href="${x.link}">${esc(x.nome)}</a>: ` : ""}<b>${esc(x.tipo)}</b> <span class="suave">· desligado por ${esc(x.quem)} em ${dataBr(x.em)}</span>${x.pendentes ? ` ${etiqueta("teria aviso hoje", "aviso")}` : ""}</span> ${opera() ? botao("religarAlerta", "Religar", { id: x.id }, "secundario mini") : ""}</div>`;
       alertasGuardados = null;
       fechamentoGuardado = null;
@@ -43900,10 +43932,13 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
         <td class="nw">${x.c.prazo_tipo === "Indeterminado" ? `${x.c.data_entrada || x.c.vigencia_inicio ? `${dataBr(x.c.data_entrada || x.c.vigencia_inicio)} · ` : ""}${etiqueta("indeterminado", "aviso")}` : `${dataBr(x.c.data_entrada || x.c.vigencia_inicio)} a ${dataBr(x.c.vigencia_fim)}`}</td><td class="n nw">${reais(aluguelAtual(d(), x.c))}</td>
         <td class="nw">${esc(x.c.garantia_tipo || "-")}${valorGarantia(d(), x.c) ? ` ${reais(valorGarantia(d(), x.c))}` : ""}</td></tr>`).join("") || `<tr><td colspan="6">${semAtivos()}</td></tr>`}</table>
       <p class="suave">O inquilino deixa de ser ativo (e de gerar boleto) pela saída: na página dele, "Saída do inquilino".</p></div>
-    <div class="cartao rolagem"><h2>Inativos e histórico de quem saiu (${anteriores.length})</h2><table><tr><th>Imóvel</th><th>Inquilino</th><th>Situação</th><th>Entrada</th><th>Saída</th><th class="n">Garantia corrigida</th><th class="n">Débitos</th><th class="n">Saldo</th></tr>
+    ${(() => {
+      const aberta = anteriores.length <= INATIVOS_ABERTOS_ATE || !!busca;
+      return `<details class="cartao rolagem" id="inativos"${aberta ? " open" : ""}><summary><h2 style="display:inline">Inativos e histórico de quem saiu (${anteriores.length})</h2>${aberta ? "" : ' <span class="suave">· clique para ver</span>'}</summary>`;
+    })()}<table><tr><th>Imóvel</th><th>Inquilino</th><th>Situação</th><th>Entrada</th><th>Saída</th><th class="n">Garantia corrigida</th><th class="n">Débitos</th><th class="n">Saldo</th></tr>
       ${anteriores.map((x) => `<tr><td>${imovel(x)}</td><td>${nome(x)}</td><td class="nw">${situacao2(x.c) || "-"}</td><td class="nw">${dataBr(x.c.data_entrada)}</td><td class="nw">${dataBr(x.c.data_saida)}</td>
         ${x.e ? `<td class="n">${reais(x.e.garantia_corrigida)}</td><td class="n">${reais(x.e.debitos)}</td><td class="n"><b>${reais(x.e.saldo)}</b></td>` : `<td colspan="3" class="suave">${fimDeVinculo(d(), x.c) ? `contrato continua com ${esc(continuadoPor(d(), x.c).inquilino_nome)}` : opera() && x.c.data_saida ? link(`#/novo/encerramentos?contrato=${x.c.id}`, "Fazer cálculo final") : x.c.data_saida ? "sem cálculo final" : "-"}</td>`}
-</tr>`).join("") || '<tr><td colspan="8" class="suave">Nenhum inquilino inativo.</td></tr>'}</table></div>`;
+</tr>`).join("") || '<tr><td colspan="8" class="suave">Nenhum inquilino inativo.</td></tr>'}</table></details>`;
   }
   function telaIptu(ano) {
     const hoje3 = hojeIso();
@@ -44073,7 +44108,7 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
         ${porDia.get(dia).map(itemDaAgenda).join("")}</div>`).join("") || '<p class="suave">Nada nesta semana.</p>'}</details>`;
     }).join("")}</div>`;
   }
-  var TIPOS_BUSCA, SITUACOES_SOLICITACAO;
+  var TIPOS_BUSCA, SITUACOES_SOLICITACAO, INATIVOS_ABERTOS_ATE;
   var init_consultas = __esm({
     "docs/js/telas/consultas.js"() {
       init_app();
@@ -44092,6 +44127,7 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
         { nome: "Concluída", simbolo: "✅", texto: "concluídas", chave: "concluida" },
         { nome: "Não atendida", simbolo: "❌", texto: "não atendidas", chave: "nao_atendida" }
       ];
+      INATIVOS_ABERTOS_ATE = 10;
     }
   });
 
@@ -44169,10 +44205,10 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
     return `<p class="suave"><a href="#/">← Painel</a></p><h1>Pendências <span class="suave">(${total})</span></h1>
     <p class="suave">Tudo o que espera uma ação, num lugar só: os alertas em vigor, as etapas do fechamento do mês ainda não feitas e os cadastros incompletos.</p>
     <div class="cartao" id="alertas"><h2>Alertas <span class="suave">(${ativos.length}${adiados2.length ? ` em vigor, ${adiados2.length} adiado(s)` : ""})</span></h2>
-      ${gruposDeAlertas(ativos).map(([tipo, l]) => caixaPendencias(tipo, l.length, l.map((a) => `<div class="${classeAlerta(a)}">${nomeAlerta(a)}</div>`).join(""), l.length <= ABERTA_ATE)).join("") || '<p class="suave">Nenhum alerta em vigor.</p>'}
+      ${gruposDeAlertas(ativos).map(([tipo, l]) => caixaPendencias(tipo, l.length, l.map((a) => `<div class="${classeAlerta(a)} com-adiar">${nomeAlerta(a)} ${botoesAdiarAlerta(a)}</div>`).join(""), l.length <= ABERTA_ATE)).join("") || '<p class="suave">Nenhum alerta em vigor.</p>'}
       ${adiados2.length ? caixaPendencias("Adiados ou em cuidado", adiados2.length, adiados2.map((a) => alertaAdiado(a, hoje3)).join(""), false) : ""}
       ${desligados.length ? caixaPendencias("Desligados", desligados.length, desligados.map((x) => alertaDesligado(x)).join(""), false) : ""}
-      <p class="suave">Para adiar um alerta ou marcar que está cuidando, use os botões dele no Painel ("Já estou cuidando" esconde só hoje: amanhã ele volta). "Desligar" deixa de avisar aquele inquilino ou imóvel até alguém religar.</p></div>
+      <p class="suave">"Adiar ${DIAS_ADIAR_ALERTA} dias" esconde o alerta por uma semana; "Já estou cuidando" esconde só hoje (amanhã ele volta). "Desligar" deixa de avisar aquele inquilino ou imóvel até alguém religar.</p></div>
     <div class="cartao" id="fechamento"><h2>Fechamento do mês <span class="suave">(${etapas.length})</span></h2>
       ${etapas.map((e) => `<div class="alerta aviso"><a href="#/fechamento?mes=${e.mes}">${esc(e.titulo.split(/ \(|, a partir/)[0])}</a>${e.mes !== mesAtual ? ` <span class="suave">(de ${compBr(e.mes)})</span>` : ""}${e.pendentes ? ` <span class="suave">· ${e.pendentes} pendente(s)</span>` : ""}</div>`).join("") || `<p class="suave">As etapas liberadas de ${compBr(mesAtual)} estão feitas.</p>`}</div>
     <h2 id="cadastros">Cadastros incompletos <span class="suave">(${lista3.length})</span></h2>
@@ -44329,11 +44365,11 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
       const ja = doMes.filter((x) => x.tipo === tipo).reduce((t, x) => t + x.valor, 0);
       const doInquilino = permitidas.motivo !== "vago" && permitidas.motivo !== "alugou" && !permitidas.tipos.includes(tipo);
       return `<tr><td><b>${esc(tipo)}</b><input type="hidden" name="tipo_${n}" value="${esc(tipo)}">${doInquilino ? '<br><span class="suave">pelo contrato, do inquilino</span>' : ""}</td>
-      <td><input name="valor_${n}" data-dinheiro inputmode="decimal" placeholder="${u ? dinheiroTexto(u.valor) : "0,00"}" style="width:130px"></td>
+      <td><input name="valor_${n}" data-dinheiro inputmode="decimal" placeholder="0,00"${u ? ` data-ultimo="${dinheiroTexto(u.valor)}"` : ""} style="width:130px"></td>
       <td><input type="date" name="venc_${n}" style="width:auto"></td>
       <td class="nw"><input type="date" name="data_${n}" value="${hoje3}" style="width:auto">${atalhosData()}</td>
       <td><input name="obs_${n}" placeholder="${tipo === "Outra" ? "qual conta? (ex.: taxa de lixo)" : "opcional"}"></td>
-      <td class="suave nw">${u ? `último: ${reais(u.valor)} (${compBr(u.competencia)})` : ""}${ja ? `<br><b>já lançado neste mês: ${reais(ja)}</b>` : ""}</td></tr>`;
+      <td class="suave nw">${u ? `último: ${reais(u.valor)} (${compBr(u.competencia)})${u.valor ? ` ${botao("usarValorConta", `usar ${reais(u.valor)}`, { n }, "secundario mini")}` : ""}` : ""}${ja ? `<br><b>já lançado neste mês: ${reais(ja)}</b>` : ""}</td></tr>`;
     };
     return `<p class="suave"><a href="#/resultados">← Financeiro</a> · <a href="#/imovel/${i.id}">${esc(i.nome)}</a></p>
     <h1>Contas pagas por nós · ${esc(i.nome)}</h1>
@@ -44673,6 +44709,9 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
     const partes = participacoesDo(d(), i.id);
     const soma = partes.reduce((s, p2) => s + p2.percentual, 0);
     const emitentes = d().emitentes.filter((e) => e.ativo);
+    const falta = Math.round((100 - soma) * 100) / 100;
+    const sugerido = String(falta > 0 ? falta : 100).replace(".", ",");
+    const proxima = (emitentes.find((e) => !partes.some((p2) => p2.emitente_id === e.id)) || {}).id;
     return `<div class="cartao" id="empresas"><h2>Empresas que emitem a NF</h2>
     <table><tr><th>Empresa</th><th class="n">Percentual</th><th></th></tr>
     ${partes.map((p2) => {
@@ -44682,8 +44721,8 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
     ${partes.length ? `<tr class="total"><td>Total</td><td class="n">${pct(soma)}</td><td></td></tr>` : ""}</table>
     ${partes.length && Math.abs(soma - 100) > 1e-9 ? '<div class="alerta perigo">Os percentuais precisam somar 100%.</div>' : ""}
     ${opera() ? emitentes.length ? `<form data-form="participacao" data-imovel="${i.id}" class="acoes" style="margin-top:10px">
-      <select name="emitente_id" style="max-width:300px">${emitentes.map((e) => `<option value="${e.id}">${esc(e.nome)}</option>`).join("")}</select>
-      <input name="percentual" value="50" style="width:90px" inputmode="decimal"> % <button class="pequeno">Adicionar / alterar</button></form>` : '<p class="suave">Cadastre as empresas em <a href="#/empresas">Empresas</a>.</p>' : ""}</div>`;
+      <select name="emitente_id" style="max-width:300px">${emitentes.map((e) => `<option value="${e.id}"${e.id === proxima ? " selected" : ""}>${esc(e.nome)}</option>`).join("")}</select>
+      <input name="percentual" value="${sugerido}" style="width:90px" inputmode="decimal"> % <button class="pequeno">Adicionar / alterar</button></form>` : '<p class="suave">Cadastre as empresas em <a href="#/empresas">Empresas</a>.</p>' : ""}</div>`;
   }
   function tabelaIptu(p2) {
     const ps = parcelasIptu(d(), p2);
@@ -44839,7 +44878,9 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
       corpo = [...predios].map(([predio, ls]) => {
         const adm = [...new Set(ls.map((x) => x.i && x.i.administradora_nome).filter(Boolean))].join(", ");
         const falta = ls.filter((x) => !x.conferido).length;
-        return `<div class="cartao rolagem"><div class="cabecalho"><h2>${esc(predio)}</h2>${falta ? etiqueta(`${falta} a conferir`, "aviso") : etiqueta("conferido", "ok")}</div>
+        const prontos = ls.filter((x) => !x.conferido && !x.faltaAntes && !x.antesDaEntrada);
+        const todos = opera() && prontos.length > 1 ? botao("condominioConferidoPredio", `Conferido: sem taxa para ${plural(prontos.length, "inquilino", "inquilinos")}`, { ids: prontos.map((x) => x.c.id).join(","), mes, predio }, "secundario pequeno") : "";
+        return `<div class="cartao rolagem"><div class="cabecalho"><h2>${esc(predio)}</h2>${falta ? etiqueta(`${falta} a conferir`, "aviso") : etiqueta("conferido", "ok")}${todos ? ` <span class="acoes">${todos}</span>` : ""}</div>
         ${adm ? `<p class="suave">Administradora do condomínio: ${esc(adm)}</p>` : ""}
         <table>${cabeca("Imóvel / inquilino")}${ls.map((x) => linhaInquilino(x, true)).join("")}</table></div>`;
       }).join("");
@@ -46182,8 +46223,16 @@ ${MODELO_COMODOS[comodo].join("\n")}
         repetirContas() {
           const form = document.querySelector("form[data-form=lancarContas]");
           form.querySelectorAll("input[name^=valor_]").forEach((el) => {
-            if (!el.value && el.placeholder && el.placeholder !== "0,00") el.value = el.placeholder;
+            if (!el.value && el.dataset.ultimo) el.value = el.dataset.ultimo;
           });
+        },
+        /** Contas do imóvel: "usar R$ 187,40" põe o último valor daquela conta no campo (07/12/2026; antes era só o texto cinza). */
+        usarValorConta({ n }) {
+          const el = document.querySelector(`form[data-form=lancarContas] input[name="valor_${Number(n)}"]`);
+          if (!el || !el.dataset.ultimo) return;
+          el.value = el.dataset.ultimo;
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+          el.focus();
         },
         async etapaFechamento({ mes, etapa, feito }) {
           await alterar((db) => marcarEtapaFechamento(db, mes, etapa, feito === "1", login()));
@@ -46206,6 +46255,23 @@ ${MODELO_COMODOS[comodo].join("\n")}
             if (antes) throw new ErroUsuario(`Nada foi marcado: antes do condomínio de ${compBr(mes)}, confira o de ${compBr(antes)} (os meses são conferidos em ordem).`);
             marcarCondominioConferido(db, Number(id), mes, login());
           });
+          await mostrar();
+        },
+        async condominioConferidoPredio({ ids, mes, predio }) {
+          const lista3 = String(ids || "").split(",").map(Number).filter(Boolean);
+          const nomes = lista3.map((id) => (buscar2("contratos", id) || {}).inquilino_nome).filter(Boolean);
+          if (!nomes.length) return;
+          if (!await confirmar(
+            `Marcar o condomínio de ${compBr(mes)} como conferido, sem taxa do proprietário, para:
+
+${nomes.join("\n")}`,
+            { titulo: `Conferido: sem taxa${predio ? ` em ${predio}` : ""}`, sim: "Marcar conferido" }
+          )) return;
+          let r;
+          await alterar((db) => {
+            r = marcarCondominiosConferidos(db, lista3, mes, login());
+          });
+          aviso(`${plural(r.marcados.length, "inquilino marcado", "inquilinos marcados")} como conferido${r.pulados.length ? `; ${r.pulados.length} ficou de fora (falta conferir um mês antes)` : ""}.`);
           await mostrar();
         },
         async estilosAlertasPadrao() {
@@ -48265,6 +48331,12 @@ Numerar mesmo assim? Eles receberão os próximos números, com a data do própr
   });
 
   // docs/js/telas/envios.js
+  function resultadoUnico(texto3, banco = d()) {
+    const t = String(texto3 || "").trim();
+    if (!t) return null;
+    const itens = buscarGlobal(banco, t).flatMap((g) => g.itens);
+    return itens.length === 1 && /^#\//.test(itens[0].link) ? itens[0].link : null;
+  }
   function enderecoDoFormulario(rota, campos) {
     if (!/^[a-z-]+$/.test(String(rota || ""))) throw new Error("Formulário sem a tela de destino (data-ir).");
     const preenchidos2 = [...campos].map(([k, v]) => [k, String(v).trim().slice(0, 100)]).filter(([, v]) => v).map(([k, v]) => {
@@ -49097,7 +49169,14 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
          * Formulário que só leva a outra tela (mês, período, filtro, busca): <form data-form="ir" data-ir="cobrancas">.
          * Os campos preenchidos viram os parâmetros do endereço (enderecoDoFormulario).
          */
-        ir: (form) => ir(enderecoDoFormulario(form.dataset.ir, new FormData(form))),
+        ir(form) {
+          const destino = enderecoDoFormulario(form.dataset.ir, new FormData(form));
+          const unico = form.dataset.ir === "buscar" ? resultadoUnico(new FormData(form).get("q")) : null;
+          if (!unico) return ir(destino);
+          if (location.hash !== destino) history.pushState(null, "", destino);
+          aviso(`Um resultado só para "${String(new FormData(form).get("q")).trim()}": aberto direto. Para ver a busca, use o "voltar" do navegador.`);
+          return ir(unico);
+        },
         async logo(form) {
           const arquivo = new FormData(form).get("arquivo");
           if (!arquivo || !arquivo.size) throw new ErroUsuario("Escolha o arquivo da logo.");
