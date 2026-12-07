@@ -32,10 +32,11 @@ export function linkWhatsapp(tel, { rotulo = 'Copiar e abrir o WhatsApp', classe
   return `<a class="${esc(classe)}" target="_blank" rel="noopener noreferrer" href="${esc(enderecoWhatsapp(tel, texto))}" data-whatsapp${dado ? ` ${dado}` : ''}>${esc(rotulo)}</a>`;
 }
 
-// o aviso no clique de qualquer link do WhatsApp (os da peça acima e o de acoes.js, que troca o texto no endereço)
+// o aviso no clique de qualquer link do WhatsApp (os da peça acima, o de acoes.js, que troca o texto no endereço, e o da
+// etiqueta do telefone na página do inquilino, que passa à peça depois da junção com a branch do celular, que mexe na mesma linha)
 if (typeof document !== 'undefined') {
   document.addEventListener('click', (ev) => {
-    const a = ev.target && ev.target.closest ? ev.target.closest('a[data-whatsapp]') : null;
+    const a = ev.target && ev.target.closest ? ev.target.closest('a[data-whatsapp], a[href^="https://wa.me/"]') : null;
     if (!a || a.closest('dialog')?.querySelector('[data-fora-do-horario]')) return;
     const t = textoForaDoHorario();
     if (t) aviso(t, 'aviso');
