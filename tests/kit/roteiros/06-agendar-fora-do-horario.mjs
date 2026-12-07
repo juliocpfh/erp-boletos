@@ -49,6 +49,8 @@ export default [
     async acoes(t) {
       const volta = new Date(t.kit?.INSTANTE || '2026-11-25T15:00:00.000Z');
       await t.pagina.clock.setSystemTime(new Date(SEXTA_NOITE));
+      // o relógio da nuvem local também: senão ela usa a data de hoje e recusa agendar para 28/11/2026, que já passou
+      await t.pagina.evaluate(async (agora) => fetch(`/__relogio?agora=${encodeURIComponent(agora)}`), SEXTA_NOITE);
       try {
         await t.clicar('[data-acao=abrirEmail]');
         await t.esperarTexto('Agora é fora do horário comercial');
@@ -68,6 +70,7 @@ export default [
         await t.abrir('#/envios-agendados');
         await t.esperarTexto('Enviado');
       } finally {
+        await t.pagina.evaluate(async () => fetch('/__relogio')).catch(() => {});
         await t.pagina.clock.setSystemTime(volta);
       }
     },
