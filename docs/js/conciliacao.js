@@ -929,7 +929,7 @@ export function ligarEntradaDoBoleto(d, cobrancaId, contaId, usuario) {
  * boleto já pago com o mesmo valor só ganha a ligação. Valor diferente do previsto devolve { divergente } sem gravar (a tela pede a
  * justificativa). ``opcoes.pagouEmDia``: a escolha do usuário (true/false), no lugar da conta do sistema.
  */
-export function registrarPagamentoDoBanco(d, contaId, p, usuario, { pagouEmDia, valorNf = null, justificativa = '' } = {}) {
+export function registrarPagamentoDoBanco(d, contaId, p, usuario, { pagouEmDia, valorNf = null, justificativa = '', perguntarMenor = false } = {}) {
   const cb = buscar(d, 'cobrancas', p.cobranca_id);
   if (!cb) throw new Error('Boleto não encontrado.');
   const mov = entradaDoRecebimento(d, { conta_id: contaId, valor: p.valor, ids: [p.external_payment_id, p.end_to_end_id, ...identificadoresDoBoleto(cb)] });
@@ -938,7 +938,7 @@ export function registrarPagamentoDoBanco(d, contaId, p, usuario, { pagouEmDia, 
     throw new Error(`Este boleto já está pago (${C.dataBr(cb.data_pagamento)}). Nada foi alterado.`);
   }
   const origem = mov ? mov.id : { amount: p.valor / 100, payment_date: p.data_pagamento, credit_date: p.data_credito, external_payment_id: p.external_payment_id || null, payment_type: p.payment_type || null };
-  return confirmarPagamentoPeloBanco(d, cb.id, origem, usuario, { pagouEmDia: pagouEmDia !== undefined ? pagouEmDia : (p.pagouEmDia || null), pagou: p.data_pagamento || null, valorNf, justificativa });
+  return confirmarPagamentoPeloBanco(d, cb.id, origem, usuario, { pagouEmDia: pagouEmDia !== undefined ? pagouEmDia : (p.pagouEmDia || null), pagou: p.data_pagamento || null, valorNf, justificativa, perguntarMenor });
 }
 
 /** Entradas do extrato que parecem boletos (em aberto, ou já pagos à mão: jaPago): [{ movimentacao_id, cobranca_id, certeza, previsto, pagouEmDia, jaPago }] (sem gravar). */
@@ -991,7 +991,7 @@ export function devidoNoCredito(cb, valor, credito, { pix = false, pagou = null,
   return { emDia, dataPagou, previsto, minimo };
 }
 
-export function confirmarPagamentoPeloBanco(d, cobrancaId, origem, usuario, { pagouEmDia = null, valorNf = null, justificativa = '', pagou: pagouInformado = null, diferencaNoProximo = false } = {}) {
+export function confirmarPagamentoPeloBanco(d, cobrancaId, origem, usuario, { pagouEmDia = null, valorNf = null, justificativa = '', pagou: pagouInformado = null, diferencaNoProximo = false, perguntarMenor = false, aceitarMenor = false } = {}) {
   const cb = buscar(d, 'cobrancas', cobrancaId);
   if (!cb) throw new Error('Boleto não encontrado.');
   if (cb.data_pagamento) throw new Error(`Este boleto já está pago (${C.dataBr(cb.data_pagamento)}). Nada foi alterado.`);
@@ -1005,7 +1005,11 @@ export function confirmarPagamentoPeloBanco(d, cobrancaId, origem, usuario, { pa
   const pagou = mov ? (pagouInformado ? dataDe(pagouInformado) : null) : dataDe(origem.payment_date || origem.credit_date);
   const pix = mov ? ehPix(mov) : ehPix(origem);
   const { emDia, dataPagou, previsto, minimo } = devidoNoCredito(cb, valor, credito, { pix, pagou, pagouEmDia });
-  if (diferencaNoProximo || valor < minimo || ehComplementoCaucao(cb)) conferirValorRecebido(cb, valor, ehComplementoCaucao(cb) ? previsto.valor_devido : minimo, { extrato: !!mov });
+  // valor menor que o devido (pedido do dono, 07/12/2026): com ``perguntarMenor`` nada é gravado e a tela pergunta; confirmado
+  // (``aceitarMenor``), segue o caminho do valor diferente (justificativa obrigatória na página do boleto) e a diferença não é cobrada
+  const menorAceitavel = !diferencaNoProximo && !ehComplementoCaucao(cb) && valor > 0 && valor < minimo;
+  if (menorAceitavel && perguntarMenor && !aceitarMenor) return { menor: true, previsto: previsto.valor_devido, recebido: valor, cobranca: cb };
+  if (!(menorAceitavel && aceitarMenor) && (diferencaNoProximo || valor < minimo || ehComplementoCaucao(cb))) conferirValorRecebido(cb, valor, ehComplementoCaucao(cb) ? previsto.valor_devido : minimo, { extrato: !!mov });
   if (valor !== previsto.valor_devido && valorNf === null) {
     return { divergente: true, previsto: previsto.valor_devido, recebido: valor, cobranca: cb, pagouEmDia: emDia, dataPagou: dataPagou || pagou || credito };
   }

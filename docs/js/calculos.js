@@ -169,6 +169,14 @@ export function tamanhoTexto(bytes) {
   return `${Math.max(1, Math.round(b / 1024))} KB`;
 }
 
+const NOMES_MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+/** "novembro de 2026" a partir de '2026-11'. */
+export const mesPorExtenso = (mes) => `${NOMES_MESES[Number(String(mes).slice(5, 7)) - 1]} de ${String(mes).slice(0, 4)}`;
+/**
+ * Título do fechamento (pedido do dono, 07/12/2026): o fechamento de um mês é feito no mês seguinte, então o título diz os dois.
+ * Ex.: '2026-11' → "Fechamento de dezembro de 2026 (referente a novembro de 2026)".
+ */
+export const tituloFechamento = (mes) => `Fechamento de ${mesPorExtenso(somarMeses(mes, 1))} (referente a ${mesPorExtenso(mes)})`;
 export function compBr(comp) {
   return comp ? `${comp.slice(5, 7)}/${comp.slice(0, 4)}` : '-';
 }

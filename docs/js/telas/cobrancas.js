@@ -132,7 +132,7 @@ function formPagamento(cb) {
     <div class="campo-pagamento"><label>Valor recebido (opcional)</label> <input name="valor" inputmode="decimal" data-dinheiro placeholder="0,00"></div><button>Confirmar pagamento</button>
     <p class="suave" style="flex-basis:100%;margin:4px 0 0" data-previsto="${cb.id}" aria-live="polite"></p></form>
     ${caucao ? `<p class="suave">Complemento da caução: sem NF e sem multa e juros. Só vale o valor exato do boleto (${reais(R.totais(cb).a_pagar_pontual)}); ao confirmar, a caução é corrigida.</p>`
-    : `<p class="suave">${pergunta ? `Venceu em ${dataBr(cb.vencimento)}${limite}: informe o dia em que o inquilino pagou (multa e juros até esse dia, como o banco cobra${R.geraNf(contrato) ? '; a NF sai com esse valor a mais' : ''}) ou marque "Pago em dia" se pagou até o vencimento e o banco só compensou depois (sem multa e juros). ` : ''}${R.geraNf(contrato) ? 'O dia em que o dinheiro entrou na conta é a data de emissão da NF, e pode ser alguns dias depois do pagamento.' : 'Boleto de controle (inquilino sem NF): o pagamento só fica registrado.'} Valor menor que o devido não é aceito: não existe pagamento em parte (para quitar, faça um acordo).</p>`}`;
+    : `<p class="suave">${pergunta ? `Venceu em ${dataBr(cb.vencimento)}${limite}: informe o dia em que o inquilino pagou (multa e juros até esse dia, como o banco cobra${R.geraNf(contrato) ? '; a NF sai com esse valor a mais' : ''}) ou marque "Pago em dia" se pagou até o vencimento e o banco só compensou depois (sem multa e juros). ` : ''}${R.geraNf(contrato) ? 'O dia em que o dinheiro entrou na conta é a data de emissão da NF, e pode ser alguns dias depois do pagamento.' : 'Boleto de controle (inquilino sem NF): o pagamento só fica registrado.'} Valor menor que o devido só com justificativa (ex.: pagou por Pix sem a tarifa): a diferença não é cobrada depois. Para parcelar uma dívida, faça um acordo.</p>`}`;
 }
 
 /**
@@ -157,10 +157,10 @@ function formNfDivergente(cb, p) {
       ${item('Previsto', reais(r.valor_devido))}${item('Recebido', `<b>${reais(p.valor)}</b>`)}${item('Diferença', `<b>${dif > 0 ? '+' : '−'}${reais(Math.abs(dif))}</b>`)}</div>
     <p><b>Cálculo da NF:</b> ${conta} = <b>${reais(r.valor_nf)}</b>. IPTU, seguro, tarifa e FCI não entram${cb.outros_na_nf ? '' : ', nem o ajuste do mês'}${(cb.multas_notificacao || []).length || (cb.diferencas_cobradas || []).length ? ' (a multa da notificação e a diferença antiga ficam sempre fora)' : ''}.</p>
     <form data-form="pagamentoNf" data-id="${cb.id}" class="formulario">
-      <div class="largo"><label>Justificativa da divergência${aMais ? ' (opcional se a NF ficar no valor calculado)' : ''}</label><textarea name="justificativa" rows="2">${esc(p.justificativa)}</textarea><div class="ajuda">Fica só no sistema (histórico do boleto)</div></div>
+      <div class="largo"><label>Justificativa da divergência${aMais ? ' (opcional se a NF ficar no valor calculado)' : ' (obrigatória)'}</label><textarea name="justificativa" rows="2">${esc(p.justificativa)}</textarea><div class="ajuda">Fica só no sistema (histórico do boleto)</div></div>
       <div><label>Valor da NF</label><input name="valor_nf" inputmode="decimal" data-dinheiro value="${F.dinheiroTexto(r.valor_nf)}" data-calculado="${F.dinheiroTexto(r.valor_nf)}" class="valor-calculado">
-        <div class="ajuda">${aMais ? 'Veio o valor calculado: deixe assim para anotar a diferença a devolver' : 'Veio o valor calculado: altere para o valor do cálculo manual'}</div></div>
-      ${dif < 0 ? `<div class="largo alerta perigo">Pagou a menos: não existe pagamento em parte. Ao confirmar, o pagamento é recusado e o boleto continua em aberto (para quitar, faça um acordo).</div>` : ''}
+        <div class="ajuda">${aMais ? 'Veio o valor calculado: deixe assim para anotar a diferença a devolver' : dif < 0 ? 'Veio o valor calculado: deixe assim (NF normal) ou altere' : 'Veio o valor calculado: altere para o valor do cálculo manual'}</div></div>
+      ${dif < 0 ? `<div class="largo alerta aviso">Pagou ${reais(-dif)} a menos: com a justificativa, o pagamento é aceito e a diferença <b>não é cobrada depois</b>. A NF pode ficar no valor calculado.</div>` : ''}
       <div class="acoes" style="align-self:end"><button>Confirmar pagamento</button>${botao('cancelarPagamentoDivergente', 'Cancelar', {}, 'secundario')}</div></form>`;
 }
 
@@ -198,7 +198,7 @@ function caixaBaixaLote(lista, hoje) {
       <div class="lista-baixa">${xs.map((x) => linha(x, C.vencido(v, hoje))).join('')}</div>
       <div class="acoes">entraram em <input type="date" name="data" value="${hoje}" style="width:auto">${F.atalhosData()}
         <button class="pequeno">Confirmar os marcados</button></div></form>`).join('')}
-    <p class="suave">Valor recebido diferente do previsto: confirme um a um, pelo botão da linha.</p></details>`;
+    <p class="suave">A baixa em lote grava o valor cheio de cada boleto. Valor recebido diferente do previsto (também o menor, ex.: Pix sem a tarifa, aceito com justificativa): confirme um a um, pelo botão da linha.</p></details>`;
 }
 
 /** Filtros da tela de Boletos (parâmetro ``filtro``): os três primeiros olham todos os meses; "pagos" e "todos" só o mês escolhido. */
