@@ -69,7 +69,7 @@ export function conferirDocumento(tipo, v) {
 const DOCUMENTOS = ['cpf', 'cnpj', 'cpfcnpj', 'cep'];
 
 /** CEP que preenche o endereço (ViaCEP) e CNPJ que preenche a empresa (BrasilAPI): só os campos vazios. */
-const PREENCHE_CEP = (endereco, bairro, cidade, uf) => ({ preencher: { fonte: 'cep', endereco, bairro, cidade, uf } });
+const PREENCHE_CEP = (endereco, bairro, cidade, uf, ibge) => ({ preencher: { fonte: 'cep', endereco, bairro, cidade, uf, ...(ibge ? { ibge } : {}) } });
 const PREENCHE_CNPJ = (alvos) => ({ preencher: { fonte: 'cnpj', ...alvos } });
 /**
  * CEP só para preencher o endereço de uma linha da pessoa (não é gravado). O campo que recebe é o "endereco" com o mesmo
@@ -87,7 +87,7 @@ export const LIMITES = { tomador_nome: 60, tomador_endereco: 70, municipio: 25, 
 export const IMOVEL = [
   secao('Identificação'),
   campo('nome', 'Nome do imóvel', 'texto', { obrig: true, ajuda: 'Ex.: Loja 1 - Nilo Brandão' }),
-  campo('cep', 'CEP', 'cep', { ...PREENCHE_CEP('endereco', 'bairro', 'cidade', 'uf'), ajuda: 'Comece pelo CEP: rua, bairro, cidade e Estado são preenchidos' }),
+  campo('cep', 'CEP', 'cep', { ...PREENCHE_CEP('endereco', 'bairro', 'cidade', 'uf', 'codigo_municipio'), ajuda: 'Comece pelo CEP: rua, bairro, cidade e Estado são preenchidos' }),
   campo('endereco', 'Endereço', 'texto', { obrig: true, largo: true, max: 55, ajuda: 'Aparece na NF junto com o complemento' }),
   campo('complemento', 'Complemento', 'texto', { max: 25 }),
   campo('bairro', 'Bairro'),
@@ -97,6 +97,8 @@ export const IMOVEL = [
   campo('matricula', 'Matrícula'),
   campo('sublote', 'Identificação do sublote', 'texto', { ajuda: 'Para imóveis que são sublotes internos. Ex.: Sublote 3' }),
   campo('inscricao_iptu', 'Inscrição imobiliária (IPTU)'),
+  campo('cib', 'CIB (Cadastro Imobiliário Brasileiro)', 'texto', { max: 8, ajuda: 'Código do imóvel no cadastro nacional (8 letras e números), quando a prefeitura já tiver. Vai na nota fiscal nacional (NFS-e); sem ele, vai o endereço' }),
+  campo('codigo_municipio', 'Código IBGE do município', 'texto', { max: 7, ajuda: 'Vem do CEP. 7 números (Curitiba: 4106902). Vai na nota fiscal nacional (NFS-e)' }),
   campo('copel_uc', 'Unidade consumidora da energia (UC)', 'texto', { ajuda: 'Número da UC na conta de luz' }),
   campo('copel_medidor', 'Nº do medidor de energia'),
   campo('sanepar_matricula', 'Matrícula da água', 'texto', { ajuda: 'Número da matrícula na conta de água' }),
@@ -651,7 +653,7 @@ export const AVULSA = [
 export const EMITENTE = [
   campo('nome', 'Nome no topo da NF', 'texto', { obrig: true, ajuda: 'Ex.: IMOBILIÁRIA EXEMPLO' }),
   campo('razao_social', 'Razão social', 'texto', { obrig: true, largo: true }),
-  campo('cnpj', 'CNPJ', 'cnpj', PREENCHE_CNPJ({ razao: 'razao_social', nome: 'nome', endereco: 'endereco', sede: 'endereco_sede', uf: 'uf_sede' })),
+  campo('cnpj', 'CNPJ', 'cnpj', PREENCHE_CNPJ({ razao: 'razao_social', nome: 'nome', endereco: 'endereco', sede: 'endereco_sede', uf: 'uf_sede', ibge: 'codigo_municipio' })),
   campo('endereco', 'Endereço (como aparece na NF)', 'texto', { largo: true }),
   campo('municipio', 'Município do serviço', 'texto', { ajuda: 'Como sai na NF. Ex.: CURITIBA' }),
   campo('aba_modelo', 'Aba no modelo Excel', 'texto', { ajuda: 'Só para quem usa um modelo de NF em Excel próprio: o nome da aba desta empresa. Pode deixar em branco' }),
@@ -673,6 +675,11 @@ export const EMITENTE = [
   campo('email_contato', 'E-mail da administração', 'email', { ajuda: 'Vai embaixo do nome, no fim de todo e-mail. Ex.: contato@imobiliariaexemplo.com.br' }),
   campo('assinatura_mensagens', 'Assinatura dos lembretes de boleto', 'texto', { ajuda: 'Vai no fim do lembrete por e-mail ou WhatsApp. Ex.: Imobiliária Exemplo' }),
   campo('conta_deposito', 'Conta para depósito da caução e da reserva', 'area', { largo: true, ajuda: 'Titular, banco, agência, conta e Pix, como devem sair no e-mail do contrato para assinar e no termo da reserva. Sem ela, o e-mail mostra "[preencher: conta_deposito]"' }),
+  secao('Nota fiscal nacional (NFS-e)'),
+  campo('codigo_municipio', 'Código IBGE do município da sede', 'texto', { max: 7, ajuda: '7 números, do cadastro do CNPJ. Ex.: Curitiba = 4106902. A NFS-e sai como emitida neste município' }),
+  campo('inscricao_municipal', 'Inscrição municipal', 'texto', { max: 15, ajuda: 'Se a empresa tiver na prefeitura. Pode ficar em branco' }),
+  campo('regime_simples', 'Simples Nacional', 'opcao', { padrao: '1', opcoes: [['1', 'Não optante (lucro presumido ou real)'], ['3', 'Optante: microempresa ou empresa de pequeno porte'], ['2', 'MEI']] }),
+  campo('nfse_serie', 'Série da NFS-e', 'texto', { max: 5, padrao: '1', ajuda: 'Número da série das notas desta empresa enviadas pelo sistema. Deixe 1, salvo pedido do contador' }),
 ];
 
 export const USUARIO = [

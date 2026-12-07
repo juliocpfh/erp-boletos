@@ -33,6 +33,7 @@ import { SO_SE_NOVO, atenderEquipe, atenderFicha, lerAteLimite } from './ficha-p
 import { atenderEquipeContatos } from './contatos-publico.mjs';
 import { atenderEquipeAceite } from './aceite-reserva.mjs';
 import { ErroAssinatura, atenderAparelhoAssinaturas, atenderEquipeAssinaturas } from './assinaturas.mjs';
+import { ErroNfse, atenderAparelhoNfse, atenderEquipeNfse } from './nfse.mjs';
 import {
   ErroEmail, MAX_BYTES_ANEXOS, MAX_PEDIDO, cifrarToken, clienteConfigurado, contaGuardada, decifrarToken, enderecoDeRetorno, enviarEmail,
   esquecerToken, estadoEmail, hashHex, pkce, revogarToken, sorteado, trocarCodigo, urlDeAutorizacao, validarEnvio,
@@ -191,6 +192,8 @@ export function rotaDoRegistro(rota, metodo) {
   if (rota.startsWith('arquivos/')) return [`${metodo === 'GET' || metodo === 'HEAD' ? '' : `${metodo} `}${rota}`, metodo !== 'GET'];
   // Fila da assinatura digital (baixar o recibo, devolver o assinado, mandar à fila, tirar dela); a consulta da fila (GET puro) não entra.
   if (rota.startsWith('assinaturas/') || (rota === 'assinaturas' && metodo !== 'GET')) return [`${metodo === 'GET' ? '' : `${metodo} `}${rota}`, metodo !== 'GET'];
+  // Fila da NFS-e nacional (nfse.mjs): pedir, tirar, baixar a nota e o que o PC devolve; a consulta da fila (GET puro) não entra.
+  if (rota.startsWith('nfse/') || (rota === 'nfse' && metodo !== 'GET')) return [`${metodo === 'GET' ? '' : `${metodo} `}${rota}`, metodo !== 'GET'];
   if (rota.startsWith('backups/')) return [rota, true];
   if (/^lista(-tudo)?\/backups(\/|$)/.test(rota)) return [rota, false];
   if (rota === 'mover' || rota === 'apagar') return [rota, true];
@@ -406,7 +409,8 @@ async function lerRecurso(env, rota, email, url, request = null) {
 // ---------------------------------------------------------------------------
 // Programa do PC (crachá do aparelho, aparelhos.mjs). O Access deixa passar /api/aparelho/ sem login (política Bypass só nesse
 // caminho, nuvem/README.md); aqui nada passa sem crachá, exceto a entrada com e-mail e senha (limite de tentativas no cofre).
-// O crachá só lê, com UMA exceção: devolver o PDF assinado da fila da assinatura digital (assinaturas.mjs, 21/11/2026). As outras
+// O crachá só lê, com DUAS exceções: devolver o PDF assinado da fila da assinatura digital (assinaturas.mjs, 21/11/2026) e a
+// resposta do governo da fila da NFS-e nacional (nfse.mjs, 06/12/2026). As outras
 // rotas continuam exigindo o login do Access mesmo que o Bypass fique largo demais por engano.
 // ---------------------------------------------------------------------------
 /** A versão PC que o GitHub gera a cada merge na main (repositório público): o Worker busca lá, o atualizador não passa pelo Access. */
@@ -488,6 +492,14 @@ async function atenderAparelho(request, env, rota, url, buscar, ctx = null) {
     let r;
     try { r = await atenderAparelhoAssinaturas(request, env, rota.slice('assinaturas/'.length), email); } catch (e) { r = respostaDoErro(e); }
     if (m !== 'GET' || rota !== 'assinaturas') await anotarAcesso(env, ctx, request, rota, email, r, 'pc');
+    return r;
+  }
+  // fila da NFS-e nacional: o programa do PC busca os pedidos das empresas cujo certificado tem e devolve a resposta do governo
+  if (rota === 'nfse' || rota.startsWith('nfse/')) {
+    const email = await conferirCracha(request, env);
+    let r;
+    try { r = await atenderAparelhoNfse(request, env, rota.slice('nfse/'.length), email); } catch (e) { r = respostaDoErro(e); }
+    if (m !== 'GET' || rota !== 'nfse') await anotarAcesso(env, ctx, request, rota, email, r, 'pc');
     return r;
   }
   if (m !== 'GET' && m !== 'HEAD') throw new ErroHttp(405, 'O crachá do aparelho só lê: para gravar, use o site.');
@@ -686,6 +698,7 @@ function respostaDoErro(e) {
   if (e instanceof ErroEmail) return json(e.status, { erro: e.message });
   if (e instanceof ErroAgendado) return json(e.status, { erro: e.message });
   if (e instanceof ErroAssinatura) return json(e.status, { erro: e.message });
+  if (e instanceof ErroNfse) return json(e.status, { erro: e.message });
   console.error(e);
   return json(500, { erro: 'Erro no servidor da nuvem.' });
 }
@@ -726,6 +739,9 @@ async function atenderComLogin(request, env, rota, email, url, buscar, ctx) {
   }
   if (rota === 'assinaturas' || rota.startsWith('assinaturas/')) { // fila da assinatura digital (assinaturas.mjs)
     return await atenderEquipeAssinaturas(request, env, rota.slice('assinaturas/'.length), email, { exigir: (nivel) => exigirPapel(env, email, nivel), conferirGravacao: () => conferirGravacao(request, env) });
+  }
+  if (rota === 'nfse' || rota.startsWith('nfse/')) { // fila da NFS-e nacional (nfse.mjs)
+    return await atenderEquipeNfse(request, env, rota.slice('nfse/'.length), email, { exigir: (nivel) => exigirPapel(env, email, nivel), conferirGravacao: () => conferirGravacao(request, env) });
   }
   if (rota === 'apagar' && m === 'POST') { await exigirPapel(env, email, 'operador'); return await apagarPasta(request, env, email); }
   if (rota === 'mover' && m === 'POST') { await exigirPapel(env, email, 'operador'); return await mover(request, env); }

@@ -1,18 +1,12 @@
 # O que ainda falta no sistema (e como fazer)
 
-## ONDE PARAMOS (06/12/2026: para o Claude retomar depois do /clear)
+## ONDE PARAMOS (06/12/2026, noite: para o Claude retomar depois do /clear)
 
-**Próxima conversa: começar a NFS-e nacional** (decisão de 06/12, caminho 2 de `CBS_2027.md`, item 6). O dono confirmou que as pendências dele (certificados, contador em 16/12, prefeitura, lembretes de 08, 15 e 23/12, conferências) estão com ele. A lista `CONFERIR_O_QUE_MUDOU.md` ganhou a Parte 3 (#365 a #449).
+**NFS-e nacional feita e desligada** (PR `claude/nfse-nacional`; pedido do dono: "pode fazer as 3 etapas, deixando ainda no sistema não ativado"). Tudo em `NFSE_NACIONAL.md`: prévia na tela de NFs, emissão pela fila da nuvem e pelo programa do PC (assina e manda com o certificado de cada empresa), cancelamento, vários certificados no PC, regras ajustáveis (`nfse_*`). A regra `nfse_nacional` começa desligada.
 
-**O que já existe e será aproveitado:**
-- Tabela `faturas` (NF do sistema, ligada ao boleto, numeração própria, fila "Pagamentos aguardando NF", cancelar, lotes) e o desenho `fatura.js`.
-- Empresas (`emitentes`, com CNPJ) e imóvel com CEP, cidade, UF, matrícula e inscrição imobiliária.
-- Certificado A1 guardado pelo programa do PC (DPAPI, `certificado.mjs`), que já assina pelo PowerShell/.NET; fila site → nuvem → PC já pronta para a assinatura de PDFs (`nuvem/assinaturas.mjs`): o mesmo caminho serve para a nota.
+**Para ligar (com o dono):** certificados das duas empresas no programa do PC; campos novos das empresas (Empresas → Nota fiscal nacional) e "Completar os códigos IBGE pelo CEP"; ligar no ambiente de teste do governo e emitir 2 ou 3 notas; depois das respostas do contador (16/12, lista em `NFSE_NACIONAL.md`), trocar para a nota de verdade antes de 01/01/2027.
 
-**O que falta (em ordem):**
-1. *Sem certificado:* campos novos (código IBGE do município, CIB, NBS/cClassTrib, redutor do residencial; inscrição municipal e regime da empresa); montar a DPS (XML do leiaute da NT 009) a partir do boleto pago, com testes; tela "Emitir NFS-e" na fila de NF, com prévia.
-2. *Com certificado (ANK renovado, JCK no sistema):* o programa do PC assina o XML e envia à API nacional (mTLS), primeiro na **produção restrita**; volta o número/chave de acesso e o PDF (DANFSe); cancelar e substituir.
-3. *Depois do contador (16/12):* acertar a base (IPTU, condomínio, seguro), o momento da nota (mês do aluguel ou pagamento) e os códigos; ligar na produção antes de 01/01/2027.
+**Achado no kit (não é da NFS-e):** o roteiro "Fora do horário: aviso na janela e pergunta de agendar (nuvem)" falha também na `main` desde que o dia 28/11 passou (a nuvem local usa a data real e recusa agendar no passado). Acertar o kit numa PR própria.
 
 ## ONDE PARAMOS em 27/11/2026, noite (histórico; atualizado em 06/12)
 

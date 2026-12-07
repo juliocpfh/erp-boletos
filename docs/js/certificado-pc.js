@@ -18,7 +18,7 @@ export async function programaEsperando({ buscar = fetch } = {}) {
     const r = await buscar(`${BASE}/estado`, { cache: 'no-store', credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(60000) });
     if (!r.ok) return null;
     const d = await r.json();
-    return d?.programa === IDENTIDADE ? { ligado: !!d.ligado, atual: d.atual || null } : null;
+    return d?.programa === IDENTIDADE ? { ligado: !!d.ligado, atual: d.atual || null, outros: Array.isArray(d.outros) ? d.outros : [] } : null;
   } catch { return null; }
 }
 
@@ -29,11 +29,11 @@ export function conferirEscolha(arquivo, senha) {
   if (!senha) throw new C.ErroUsuario('Digite a senha do certificado.');
 }
 
-/** Pede ao programa deste computador para apagar o certificado. Devolve { removido, tinha }. */
-export async function removerCertificado({ buscar = fetch } = {}) {
+/** Pede ao programa deste computador para apagar o certificado (o principal, ou o da empresa de ``cnpj``). Devolve { removido, tinha }. */
+export async function removerCertificado({ buscar = fetch, cnpj = '' } = {}) {
   let r;
   try {
-    r = await buscar(`${BASE}/remover`, { method: 'POST', cache: 'no-store', credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(30000), headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    r = await buscar(`${BASE}/remover`, { method: 'POST', cache: 'no-store', credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(30000), headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cnpj ? { cnpj } : {}) });
   } catch { throw new C.ErroUsuario('O programa do PC parou de responder. Feche esta janela e clique no botão de novo.'); }
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new C.ErroUsuario(d.erro || `O programa do PC não removeu o certificado (erro ${r.status}).`);

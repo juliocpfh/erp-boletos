@@ -22,29 +22,62 @@ export function diaDaqui(d = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-/** O certificado guardado: { pfx (base64), senha, nome, cnpj, validade, instalado_em } ou null. */
-export function lerCertificado(env = process.env, { abrir = abrirNoWindows } = {}) {
-  const arq = path.join(pastaConfig(env), ARQUIVO_CERTIFICADO);
-  if (!fs.existsSync(arq)) return null;
+// Mais de uma empresa (06/12/2026, NFS-e nacional: cada empresa emite a sua nota com o próprio certificado): o primeiro
+// certificado instalado é o "principal" (certificado.json, o que assina os recibos e termos, como antes); o de outro CNPJ fica em
+// certificados/<CNPJ só números>.json, no mesmo formato. Instalar de novo o mesmo CNPJ troca o dele.
+export const PASTA_OUTROS = 'certificados';
+const soNumeros = (cnpj) => String(cnpj || '').replace(/\D/g, '');
+const arquivoDoOutro = (env, cnpj) => path.join(pastaConfig(env), PASTA_OUTROS, `${soNumeros(cnpj)}.json`);
+function lerArquivo(arq, abrir) {
   const c = JSON.parse(fs.readFileSync(arq, 'utf8'));
   const senha = abrir(c.senha);
   // formato 2 (22/11/2026): a senha entra na cifra em base64, porque o PowerShell tira os espaços das pontas do texto
   return { ...c, pfx: abrir(c.pfx), senha: c.formato === 2 ? Buffer.from(senha, 'base64').toString('utf8') : senha };
+}
+const resumoDoArquivo = (arq) => {
+  const { nome, cnpj, validade, emissor, instalado_em: instalado } = JSON.parse(fs.readFileSync(arq, 'utf8'));
+  return { nome, cnpj, validade, emissor, instalado_em: instalado };
+};
+const arquivosDosOutros = (env) => {
+  const dir = path.join(pastaConfig(env), PASTA_OUTROS);
+  return fs.existsSync(dir) ? fs.readdirSync(dir).filter((n) => /^\d{14}\.json$/.test(n)).sort().map((n) => path.join(dir, n)) : [];
+};
+
+/** O certificado principal guardado: { pfx (base64), senha, nome, cnpj, validade, instalado_em } ou null. */
+export function lerCertificado(env = process.env, { abrir = abrirNoWindows } = {}) {
+  const arq = path.join(pastaConfig(env), ARQUIVO_CERTIFICADO);
+  if (!fs.existsSync(arq)) return null;
+  return lerArquivo(arq, abrir);
+}
+
+/** Todos os certificados guardados (o principal primeiro), cada um com pfx e senha; o que não abre fica de fora. */
+export function lerCertificados(env = process.env, { abrir = abrirNoWindows } = {}) {
+  const out = [];
+  const principal = path.join(pastaConfig(env), ARQUIVO_CERTIFICADO);
+  for (const arq of [...(fs.existsSync(principal) ? [principal] : []), ...arquivosDosOutros(env)]) {
+    try { out.push(lerArquivo(arq, abrir)); } catch { /* estragado: instalar de novo conserta */ }
+  }
+  return out;
 }
 
 /** Só os dados que podem aparecer (sem o arquivo e a senha), sem abrir a cifra. */
 export function resumoDoCertificado(env = process.env) {
   const arq = path.join(pastaConfig(env), ARQUIVO_CERTIFICADO);
   if (!fs.existsSync(arq)) return null;
-  try {
-    const { nome, cnpj, validade, emissor, instalado_em: instalado } = JSON.parse(fs.readFileSync(arq, 'utf8'));
-    return { nome, cnpj, validade, emissor, instalado_em: instalado };
-  } catch { return null; } // arquivo estragado: é como não ter (instalar de novo conserta)
+  try { return resumoDoArquivo(arq); } catch { return null; } // arquivo estragado: é como não ter (instalar de novo conserta)
+}
+
+/** Os resumos dos certificados de outras empresas (não o principal). */
+export function resumoDosOutros(env = process.env) {
+  const out = [];
+  for (const arq of arquivosDosOutros(env)) { try { out.push(resumoDoArquivo(arq)); } catch { /* estragado */ } }
+  return out;
 }
 
 /**
  * Confere e guarda o certificado. ``pfx``: base64 do arquivo. Recusa senha errada, arquivo sem a chave e certificado vencido.
- * Devolve { nome, cnpj, validade }. ``dados`` e ``proteger`` trocam nos testes.
+ * Sem principal, ou do mesmo CNPJ do principal, vira o principal; de outro CNPJ, fica entre os outros. Devolve
+ * { nome, cnpj, validade, principal }. ``dados`` e ``proteger`` trocam nos testes.
  */
 export function guardarCertificado({ pfx, senha }, env = process.env, { dados = conferirCertificado, proteger = protegerNoWindows, hoje = diaDaqui() } = {}) {
   if (!pfx || !/^[A-Za-z0-9+/=]+$/.test(pfx)) throw new Error('Escolha o arquivo do certificado (.pfx ou .p12).');
@@ -54,15 +87,21 @@ export function guardarCertificado({ pfx, senha }, env = process.env, { dados = 
   if (d.inicio && d.inicio > hoje) throw new Error(`Este certificado só vale a partir de ${dataBr(d.inicio)}: instale-o nesse dia ou use o que está valendo.`);
   const dir = pastaConfig(env);
   fs.mkdirSync(dir, { recursive: true });
+  const atual = resumoDoCertificado(env);
+  const principal = !atual || !soNumeros(d.cnpj) || soNumeros(atual.cnpj) === soNumeros(d.cnpj);
+  const destino = principal ? path.join(dir, ARQUIVO_CERTIFICADO) : arquivoDoOutro(env, d.cnpj);
+  fs.mkdirSync(path.dirname(destino), { recursive: true });
   // grava ao lado e só então troca: se faltar luz ou espaço no meio, o certificado anterior continua inteiro
-  const destino = path.join(dir, ARQUIVO_CERTIFICADO);
   fs.writeFileSync(`${destino}.novo`, JSON.stringify({ formato: 2, pfx: proteger(pfx), senha: proteger(Buffer.from(senha, 'utf8').toString('base64')), nome: d.nome, cnpj: d.cnpj, emissor: d.emissor, validade: d.validade, instalado_em: new Date().toISOString() }, null, 2));
   fs.renameSync(`${destino}.novo`, destino);
-  return { nome: d.nome, cnpj: d.cnpj, validade: d.validade };
+  return { nome: d.nome, cnpj: d.cnpj, validade: d.validade, principal };
 }
 
-export function apagarCertificado(env = process.env) {
-  const arq = path.join(pastaConfig(env), ARQUIVO_CERTIFICADO);
+/** Apaga o certificado principal ou, com ``cnpj`` de outra empresa, o dela. */
+export function apagarCertificado(env = process.env, cnpj = '') {
+  const atual = resumoDoCertificado(env);
+  const outro = soNumeros(cnpj) && (!atual || soNumeros(atual.cnpj) !== soNumeros(cnpj)) ? arquivoDoOutro(env, cnpj) : null;
+  const arq = outro || path.join(pastaConfig(env), ARQUIVO_CERTIFICADO);
   if (fs.existsSync(arq)) fs.rmSync(arq);
 }
 
@@ -140,16 +179,17 @@ export function janelaDoCertificado({ env = process.env, guardar = guardarCertif
  * O que a caixa do certificado mostra (nome, CNPJ, validade, emissor, quando foi instalado e o computador), em base64 para ir
  * num cabeçalho. Nunca o arquivo nem a senha. `cert` null = removido.
  */
-export function resumoParaNuvem(cert, computador = '') {
-  const r = cert ? { computador, certificado: { nome: cert.nome, cnpj: cert.cnpj, validade: cert.validade, emissor: cert.emissor || '', instalado_em: cert.instalado_em } } : { computador, removido: true };
+export function resumoParaNuvem(cert, computador = '', outros = []) {
+  const so = (c) => ({ nome: c.nome, cnpj: c.cnpj, validade: c.validade, emissor: c.emissor || '', instalado_em: c.instalado_em });
+  const r = cert ? { computador, certificado: so(cert), outros: outros.map(so) } : { computador, removido: true, outros: outros.map(so) };
   return Buffer.from(JSON.stringify(r), 'utf8').toString('base64');
 }
 
 /** Avisa a nuvem já (ex.: logo depois de remover), pela mesma consulta da fila. Erro de rede não atrapalha quem chamou. */
-export async function informarNuvem(ligacao, cert, { buscar = fetch, versao = '' } = {}) {
+export async function informarNuvem(ligacao, cert, { buscar = fetch, versao = '', outros = [] } = {}) {
   try {
     const r = await buscar(`${ligacao.site}/api/aparelho/assinaturas`, { redirect: 'manual', signal: AbortSignal.timeout(TEMPO_NUVEM),
-      headers: { Authorization: `Bearer ${ligacao.cracha}`, 'X-Certificado-Resumo': resumoParaNuvem(cert, ligacao.computador || ''), ...(versao ? { 'X-Programa-Versao': versao } : {}) } });
+      headers: { Authorization: `Bearer ${ligacao.cracha}`, 'X-Certificado-Resumo': resumoParaNuvem(cert, ligacao.computador || '', outros), ...(versao ? { 'X-Programa-Versao': versao } : {}) } });
     return r.ok;
   } catch { return false; }
 }
@@ -160,7 +200,7 @@ const semAcento = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, 
  * Assina o que estiver na fila da nuvem. ``ligacao``: { site, cracha, computador }; ``cert``: o lerCertificado. Devolve
  * { assinados, erros }. ``buscar`` e ``assinar`` trocam nos testes.
  */
-export async function assinarFila(ligacao, cert, { buscar = fetch, assinar = assinarPdf, versao = '' } = {}) {
+export async function assinarFila(ligacao, cert, { buscar = fetch, assinar = assinarPdf, versao = '', outros = [] } = {}) {
   const base = `${ligacao.site}/api/aparelho/assinaturas`;
   const cab = { Authorization: `Bearer ${ligacao.cracha}`, ...(versao ? { 'X-Programa-Versao': versao } : {}) };
   const pedir = async (url, op = {}) => {
@@ -169,7 +209,7 @@ export async function assinarFila(ligacao, cert, { buscar = fetch, assinar = ass
     return r;
   };
   // a cada consulta vai junto o resumo do certificado: a caixa do certificado e o aviso de renovação vêm daí
-  const lista = await pedir(base, { headers: { 'X-Certificado-Resumo': resumoParaNuvem(cert, ligacao.computador || '') } });
+  const lista = await pedir(base, { headers: { 'X-Certificado-Resumo': resumoParaNuvem(cert, ligacao.computador || '', outros) } });
   if (!lista.ok) throw new Error(`A nuvem não respondeu à fila de assinatura (${lista.status}).`);
   const { pendentes = [] } = await lista.json();
   const out = { assinados: 0, erros: [] };

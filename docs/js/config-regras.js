@@ -11,6 +11,7 @@ export const GRUPOS_REGRAS = [
   ['contrato', 'Novo contrato (valores que vêm preenchidos)'],
   ['reserva', 'Reserva e termo de aceite'],
   ['rotina', 'Régua de cobrança e prazos de rotina'],
+  ['nfse', 'Nota fiscal nacional (NFS-e)'],
 ];
 
 const LI = 'Lei do Inquilinato (Lei 8.245/91)';
@@ -21,6 +22,30 @@ const LI = 'Lei do Inquilinato (Lei 8.245/91)';
  * [valor, rótulo, explicação e se é legal]. Dinheiro em centavos; percentual como número (2 = 2%).
  */
 export const DEFINICOES_REGRAS = [
+  // ------------------------------------------------------------------ nfse (decisão do dono de 06/12/2026: o sistema emite a
+  // NFS-e nacional da locação ligado direto ao governo; tudo pronto e desligado até a nota sair de verdade, nfse.js)
+  { chave: 'nfse_nacional', grupo: 'nfse', rotulo: 'Emitir a nota fiscal nacional (NFS-e) pelo sistema', tipo: 'simnao', padrao: false,
+    explica: 'Sim: na tela de NFs, cada NF numerada ganha o botão "Emitir a NFS-e"; o sistema monta a nota (empresa, inquilino, imóvel, valor e impostos), o programa do PC assina com o certificado digital da empresa e manda ao governo; volta o número oficial, a chave de acesso e o PDF (DANFSe), que ficam guardados na NF. Ex.: aluguel de 01/2027 pago em 05/01/2027, R$ 2.000,00, imóvel da ANK → NF nº 0123 → "Emitir a NFS-e" → em cerca de 1 minuto, "NFS-e nº 15 autorizada". Não (padrão até a nota começar de verdade): nada muda, a prévia da NFS-e continua disponível para conferir os dados.',
+    consequencia: 'Ligar exige o certificado A1 de cada empresa no programa do PC (Sistema → Empresas). Comece pelo ambiente de teste do governo (regra abaixo): nada vale como nota de verdade. Desligar não cancela as notas já emitidas.',
+    lei: 'LC 214/2025, arts. 252 e 254 (locação de imóvel paga CBS e IBS); Ato Conjunto RFB/CGIBS nº 7/2026 (NFS-e da locação obrigatória no ambiente nacional desde 01/01/2027, código 99.03.01).' },
+  { chave: 'nfse_ambiente', grupo: 'nfse', rotulo: 'Ambiente da NFS-e', tipo: 'opcao', padrao: 'restrita',
+    opcoes: [
+      ['restrita', 'Teste do governo: produção restrita (padrão)', 'As notas vão para o ambiente de teste do governo: não valem, não pagam imposto e servem para conferir que tudo funciona. Use até o contador aprovar as primeiras notas.'],
+      ['producao', 'Produção: notas de verdade', 'As notas valem como documento fiscal e geram o imposto. Só depois do teste e da conversa com o contador.'],
+    ],
+    explica: 'Para onde o programa do PC manda as notas.', consequencia: 'Trocar só vale para as notas mandadas depois; as já emitidas ficam no ambiente em que foram feitas.', lei: 'Sem lei: escolha técnica (o governo oferece os dois ambientes).' },
+  { chave: 'nfse_cbs_aliquota', grupo: 'nfse', rotulo: 'CBS: alíquota cheia do ano (%)', tipo: 'pct', padrao: 11.2, min: 0, max: 30,
+    explica: 'Alíquota da CBS antes do desconto da locação. Em 2027 e 2028: a de referência (11,3%, calculada pelo TCU; o Senado pode mudar até 22/12/2026) menos 0,1 ponto = 11,2%. Ex.: aluguel residencial de R$ 2.000,00 → base R$ 1.400,00 (tira o redutor social de R$ 600,00) × 11,2% × 30% (desconto de 70%) = R$ 47,04.',
+    consequencia: 'Muda a estimativa do imposto na prévia e na nota mandada daqui em diante. Notas já emitidas não mudam.', lei: 'LC 214/2025, arts. 261 (desconto de 70% na locação), 260 (redutor social) e 343 a 346 (alíquotas de 2027 e 2028); Resolução do Senado da alíquota de referência.' },
+  { chave: 'nfse_ibs_uf_aliquota', grupo: 'nfse', rotulo: 'IBS do Estado: alíquota cheia do ano (%)', tipo: 'pct', padrao: 0.05, min: 0, max: 30,
+    explica: 'Em 2027 e 2028 o IBS é de teste: 0,05% do Estado e 0,05% do município (sobe aos poucos de 2029 a 2033). Ex.: base de R$ 1.400,00 × 0,05% × 30% = R$ 0,21.', consequencia: 'Muda a estimativa do imposto na prévia e nas notas mandadas daqui em diante.', lei: 'LC 214/2025, art. 343.' },
+  { chave: 'nfse_ibs_mun_aliquota', grupo: 'nfse', rotulo: 'IBS do município: alíquota cheia do ano (%)', tipo: 'pct', padrao: 0.05, min: 0, max: 30,
+    explica: 'Ver o IBS do Estado. Ex.: base de R$ 1.400,00 × 0,05% × 30% = R$ 0,21.', consequencia: 'Muda a estimativa do imposto na prévia e nas notas mandadas daqui em diante.', lei: 'LC 214/2025, art. 343.' },
+  { chave: 'nfse_reducao_locacao', grupo: 'nfse', rotulo: 'Desconto na alíquota da locação (%)', tipo: 'pct', padrao: 70, min: 0, max: 100,
+    explica: 'A locação de imóvel paga só 30% da alíquota (desconto de 70%).', consequencia: 'Só mude se a lei mudar ou o contador pedir.', lei: 'LC 214/2025, art. 261.' },
+  { chave: 'nfse_redutor_social', grupo: 'nfse', rotulo: 'Redutor social da locação residencial (R$ por imóvel por mês)', tipo: 'dinheiro', padrao: 60000, min: 0, max: 1000000,
+    explica: 'Valor tirado da base do imposto em cada aluguel residencial, por imóvel e por mês (corrigido pelo IPCA todo ano: atualize aqui quando o governo publicar). O não residencial não tem. Ex.: aluguel residencial de R$ 2.000,00 → base R$ 1.400,00; aluguel de R$ 500,00 → base zero.',
+    consequencia: 'Muda a base do imposto dos aluguéis residenciais nas notas mandadas daqui em diante.', lei: 'LC 214/2025, art. 260.' },
   // ------------------------------------------------------------------ aluguel
   { chave: 'reajuste_inicio', grupo: 'aluguel', rotulo: 'Mês do reajuste anual', tipo: 'opcao', padrao: 'mes_entrada',
     opcoes: [

@@ -186,6 +186,19 @@ export function montarBanco() {
     R.marcarCondominioConferido(d, nina.id, '2026-10', u);
     Object.assign(ids, { nina: nina.id, otavio: otavio.id });
 
+    // 13. NFS-e nacional (06/12/2026, desligada): a NF do aluguel de 09/2026 de Bruno, para a prévia da nota; a empresa e o
+    // imóvel com o código IBGE de Curitiba (só esta NF: numerar tudo mudaria as outras telas)
+    R.atualizar(d, 'emitentes', emp.id, { codigo_municipio: '4106902', inscricao_municipal: '1234567', regime_simples: '1', nfse_serie: '1' }, u);
+    R.atualizar(d, 'imoveis', R.buscar(d, 'contratos', bruno.id).imovel_id, { codigo_municipio: '4106902' }, u);
+    const brunoSet = R.boletoDoMes(d, bruno.id, '2026-09');
+    d.proxima_fatura = d.proxima_fatura || 1;
+    const nf = R.inserir(d, 'faturas', { numero: d.proxima_fatura, emissao: brunoSet.data_pagamento, origem_tipo: 'cobranca', origem_id: brunoSet.id, emitente_id: emp.id, percentual: 100,
+      valor: brunoSet.valor_nf, periodo_inicio: '2026-09-01', periodo_fim: '2026-09-30', municipio: 'CURITIBA', tomador_nome: 'Bruno Fiador Teste', tomador_documento: CPF,
+      tomador_telefone: '', tomador_endereco: '', observacoes: '', situacao: 'Emitida', lote: 1 }, u, 'NF do kit');
+    d.proxima_fatura += 1;
+    d.ultimo_lote = 1;
+    Object.assign(ids, { nfBruno: nf.id });
+
     R.normalizar(d);
     d.revisao = (d.revisao || 0) + 1;
     return { banco: d, ids };

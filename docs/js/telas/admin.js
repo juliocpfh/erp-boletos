@@ -120,7 +120,7 @@ function caixaCertificado() {
   // pelo mouse, não pela largura: com zoom de 200% ou janela estreita o computador continua sendo computador
   const aqui = noWindows() && !window.matchMedia?.('(hover: none) and (pointer: coarse)').matches;
   return `<div class="cartao" id="certificado-digital"><h2>Certificado digital da empresa</h2>
-    <p>Anexe o certificado A1 (.pfx ou .p12) e digite a senha: o programa do PC guarda os dois cifrados e passa a assinar os recibos e termos sozinho.</p>
+    <p>Anexe o certificado A1 (.pfx ou .p12) e digite a senha: o programa do PC guarda os dois cifrados e passa a assinar os recibos e termos sozinho. Para a nota fiscal nacional (NFS-e), anexe também o certificado de cada outra empresa (outro CNPJ): ele fica junto do principal e só emite as notas dela.</p>
     <div class="alerta neutra" data-situacao-certificado role="status">Conferindo o certificado anexado…</div>
     ${aqui ? `<div class="acoes">${botao('anexarCertificado', 'Anexar ou trocar o certificado', {}, '')} ${botao('removerCertificado', 'Remover o certificado', {}, 'perigo pequeno')}</div>
       <p class="suave">Faça no computador que vai assinar, com o programa do PC instalado. O navegador pergunta se pode abrir o programa e falar com este computador: responda Abrir e Permitir. O arquivo e a senha não vão para a nuvem nem para os backups.</p>`

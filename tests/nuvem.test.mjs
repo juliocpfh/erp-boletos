@@ -537,6 +537,69 @@ test('crachá do aparelho: a versão do programa do PC fica guardada por computa
   assert.equal(await site(), '2026-11-20 def5678', 'trocou sozinho: a versão nova aparece');
 });
 
+test('fila da NFS-e nacional: o site pede, o PC só vê as empresas do certificado, devolve a nota ou a recusa do governo', async () => {
+  const { entrar, env } = await nuvemComCofre();
+  const { cracha } = await (await entrar('dono@exemplo.com.br', 'senha do dono 2026')).json();
+  const agora = Math.floor(Date.now() / 1000);
+  const jwt = await token({ aud: [AUD], iss: `https://${EQUIPE}`, exp: agora + 3600, iat: agora, email: 'dono@exemplo.com.br' });
+  const buscar = async (url) => buscarCerts(url);
+  const equipe = (metodo, caminho, corpo) => W.atender(new Request(`https://erp.ankjck.com.br/api/${caminho}`, {
+    method: metodo, body: corpo, headers: { 'Cf-Access-Jwt-Assertion': jwt, ...(metodo !== 'GET' ? { 'X-Sistema': 'imoveis', Origin: 'https://erp.ankjck.com.br', 'Content-Type': 'application/json' } : {}) },
+  }), env, buscar);
+  const pc = (metodo, caminho, corpo, cab = {}) => W.atender(new Request(`https://erp.ankjck.com.br/api/aparelho/${caminho}`, {
+    method: metodo, body: corpo, headers: { Authorization: `Bearer ${cracha}`, 'CF-Connecting-IP': '203.0.113.5', ...cab },
+  }), env, buscar);
+  const dps = '<DPS xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.01"><infDPS Id="DPS410690221122233300018100001000000000000001"><tpAmb>2</tpAmb><prest><CNPJ>11222333000181</CNPJ></prest><serv><cServ><cTribNac>990301</cTribNac></cServ></serv></infDPS></DPS>';
+  const pedidoNf = { tipo: 'emitir', ambiente: 'restrita', cnpj: '11.222.333/0001-81', fatura_id: 12, titulo: 'NF 0012 · ANK', xml: dps, id_dps: 'DPS410690221122233300018100001000000000000001' };
+  // o site pede; a DPS precisa ser de locação, da empresa e sem assinatura
+  assert.equal((await equipe('POST', 'nfse', JSON.stringify({ ...pedidoNf, xml: dps.replace('990301', '010101') }))).status, 400);
+  assert.equal((await equipe('POST', 'nfse', JSON.stringify({ ...pedidoNf, cnpj: '99.999.999/0001-91' }))).status, 400);
+  const p = (await (await equipe('POST', 'nfse', JSON.stringify(pedidoNf))).json()).pedido;
+  assert.equal(p.situacao, 'pendente');
+  assert.equal(p.cnpj, '11222333000181');
+  // de novo (dados corrigidos): troca, não duplica
+  assert.equal((await (await equipe('POST', 'nfse', JSON.stringify(pedidoNf))).json()).pedido.id, p.id);
+  // o PC sem o certificado desta empresa não vê o pedido; com ele, vê
+  assert.deepEqual((await (await pc('GET', 'nfse', undefined, { 'X-Certificados': '99999999000191' })).json()).pendentes, []);
+  const lista = (await (await pc('GET', 'nfse', undefined, { 'X-Certificados': '11222333000181' })).json()).pendentes;
+  assert.equal(lista.length, 1);
+  assert.equal(await (await pc('GET', `nfse/${p.id}/pedido.xml`)).text(), dps);
+  // enquanto o PC manda ao governo, o site não tira da fila
+  assert.equal((await equipe('DELETE', `nfse/${p.id}`)).status, 409);
+  assert.equal((await equipe('POST', 'nfse', JSON.stringify(pedidoNf))).status, 409, 'nem troca o pedido (poderia sair duas notas)');
+  // o governo recusou: fica com os motivos
+  assert.equal((await pc('PUT', `nfse/${p.id}/resultado`, JSON.stringify({ ok: false, erros: [{ codigo: 'E0312', descricao: 'CPF do tomador inválido' }] }))).status, 200);
+  let lido = (await (await equipe('GET', `nfse/${p.id}`)).json()).pedido;
+  assert.equal(lido.situacao, 'erro');
+  assert.equal(lido.erros[0].codigo, 'E0312');
+  assert.equal(lido.recusada, true);
+  // corrigido e mandado de novo: autorizada, com o XML e o PDF
+  await equipe('POST', 'nfse', JSON.stringify(pedidoNf));
+  const chave = '41069022211222333000181000000000001526120000000001'.slice(0, 50);
+  const nfse = `<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse"><infNFSe Id="NFS${chave}"><nNFSe>15</nNFSe></infNFSe></NFSe>`;
+  const b64 = (t) => Buffer.from(t).toString('base64');
+  assert.equal((await pc('PUT', `nfse/${p.id}/resultado`, JSON.stringify({ ok: true, chave_acesso: chave, numero: '15', xml_b64: b64('<outra/>') }))).status, 400, 'XML de outra nota não entra');
+  assert.equal((await pc('PUT', `nfse/${p.id}/resultado`, JSON.stringify({ ok: true, chave_acesso: chave, numero: '15', xml_b64: b64(nfse), pdf_b64: b64('%PDF-1.4 danfse') }))).status, 200);
+  lido = (await (await equipe('GET', `nfse/${p.id}`)).json()).pedido;
+  assert.equal(lido.situacao, 'feito');
+  assert.equal(lido.resultado.numero, '15');
+  assert.equal(await (await equipe('GET', `nfse/${p.id}/nfse.xml`)).text(), nfse);
+  assert.equal((await equipe('GET', `nfse/${p.id}/danfse.pdf`)).status, 200);
+  // nota emitida: não sai da fila, não se pede de novo e o PC não devolve outra resposta
+  assert.equal((await equipe('DELETE', `nfse/${p.id}`)).status, 409);
+  assert.equal((await equipe('POST', 'nfse', JSON.stringify(pedidoNf))).status, 409);
+  assert.equal((await pc('PUT', `nfse/${p.id}/resultado`, JSON.stringify({ ok: true }))).status, 409);
+  // cancelada no governo: a mesma NF pode pedir outra nota
+  const ev = `<pedRegEvento xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.01"><infPedReg Id="PRE${chave}101101"><chNFSe>${chave}</chNFSe></infPedReg></pedRegEvento>`;
+  assert.equal((await equipe('POST', 'nfse', JSON.stringify({ ...pedidoNf, tipo: 'cancelar', chave_acesso: 'curta', xml: ev }))).status, 400);
+  const pc2 = (await (await equipe('POST', 'nfse', JSON.stringify({ ...pedidoNf, tipo: 'cancelar', chave_acesso: chave, xml: ev }))).json()).pedido;
+  assert.equal((await pc('PUT', `nfse/${pc2.id}/resultado`, JSON.stringify({ ok: true, chave_acesso: chave, xml_b64: b64('<evento/>') }))).status, 200);
+  assert.equal((await equipe('POST', 'nfse', JSON.stringify({ ...pedidoNf, tipo: 'cancelar', chave_acesso: chave, xml: ev }))).status, 409, 'não cancela duas vezes');
+  assert.equal((await equipe('POST', 'nfse', JSON.stringify(pedidoNf))).status, 200, 'cancelada, pode emitir de novo');
+  // sem crachá, a fila não abre
+  assert.equal((await W.atender(new Request('https://erp.ankjck.com.br/api/aparelho/nfse'), env, buscar)).status, 401);
+});
+
 test('fila da assinatura digital: o site pede, o PC (crachá) busca e devolve assinado; o documento não pode mudar', async () => {
   const { pedir, entrar, env } = await nuvemComCofre();
   const { cracha } = await (await entrar('dono@exemplo.com.br', 'senha do dono 2026')).json();
