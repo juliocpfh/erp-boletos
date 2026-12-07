@@ -3230,19 +3230,96 @@ export const boletosSemOcupacaoDo = (d, c) => d.cobrancas.filter((cb) => cb.cont
  * → R$ 6.000,00 × 304/912 dias = R$ 2.000,00. Novo titular (troca de titular, decisão do dono de 2026-11-24, CON-04): o prazo
  * não recomeça, a proporção é pelo prazo do contrato original (início do primeiro da cadeia, fim por `fimDoContrato`, que já
  * vale a renovação do novo titular). Ex.: mesmo contrato, troca em 01/01/2027 e saída em 01/01/2028 → R$ 6.000,00 × 182/912 =
- * R$ 1.197,37. Devolve { valor, aluguel, inicio, fim, restam, total, herdado }.
+ * R$ 1.197,37. Renovado com nova data de término (decisão do dono de 07/12/2026, regra `multa_saida_base_renovacao`): a
+ * proporção conta desde o início da renovação (`periodoDaMultaSaida`). Ex.: 30 meses de 01/07/2026 a 01/01/2029 renovados
+ * até 01/01/2031, saída em 01/01/2030 → R$ 6.000,00 × 365/730 = R$ 3.000,00 (prazo todo: × 365/1645 = R$ 1.331,31).
+ * Devolve { valor, aluguel, inicio, fim, restam, total, herdado, renovacao, regra } (`renovacao`: a que deu o início, ou null).
  */
 export function multaSaidaAntecipada(d, c) {
   if (!c || !c.data_saida || c.prazo_tipo === 'Indeterminado' || fimDeVinculo(d, c)) return null;
-  const original = (c.contrato_anterior_id && cadeiaDeContratos(d, c).antes[0]) || c;
-  const inicio = original.data_entrada || original.vigencia_inicio || c.data_entrada || c.vigencia_inicio;
   const fim = fimDoContrato(d, c);
-  if (!inicio || !fim || c.data_saida >= fim || c.data_saida < inicio) return null;
-  const total = C.diasEntre(inicio, fim);
+  const p = periodoDaMultaSaida(d, c, c.data_saida);
+  if (!p || !fim || c.data_saida >= fim || c.data_saida < p.inicio) return null;
+  const total = C.diasEntre(p.inicio, fim);
   const restam = C.diasEntre(c.data_saida, fim);
   const aluguel = aluguelAtual(d, c, c.data_saida);
   if (!(total > 0) || !(aluguel > 0)) return null;
-  return { valor: Math.round((3 * aluguel * restam) / total), aluguel, inicio, fim, restam, total, herdado: original !== c };
+  return { valor: Math.round((3 * aluguel * restam) / total), aluguel, inicio: p.inicio, fim, restam, total, herdado: p.herdado, renovacao: p.renovacao, regra: p.regra };
+}
+
+/** Fim do prazo do contrato `x` logo antes da renovação `r` (a 1ª da cadeia): o guardado na renovação; sem ele, o herdado ou o do prazo de antes. */
+function fimAntesDaPrimeiraRenovacao(d, x, r) {
+  if (r.prazo_tipo_anterior === 'Indeterminado') return null;
+  if (C.dataValida(r.vigencia_fim_anterior || '')) return r.vigencia_fim_anterior;
+  if (x.contrato_anterior_id) return fimDoPrazoHerdado(d, x);
+  const inicio = x.data_entrada || x.vigencia_inicio;
+  return inicio && r.prazo_meses_anterior > 0 ? C.fimDoPrazo(inicio, r.prazo_meses_anterior) : null;
+}
+
+/**
+ * Início do prazo sobre o qual a multa da saída antecipada é proporcional, na `data` da saída. Regra `multa_saida_base_renovacao`
+ * (decisão do dono de 07/12/2026): 'prazo_renovado' (padrão) = início da última renovação com nova data de término que já tinha
+ * começado na data; 'prazo_todo' (ou sem renovação) = início do contrato original. A troca de titular não é renovação: vale o
+ * início do primeiro contrato da cadeia, e as renovações de todos os contratos da cadeia contam (a do anterior, feita antes da
+ * troca, também). Início de cada renovação = o fim do prazo de antes dela (renovou antes de vencer: o prazo novo começa quando o
+ * antigo acaba) ou a data da renovação, a mais tarde das duas (renovou depois de vencer, ou depois de passar a prazo
+ * indeterminado: começa na data). Saída antes do início da renovação (renovou cedo e saiu ainda no prazo antigo): conta como sem
+ * ela, do início anterior até o fim novo. Ex.: 30 meses de 01/07/2026 a 01/01/2029, renovado em 10/11/2028 até 01/01/2031 →
+ * início 01/01/2029; saída em 01/01/2030 → 01/01/2029. Devolve { inicio, renovacao, herdado, regra } ou null (sem data de início).
+ */
+export function periodoDaMultaSaida(d, c, data) {
+  const cadeia = c.contrato_anterior_id ? [...cadeiaDeContratos(d, c).antes, c] : [c];
+  const original = cadeia[0];
+  const inicioOriginal = original.data_entrada || original.vigencia_inicio || c.data_entrada || c.vigencia_inicio;
+  if (!inicioOriginal) return null;
+  const regra = CR.regra('multa_saida_base_renovacao', c);
+  const semRenovacao = { inicio: inicioOriginal, renovacao: null, herdado: original !== c, regra };
+  if (regra === 'prazo_todo') return semRenovacao;
+  const porId = new Map(cadeia.map((x) => [x.id, x]));
+  const renovs = (d.renovacoes || []).filter((r) => porId.has(r.contrato_id) && C.dataValida(r.data || '')
+    && (C.dataValida(r.nova_vigencia_fim || '') || r.tipo === 'Passou a prazo indeterminado'))
+    .sort((a, b) => a.data.localeCompare(b.data) || a.id - b.id);
+  if (!renovs.length) return semRenovacao;
+  let fimAntes = fimAntesDaPrimeiraRenovacao(d, porId.get(renovs[0].contrato_id), renovs[0]);
+  let achada = null;
+  for (const r of renovs) {
+    if (r.nova_vigencia_fim) {
+      const inicio = fimAntes && fimAntes > r.data ? fimAntes : r.data;
+      if (inicio <= data) achada = { inicio, renovacao: r };
+      fimAntes = r.nova_vigencia_fim;
+    } else fimAntes = null; // passou a prazo indeterminado: a renovação seguinte com prazo começa na data dela
+  }
+  return achada ? { ...achada, herdado: false, regra } : semRenovacao;
+}
+
+/**
+ * Aviso do fiador numa renovação com prazo novo (pesquisa de 07/12/2026): o fiador não responde pelo que foi combinado sem ele
+ * (Súmula 214 do STJ). Ex.: "A renovação de 10/11/2028 (prazo até 01/01/2031) precisa ter a assinatura do fiador: …". Sem fiador: ''.
+ */
+export function avisoFiadorDaRenovacao(d, c, ren) {
+  if (!c || !temFiador(c) || !ren || !ren.nova_vigencia_fim) return '';
+  return `A renovação de ${C.dataBr(ren.data)} (prazo até ${C.dataBr(ren.nova_vigencia_fim)}) precisa ter a assinatura do fiador: sem ela, o fiador pode não responder pela multa da saída antecipada nem pelo que foi combinado na renovação (Súmula 214 do STJ). Confira no termo assinado.`;
+}
+
+/** Locação curta como a de temporada: até 90 dias (Lei 8.245/91, art. 48). */
+export const DIAS_TEMPORADA = 90;
+
+/**
+ * Avisos ao registrar uma renovação com nova data de término (pesquisa de 07/12/2026; avisam, não proíbem): o fiador precisa
+ * assinar (Súmula 214 do STJ) e o contrato curto (até 90 dias, como o de temporada) que passa de 90 dias deixa de ser temporada
+ * e vira locação comum (Lei 8.245/91, art. 48). Ex.: contrato de 01/12/2026 a 01/03/2027 renovado até 01/06/2027 → 182 dias.
+ */
+export function avisosDaRenovacao(d, c, dados) {
+  if (!c || !dados || !C.dataValida(dados.nova_vigencia_fim || '')) return [];
+  const out = [];
+  const fiador = avisoFiadorDaRenovacao(d, c, { data: dados.data || C.hojeIso(), nova_vigencia_fim: dados.nova_vigencia_fim });
+  if (fiador) out.push(fiador);
+  const inicio = c.data_entrada || c.vigencia_inicio;
+  const fimAntes = fimDoContrato(d, c);
+  if (inicio && fimAntes && C.diasEntre(inicio, fimAntes) <= DIAS_TEMPORADA && C.diasEntre(inicio, dados.nova_vigencia_fim) > DIAS_TEMPORADA) {
+    out.push(`Contrato curto (até ${DIAS_TEMPORADA} dias, como o de temporada) renovado para ${C.diasEntre(inicio, dados.nova_vigencia_fim)} dias, de ${C.dataBr(inicio)} a ${C.dataBr(dados.nova_vigencia_fim)}: passando de ${DIAS_TEMPORADA} dias, deixa de ser temporada e vira locação comum, com as regras dela (Lei 8.245/91, arts. 48 e 50). Confira com o advogado.`);
+  }
+  return out;
 }
 
 /** Aviso de saída: o contrato pede 30 dias por escrito (cláusula da rescisão; Lei 8.245/91, art. 6º). */
@@ -3304,7 +3381,8 @@ export function linhaDaMultaSaida(d, c, tipo, valor = null) {
   if (!m) return '';
   const rotulo = tipo === 'antecipada' ? 'Multa pela saída antecipada' : `Multa pela falta do aviso de ${DIAS_AVISO_SAIDA} dias`;
   if (valor !== null && valor !== m.valor) return `${rotulo} (valor ajustado à mão: ${C.reais(valor)}; sugerido ${C.reais(m.valor)})`;
-  if (tipo === 'antecipada') return `${rotulo}: ${C.reais(m.valor)} (3 aluguéis de ${C.reais(m.aluguel)}, proporcional aos ${m.restam} de ${m.total} dias que faltavam para ${C.dataBr(m.fim)})`;
+  // renovado com prazo (decisão de 07/12/2026): a linha diz que a conta é sobre o prazo da renovação
+  if (tipo === 'antecipada') return `${rotulo}: ${C.reais(m.valor)} (3 aluguéis de ${C.reais(m.aluguel)}, proporcional aos ${m.restam} de ${m.total} dias que faltavam para ${C.dataBr(m.fim)}${m.renovacao ? `, prazo da renovação, de ${C.dataBr(m.inicio)} a ${C.dataBr(m.fim)}` : ''})`;
   const conta = m.modo === 'mes_inteiro' ? `1 mês de ${C.reais(m.mes)}` : `${C.reais(m.mes)} × ${m.faltaram}/${DIAS_AVISO_SAIDA} dias que faltaram`;
   const quando = m.sem_aviso ? 'saiu sem avisar por escrito' : `avisou em ${C.dataBr(c.aviso_saida_data)}, ${m.antecedencia} dia(s) antes da saída`;
   return `${rotulo}: ${C.reais(m.valor)} (${quando}; ${conta})`;

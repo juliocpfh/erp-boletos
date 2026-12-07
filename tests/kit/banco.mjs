@@ -176,6 +176,16 @@ export function montarBanco() {
     R.informarSaida(d, mario.id, HOJE, u, HOJE, { data: '2026-11-10' });
     Object.assign(ids, { mario: mario.id });
 
+    // 11b. Saída antes do fim depois de renovação com prazo (decisão do dono de 07/12/2026): Paulo entrou em 01/01/2026 por 6 meses
+    // (até 01/07/2026), renovou em 20/06/2026 até 01/07/2027 e sai hoje, avisado em 20/10: multa sugerida pelo prazo da renovação,
+    // R$ 6.000,00 × 218/365 dias = R$ 3.583,56 (o prazo todo daria × 218/546 = R$ 2.395,60), e o aviso do fiador (Súmula 214)
+    const paulo = contrato(imovel('Kit Renovação'), { inquilino_nome: 'Paulo Renovação Teste', aluguel_inicial: 200000, data_entrada: '2026-01-01', vigencia_inicio: '2026-01-01',
+      vigencia_fim: '2026-07-01', prazo_meses: 6 });
+    for (const m of ['2026-01', '2026-02', '2026-03', '2026-04', '2026-05', '2026-06', '2026-07', '2026-08', '2026-09', '2026-10']) pagar(boleto(paulo, m));
+    R.registrarRenovacao(d, paulo.id, { tipo: 'Renovado com nova data de término', data: '2026-06-20', nova_vigencia_fim: '2027-07-01' }, u);
+    R.informarSaida(d, paulo.id, HOJE, u, HOJE, { data: '2026-10-20' });
+    Object.assign(ids, { paulo: paulo.id });
+
     // 12. Condomínio pago pelos inquilinos, dois apartamentos no mesmo prédio (tela Ressarcimentos, 27/11/2026): Nina com o
     // fundo de obras de R$ 150,00 do condomínio de 10/2026 lançado; Otávio ainda a conferir
     const predio = (nome, compl) => { const i = imovel(nome); R.atualizar(d, 'imoveis', i.id, { endereco: 'Rua do Prédio do Kit, 500', complemento: compl, administradora_nome: 'Administradora Teste' }, u); return i; };
