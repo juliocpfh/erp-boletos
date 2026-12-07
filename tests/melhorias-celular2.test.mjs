@@ -183,6 +183,8 @@ test('40: o rascunho some depois de 7 dias, ao salvar/desistir e ao Sair', () =>
   RS.limparRascunhosVencidos(em + RS.DIAS_RASCUNHO * DIA + 1, a);
   assert.equal(a.m.has(chave), false, 'passou de 7 dias: apagado');
   RS.guardarRascunhoForm(form, em, a);
+  assert.equal(RS.lerRascunhoForm(chave, em + 1000, a, em), null, 'guardado nesta mesma abertura da página: não volta (só depois de o aplicativo ser fechado)');
+  assert.ok(RS.lerRascunhoForm(chave, em + 1000, a, em + 1), 'guardado antes da abertura: volta');
   RS.apagarRascunhoForm(chave, a);
   assert.equal(a.m.has(chave), false, 'salvou ou desistiu: apagado');
   // ao Sair: GUARDADOS_DO_LOGIN (app.js) inclui os rascunhos (têm dado pessoal)

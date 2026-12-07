@@ -57,12 +57,16 @@ export function aplicarNoForm(form, lista) {
   return mudou;
 }
 
-/** O rascunho guardado (lista de valores) ou null; o vencido (mais de DIAS_RASCUNHO dias) sai do navegador. */
-export function lerRascunhoForm(chave, agora = Date.now(), armazem = armazemPadrao()) {
+/**
+ * O rascunho guardado (lista de valores) ou null; o vencido (mais de DIAS_RASCUNHO dias) sai do navegador. `antesDe` (ms): só o
+ * guardado antes disso (o de agora, desta mesma abertura, fica onde está e não volta).
+ */
+export function lerRascunhoForm(chave, agora = Date.now(), armazem = armazemPadrao(), antesDe = Infinity) {
   try {
     const r = JSON.parse(armazem.getItem(chave) || 'null');
     if (!r || !Array.isArray(r.valores)) return null;
     if (!(agora - Number(r.em) <= DIAS_RASCUNHO * DIA_MS)) { armazem.removeItem(chave); return null; }
+    if (!(Number(r.em) < antesDe)) return null;
     return r.valores;
   } catch { return null; }
 }
@@ -95,6 +99,7 @@ export function limparRascunhosVencidos(agora = Date.now(), armazem = armazemPad
 
 // o formulário que voltou com erro (redesenhado com o que a pessoa digitou): não é "recuperado", só continua
 let pularUmaVez = null;
+const INICIO_DA_ABERTURA = Date.now();
 export function naoRecuperarUmaVez(chave) { pularUmaVez = chave; }
 
 /**
@@ -105,7 +110,9 @@ export function ligarRascunhoForm(raiz) {
   for (const f of raiz.querySelectorAll('form[data-rascunho-apaga]')) f.addEventListener('submit', () => apagarRascunhoForm(f.dataset.rascunhoApaga));
   for (const form of raiz.querySelectorAll('form[data-rascunho-form]')) {
     const chave = form.dataset.rascunhoForm;
-    const guardado = pularUmaVez === chave ? null : lerRascunhoForm(chave);
+    // só se recupera o guardado ANTES desta abertura da página (o aplicativo foi fechado): o formulário desenhado de novo nesta
+    // mesma abertura (voltou com erro, ou a tela foi redesenhada por mudança de outro aparelho) não ganha o aviso nem a marca
+    const guardado = pularUmaVez === chave ? null : lerRascunhoForm(chave, Date.now(), armazemPadrao(), INICIO_DA_ABERTURA);
     pularUmaVez = null;
     if (guardado && aplicarNoForm(form, guardado)) {
       form.dataset.alterado = '1'; // trocar de tela pergunta "Sair sem salvar?"

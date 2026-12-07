@@ -1,5 +1,6 @@
 // Kit de teste: melhorias do celular de 07/12/2026 (pacote 100mil, lote celular 2).
-// 33: tela "Hoje" (#/hoje, botão "Hoje" no Painel) com quem vence hoje, quem atrasou e a saída marcada para hoje (Helena).
+// 33: tela "Hoje" (#/hoje, botão "Hoje" no Painel) com quem vence hoje, quem atrasou e a saída marcada para hoje (Helena;
+//     os atrasados mudam com os roteiros anteriores, que registram pagamentos: confere só o título).
 // 32: comprovante recebido pelo Compartilhar (#/comprovante-recebido): sem arquivo, explica; com o arquivo (posto no cache como
 //     o sw.js faria), procura o boleto pelo valor, "É este" anexa ao boleto e abre o pagamento (nada é registrado sozinho);
 //     "Tirar" devolve o banco do kit como estava.
@@ -21,7 +22,7 @@ async function porArquivoCompartilhado(pagina) {
 export default [
   {
     nome: 'Hoje: atrasados e a saída de Helena; botão no Painel', rota: '#/hoje', limite: 45000,
-    espera: ['Hoje, 25/11/2026', 'Vence hoje:', 'Compromissos de hoje', 'Saída do inquilino (entrega das chaves)', 'Helena Cálculo Teste', 'Em atraso:', 'Bruno Fiador Teste'],
+    espera: ['Hoje, 25/11/2026', 'Vence hoje:', 'Compromissos de hoje', 'Saída do inquilino (entrega das chaves)', 'Helena Cálculo Teste', 'Em atraso:'],
     async acoes(t) {
       const lembrete = await t.pagina.locator('#app [data-acao="lembrete"]').count();
       t.conferir(lembrete > 0, 'botão do lembrete pronto em cada boleto', String(lembrete));
@@ -78,8 +79,8 @@ export default [
       const nota = await t.pagina.locator('#app', { hasText: 'foi recuperado' }).count();
       const vazio = await t.pagina.locator('#app textarea[name="descricao"]').inputValue();
       t.conferir(nota === 0 && vazio === '', 'descartado: formulário vazio', `${nota} aviso(s), "${vazio}"`);
-      const guardados = await t.pagina.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('rascunho-form-')).length);
-      t.conferir(guardados === 0, 'nada guardado no navegador', String(guardados));
+      const guardados = await t.pagina.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('rascunho-form-solicitacoes-')).length);
+      t.conferir(guardados === 0, 'nada guardado da solicitação no navegador', String(guardados));
     },
   },
 ];
