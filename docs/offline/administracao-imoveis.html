@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-0DtrLdUT4mm4SlQ+I4NbYx2RUxvxsPD/705r/M/Gj+0=' 'sha256-sOOg7fl7BThEckAGuET55n33vN5J0odaUQbw5fCk//s='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-0DtrLdUT4mm4SlQ+I4NbYx2RUxvxsPD/705r/M/Gj+0=' 'sha256-umkXclR0NJDHByF5lG3uGodwLCpDdBDJVSiwuBM5bEE='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="referrer" content="no-referrer">
-<meta name="fontes" content="bb2fae5c7eaca010">
+<meta name="fontes" content="e9e538797b39cd91">
 <title>Administração de Imóveis</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>">
 <style>:root {
@@ -17560,12 +17560,12 @@ ${naoIncluidos.join("\r\n")}\r
     return chave && chave.formato === MAGICO ? chave : null;
   }
   function espelhoSemAcumular(enfileirar, tarefa) {
-    let esperando = false;
+    let esperando2 = false;
     return () => {
-      if (esperando) return false;
-      esperando = true;
+      if (esperando2) return false;
+      esperando2 = true;
       enfileirar(async () => {
-        esperando = false;
+        esperando2 = false;
         await tarefa();
       });
       return true;
@@ -18532,6 +18532,19 @@ Não mova nem renomeie os arquivos desta pasta. chave-do-backup.json é a chave:
     } else if (m.tipo === "historico") (d2.historico ||= []).push(m.dados);
     return d2;
   }
+  function faltaRegistro(d2, mudancas) {
+    const naPagina = /* @__PURE__ */ new Map();
+    for (const m of mudancas) {
+      const k = `${m.tabela}:${m.id}`;
+      if (m.tipo === "registro") naPagina.set(k, true);
+      else if (m.tipo === "exclusao") naPagina.set(k, false);
+      else if (m.tipo === "campos") {
+        const existe = naPagina.has(k) ? naPagina.get(k) : (d2[m.tabela] || []).some((x) => x.id === m.id);
+        if (!existe) return true;
+      }
+    }
+    return false;
+  }
   function dividirLote(l, { maximo = PARTE_MAXIMA, bytes: bytes2 = PARTE_BYTES } = {}) {
     const pesos = l.ops.map((o) => JSON.stringify(o).length);
     if (l.ops.length <= maximo && pesos.reduce((s, p2) => s + p2, 0) <= bytes2) return [l];
@@ -19417,7 +19430,7 @@ Não mova nem renomeie os arquivos desta pasta. chave-do-backup.json é a chave:
               mudou = true;
               this.invalidar();
             }
-            if (r.mudancas.some((m) => m.tipo === "campos" && !(this.base[m.tabela] || []).some((x) => x.id === m.id))) {
+            if (faltaRegistro(this.base, r.mudancas)) {
               await this.baixarTudoAgora();
               externo = true;
               mudou = false;
@@ -20185,8 +20198,8 @@ Não mova nem renomeie os arquivos desta pasta. chave-do-backup.json é a chave:
             chave = this.chave && this.chave.extractable !== false ? this.chave : null;
             if (!chave) {
               nova = Object.keys(emb).length > 0 || !!await this.cru.ler("base");
-              const esperando = Number(await this.cru.ler("aguardando-dados") || 0) + Number(await this.cru.ler("aguardando-anexos") || 0);
-              if (nova && esperando) {
+              const esperando2 = Number(await this.cru.ler("aguardando-dados") || 0) + Number(await this.cru.ler("aguardando-anexos") || 0);
+              if (nova && esperando2) {
                 throw Object.assign(new Error("Este aparelho tem mudanças de outro usuário que ainda não foram para a nuvem. Peça para quem as fez entrar aqui com internet; depois você entra."), { esperado: true });
               }
               chave = await novaChave();
@@ -26455,14 +26468,16 @@ Confirma o envio?`, { titulo: "Enviar os e-mails da régua", sim: `${agendar ? "
     if (!podeUsuario("admin")) return "<h1>Acesso só para administradores</h1>";
     let lista3;
     try {
-      lista3 = (await listar(await pastaBackups())).filter((a) => diaDoBackup(a.nome).length);
+      const pasta = await pastaBackups();
+      pasta.cliente?.esquecerLista?.(pasta.partes);
+      lista3 = (await listar(pasta)).filter((a) => diaDoBackup(a.nome).length);
     } catch (e) {
       return `<p class="suave"><a href="#/dados">← Sistema</a></p><h1>Backups da nuvem</h1><div class="alerta erro">${esc(e.message)}</div>`;
     }
     lista3.sort((a, b) => b.nome.localeCompare(a.nome));
     const linhas2 = lista3.map((a) => {
-      const [dia, , motivo] = diaDoBackup(a.nome);
-      return `<tr><td>${dataBr(dia)}</td><td>${motivo ? "cópia feita logo antes de substituir os dados" : "como os dados estavam às 3h desse dia"}${cifrado(a.nome) ? " · 🔒 cifrado" : ""}</td><td class="n">${a.tamanho >= 1048576 ? mb(a.tamanho) : `${Math.max(1, Math.round(a.tamanho / 1024))} KB`}</td>
+      const [dia, hora, motivo] = diaDoBackup(a.nome);
+      return `<tr><td>${dataBr(dia)}${hora ? ` ${hora}` : ""}</td><td>${motivo ? "cópia feita logo antes de substituir os dados" : "como os dados estavam às 3h desse dia"}${cifrado(a.nome) ? " · 🔒 cifrado" : ""}</td><td class="n">${a.tamanho >= 1048576 ? mb(a.tamanho) : `${Math.max(1, Math.round(a.tamanho / 1024))} KB`}</td>
       <td>${botao("baixarBackupNuvem", "Baixar", { nome: a.nome }, "secundario pequeno")} ${botao("restaurarBackupNuvem", "Voltar para este dia", { nome: a.nome }, "perigo pequeno")}</td></tr>`;
     }).join("");
     const exemplo = dataBr(lista3.map((a) => diaDoBackup(a.nome)).find(([, , motivo]) => !motivo)?.[0] || hojeIso()).slice(0, 5);
@@ -26595,10 +26610,13 @@ Confirma o envio?`, { titulo: "Enviar os e-mails da régua", sim: `${agendar ? "
         return t.length > 60 ? `${t.slice(0, 60)}…` : t;
       };
       mb = (b) => `${(b / 1048576).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB`;
-      diaDoBackup = (nome) => (nome.match(/^imoveis-dados-(\d{4}-\d{2}-\d{2})(-(.+?))?\.(json|bkp)$/) || []).slice(1, 4);
+      diaDoBackup = (nome) => {
+        const m = nome.match(/^imoveis-dados-(\d{4}-\d{2}-\d{2})(?:-(\d{2})h(\d{2})m\d{2})?(?:-(.+?))?\.(json|bkp)$/);
+        return m ? [m[1], m[2] ? `${m[2]}:${m[3]}` : "", m[4]] : [];
+      };
       cifrado = (nome) => nome.endsWith(EXTENSAO);
       pastaBackups = () => E.pasta.getDirectoryHandle(PASTA_BACKUPS);
-      momentoDoBackup = (dia, motivo) => motivo ? `logo antes da substituição feita em ${dataBr(dia)}` : `às 3h de ${dataBr(dia)}`;
+      momentoDoBackup = (dia, motivo, hora) => motivo ? `logo antes da substituição feita em ${dataBr(dia)}${hora ? ` às ${hora}` : ""}` : `às 3h de ${dataBr(dia)}`;
       tamanho = (b) => b === null || b === void 0 ? "" : b >= 1048576 ? mb(b) : b >= 1024 ? `${Math.round(b / 1024)} KB` : `${b} B`;
       resultadoDoAcesso = (x) => x >= 400 ? etiqueta(x === 401 ? "Recusado (senha ou login)" : x === 403 ? "Recusado (sem permissão)" : x === 429 ? "Recusado (muitos pedidos)" : `Recusado (${x})`, "perigo") : x === 304 ? '<span class="suave">já estava no aparelho</span>' : "";
       MUITO = 200 * 1048576;
@@ -26689,10 +26707,10 @@ Confirma o envio?`, { titulo: "Enviar os e-mails da régua", sim: `${agendar ? "
         /** Volta os dados da nuvem para os de um dia (o servidor guarda antes uma cópia "antes-da-substituicao"). */
         async restaurarBackupNuvem({ nome }) {
           if (!podeUsuario("admin")) throw new ErroUsuario("Só o administrador volta os dados para um backup.");
-          const [dia, , motivo] = diaDoBackup(nome);
+          const [dia, hora, motivo] = diaDoBackup(nome);
           if (!dia) throw new Error("Backup desconhecido.");
           if (E.nuvem.pendentesQtd()) throw Object.assign(new Error("Ainda há mudanças deste aparelho esperando para ir à nuvem. Espere enviar (ou conecte à internet) antes de voltar para um backup."), { esperado: true });
-          const momento = momentoDoBackup(dia, motivo);
+          const momento = momentoDoBackup(dia, motivo, hora);
           const ok = await janela({
             titulo: `Voltar os dados para ${dataBr(dia)}?`,
             forte: true,
@@ -29905,17 +29923,27 @@ A conta e o Pix de pagamento não mudam. Nunca pedimos pagamento em outra conta.
   function avisosDoPainel(lista3) {
     const l = Array.isArray(lista3) ? lista3 : [];
     const falhas = l.filter((x) => x.situacao === "falhou");
-    const esperando = l.filter((x) => x.situacao === "agendado" || x.situacao === "enviando").sort((a, b) => String(a.quando).localeCompare(String(b.quando)));
+    const esperando2 = l.filter((x) => x.situacao === "agendado" || x.situacao === "enviando").sort((a, b) => String(a.quando).localeCompare(String(b.quando)));
     const out = [];
     if (falhas.length) {
       out.push({ tipo: "erro", texto: `${plural(falhas.length, "e-mail agendado não saiu", "e-mails agendados não saíram")}: ${falhas.slice(0, 3).map((x) => `${x.descricao || x.assunto} (para ${x.para}): ${x.erro || "erro no envio"}`).join("; ")}${falhas.length > 3 ? "…" : ""}. Abra Envios agendados para tentar de novo ou cancelar.` });
     }
-    if (esperando.length) out.push({ tipo: "info", texto: `${plural(esperando.length, "e-mail agendado", "e-mails agendados")}: o próximo sai ${quandoBr(esperando[0].quando)} (${esperando[0].descricao || esperando[0].assunto}, para ${esperando[0].para}).` });
+    if (esperando2.length) out.push({ tipo: "info", texto: `${plural(esperando2.length, "e-mail agendado", "e-mails agendados")}: o próximo sai ${quandoBr(esperando2[0].quando)} (${esperando2[0].descricao || esperando2[0].assunto}, para ${esperando2[0].para}).` });
     return out;
   }
-  function aplicarEfeitos(d2, usuario) {
+  function destinoDoEfeito(d2, e, hoje3) {
+    const ef = e.efeito;
+    const reg = ef.tipo === "comunicado" ? buscar(d2, "comunicados", ef.comunicado_id) : buscar(d2, "mensagens", ef.mensagem_id);
+    const campo2 = ef.tipo === "comunicado" && ef.campo === "lembrete_em" ? "lembrete_em" : "email_em";
+    const y = reg && (reg.destinos || []).find((x) => x.chave === ef.destino);
+    if (!y) return { estado: "feito" };
+    if (y.agendado_id === e.agendado_id) return { estado: "aplicar", reg, campo: campo2 };
+    if (y.agendado_id || y[campo2]) return { estado: "feito" };
+    return diasEntre(e.data || hoje3, hoje3) >= ESPERA_MARCACAO_DIAS ? { estado: "aplicar", reg, campo: campo2 } : { estado: "esperar" };
+  }
+  function aplicarEfeitos(d2, usuario, hoje3 = hojeBrasilia()) {
     let n = 0;
-    for (const e of efeitosPendentes(d2)) {
+    for (const e of efeitosPendentes(d2, hoje3)) {
       const ef = e.efeito;
       try {
         if (ef.tipo === "notificacao") {
@@ -29925,9 +29953,8 @@ A conta e o Pix de pagamento não mudam. Nunca pedimos pagamento em outra conta.
           const dec = buscar(d2, "regua_emails", ef.decisao_id);
           if (dec && dec.situacao === "agendado") atualizar(d2, "regua_emails", dec.id, { situacao: "enviado", data: e.data, envio_id: e.id }, usuario, `Régua de cobrança: e-mail agendado enviado pela nuvem para ${e.para || ""}`);
         } else if (ef.tipo === "comunicado") {
-          const com = buscar(d2, "comunicados", ef.comunicado_id);
-          const campo2 = ef.campo === "lembrete_em" ? "lembrete_em" : "email_em";
-          if (com && (com.destinos || []).some((y) => y.chave === ef.destino && y.agendado_id === e.agendado_id)) {
+          const { estado: estado2, reg: com, campo: campo2 } = destinoDoEfeito(d2, e, hoje3);
+          if (estado2 === "aplicar") {
             atualizar(
               d2,
               "comunicados",
@@ -29938,8 +29965,8 @@ A conta e o Pix de pagamento não mudam. Nunca pedimos pagamento em outra conta.
             );
           }
         } else if (ef.tipo === "mensagem") {
-          const m = buscar(d2, "mensagens", ef.mensagem_id);
-          if (m && (m.destinos || []).some((y) => y.chave === ef.destino && y.agendado_id === e.agendado_id)) {
+          const { estado: estado2, reg: m } = destinoDoEfeito(d2, e, hoje3);
+          if (estado2 === "aplicar") {
             atualizar(
               d2,
               "mensagens",
@@ -29991,13 +30018,15 @@ A conta e o Pix de pagamento não mudam. Nunca pedimos pagamento em outra conta.
     }
     return false;
   }
-  var SITUACOES_AGENDADO, efeitosPendentes, semAgendado;
+  var SITUACOES_AGENDADO, ESPERA_MARCACAO_DIAS, esperando, efeitosPendentes, semAgendado;
   var init_agendados = __esm({
     "docs/js/agendados.js"() {
       init_calculos();
       init_regras();
       SITUACOES_AGENDADO = { agendado: "Agendado", enviando: "Saindo agora", enviado: "Enviado", falhou: "Não saiu", cancelado: "Cancelado" };
-      efeitosPendentes = (d2) => (d2.envios_email || []).filter((x) => x.agendado_id && x.efeito && typeof x.efeito === "object" && !x.efeito_feito);
+      ESPERA_MARCACAO_DIAS = 7;
+      esperando = (d2, e, hoje3) => (e.efeito.tipo === "comunicado" || e.efeito.tipo === "mensagem") && destinoDoEfeito(d2, e, hoje3).estado === "esperar";
+      efeitosPendentes = (d2, hoje3 = hojeBrasilia()) => (d2.envios_email || []).filter((x) => x.agendado_id && x.efeito && typeof x.efeito === "object" && !x.efeito_feito && !esperando(d2, x, hoje3));
       semAgendado = (y) => {
         const z = { ...y };
         delete z.agendado_id;
@@ -31967,11 +31996,11 @@ ${m.texto}`);
       }
       if (fichaSemContrato(f)) continue;
       const novo = !l.visto_em && (l.ultimo_envio || l.arquivos);
-      const esperando = !l.ultimo_envio && !l.arquivos || ["Falta documento", "Assinar"].includes(l.situacao);
+      const esperando2 = !l.ultimo_envio && !l.arquivos || ["Falta documento", "Assinar"].includes(l.situacao);
       const docMaisNovo = l.arquivos && (!l.ultimo_envio || l.ultimo_arquivo && l.ultimo_arquivo > l.ultimo_envio);
       const apagouPorUltimo = l.ultimo_apagado && l.ultimo_apagado >= (l.ultimo_arquivo || "") && l.ultimo_apagado >= (l.ultimo_envio || "");
       if (novo || !l.visto_em && apagouPorUltimo) linhas2.push(`${ir2} ${apagouPorUltimo ? "trocou ou apagou um documento pelo link" : l.situacao === "Assinada" ? "mandou a ficha assinada" : docMaisNovo ? "mandou documentos pelo link" : "mandou dados pelo link"}: conferir`);
-      else if (esperando) {
+      else if (esperando2) {
         const vencido2 = Date.parse(l.vence_em) < agora;
         const lembrado = ((f.links_ficha || {})[l.pessoa] || {}).lembrado_em;
         const desde = Math.max(...[l.criado_em, ["Falta documento", "Assinar"].includes(l.situacao) ? l.mudou_em : null, lembrado].filter(Boolean).map(Date.parse));
@@ -39784,9 +39813,9 @@ ${xref}
     const item3 = (cb) => {
       const c = buscar2("contratos", cb.contrato_id);
       const b = cb.banco;
-      const esperando = b.situacao !== "pago";
-      return `<li><a href="#/cobranca/${cb.id}">${esc(c ? c.inquilino_nome : "")} · boleto ${compBr(cb.competencia)}</a> · ${esperando ? etiqueta("pago, aguardando crédito no banco", "aviso") : `pago no banco${b.pago_em ? ` em ${dataBr(b.pago_em)}` : ""}${b.valor_pago ? ` (${reais(b.valor_pago)})` : ""}`}
-      ${opera() ? botaoPonte("consultarBoletoC6", esperando ? "Consultar de novo" : "Confirmar pagamento", { id: cb.id }) : ""}</li>`;
+      const esperando2 = b.situacao !== "pago";
+      return `<li><a href="#/cobranca/${cb.id}">${esc(c ? c.inquilino_nome : "")} · boleto ${compBr(cb.competencia)}</a> · ${esperando2 ? etiqueta("pago, aguardando crédito no banco", "aviso") : `pago no banco${b.pago_em ? ` em ${dataBr(b.pago_em)}` : ""}${b.valor_pago ? ` (${reais(b.valor_pago)})` : ""}`}
+      ${opera() ? botaoPonte("consultarBoletoC6", esperando2 ? "Consultar de novo" : "Confirmar pagamento", { id: cb.id }) : ""}</li>`;
     };
     return `<div class="alerta info" id="pagos-no-banco"><b>${lista3.length} boleto(s) pago(s) no banco e ainda não registrado(s) aqui</b> (o banco avisou ou foi consultado). Confira e registre cada um: nada é registrado sem a sua confirmação.
     <ul style="margin:6px 0 0">${lista3.map(item3).join("")}</ul></div>`;
