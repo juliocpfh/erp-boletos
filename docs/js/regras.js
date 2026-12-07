@@ -9210,8 +9210,8 @@ export function etapasFechamento(d, mes, hoje = C.hojeIso(), { pendentes = null,
         link: semDestino.length ? `#/banco?mes=${mes}` : `#/airbnb?mes=${mes}` };
     })(),
     { chave: 'nfs', titulo: `Gerar a NF do Airbnb e numerar as NFs de ${C.compBr(mes)}, a partir de ${C.dataBr(`${seguinte}-01`)} (depois da virada do mês)`,
-      pendentes: nfs, aPartirDe: `${seguinte}-01`, detalhe: [airPendente ? `gerar a NF do Airbnb (${C.reais(air.total)}) em Financeiro` : '', nfs - airPendente ? `${nfs - airPendente} pagamento(s) aguardando número` : ''].filter(Boolean).join(' · ') || 'nada aguardando número',
-      link: airPendente ? `#/financeiro?mes=${mes}` : `#/faturas?mes=${mes}` },
+      pendentes: nfs, aPartirDe: `${seguinte}-01`, detalhe: [airPendente ? `gerar a NF do Airbnb (${C.reais(air.total)}) em Airbnb do mês` : '', nfs - airPendente ? `${nfs - airPendente} pagamento(s) aguardando número` : ''].filter(Boolean).join(' · ') || 'nada aguardando número',
+      link: airPendente ? `#/airbnb?mes=${mes}` : `#/faturas?mes=${mes}` },
     (() => {
       // o condomínio de ``comp`` (o boleto dele vence no começo de ``mes``) chega antes do fim de ``comp``: conta desde já,
       // e não só depois que o mês acaba (24/11/2026, dados reais: Ascot de 11/2026, vence em 05/12, chegou em 24/11)
