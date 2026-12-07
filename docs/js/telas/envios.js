@@ -706,14 +706,16 @@ export const FORMULARIOS = {
     const justificativa = String(f.get('justificativa') || '').trim();
     const r = await alterar((db) => {
       // pagou a menos é recusado na regra (não existe pagamento em parte, 2026-11-20)
-      const res = R.registrarPagamento(db, p.id, p.data, p.valor, login(), { pagouEmDia: p.pagouEmDia, dataPagou: p.dataPagou, valorNf, justificativa });
+      // pagou a menos com justificativa: aceito, a diferença não é cobrada (07/12/2026)
+      const res = R.registrarPagamento(db, p.id, p.data, p.valor, login(), { pagouEmDia: p.pagouEmDia, dataPagou: p.dataPagou, valorNf, justificativa, aceitarMenor: true });
       // veio da tela Banco (entrada do extrato com valor diferente do previsto): a movimentação fica ligada ao boleto
       if (p.movimentacao_id) Z.ligarMovimentacaoAoBoleto(db, p.movimentacao_id, p.id, login());
       return res;
     });
     memoria.pagamentoDivergente = null;
     const aMais = p.valor > r.valor_devido && valorNf === r.valor_nf ? p.valor - r.valor_devido : 0;
-    aviso(aMais ? `Pagamento confirmado. Recebido ${reais(p.valor)}; NF de ${reais(valorNf)}. Ficaram ${reais(aMais)} anotados para devolver ao inquilino. Data da NF: ${dataBr(p.data)}.`
+    const aMenos = p.valor < r.valor_devido ? r.valor_devido - p.valor : 0;
+    aviso(aMenos ? `Pagamento confirmado com ${reais(aMenos)} a menos (não será cobrado). Recebido ${reais(p.valor)}; NF de ${reais(valorNf ?? r.valor_nf)}. Data da NF: ${dataBr(p.data)}.` : aMais ? `Pagamento confirmado. Recebido ${reais(p.valor)}; NF de ${reais(valorNf)}. Ficaram ${reais(aMais)} anotados para devolver ao inquilino. Data da NF: ${dataBr(p.data)}.`
       : `Pagamento confirmado com valor diferente do previsto. Recebido ${reais(p.valor)}; NF de ${reais(valorNf)} (calculada ${reais(r.valor_nf)}). Data da NF: ${dataBr(p.data)}.`, 'aviso');
     await mostrar(); // a página do boleto passa a mostrar "Pago" (senão o quadro do valor diferente continuava na tela)
   },
@@ -997,8 +999,27 @@ export async function confirmarPagamentoBoleto(id, f) {
   const previsto = cb && R.previstoNoPagamento(cb, data, { pagouEmDia, dataPagou });
   // zero, negativo ou menor que o devido (também no boleto de controle) é recusado: não existe pagamento em parte (2026-11-20);
   // o complemento da caução só pelo valor exato do boleto
-  if (cb) R.conferirValorRecebido(cb, valor, previsto.valor_devido);
-  if (cb && valor !== null && valor !== previsto.valor_devido && !R.ehComplementoCaucao(cb) && R.geraNf(buscar('contratos', cb.contrato_id))) {
+  // valor menor que o devido: aceito só com justificativa e a diferença não é cobrada depois (pedido do dono, 07/12/2026;
+  // ex.: pagou por Pix sem a tarifa do boleto). Zero, negativo e o complemento da caução fora do valor exato continuam recusados.
+  const menor = !!cb && valor !== null && valor > 0 && valor < previsto.valor_devido && !R.ehComplementoCaucao(cb);
+  if (cb && !menor) R.conferirValorRecebido(cb, valor, previsto.valor_devido);
+  let justificativaMenor = '';
+  if (menor) {
+    const falta = previsto.valor_devido - valor;
+    const tarifa = cb.taxa_boleto || 0;
+    const sugestao = tarifa && falta === tarifa ? 'Pagou por Pix, sem a tarifa do boleto' : '';
+    const resp = await janela({ titulo: 'Valor menor que o devido',
+      html: `<p>Devido para ${dataBr(pagouEmDia ? cb.vencimento : dataPagou || data)}: <b>${reais(previsto.valor_devido)}</b><br>Recebido: <b>${reais(valor)}</b><br>
+        Diferença: <b class="negativo">−${reais(falta)}</b>${tarifa && falta === tarifa ? ' (o valor da tarifa do boleto)' : ''}</p>
+        <p>Ao confirmar, o boleto fica <b>pago</b> com ${reais(falta)} a menos, e essa diferença <b>não é cobrada depois</b> (não vai para o próximo boleto nem para a saída).${R.geraNf(buscar('contratos', cb.contrato_id)) ? ` A NF sai pelo cálculo normal (${reais(previsto.valor_nf)}).` : ''}</p>
+        <p><label>Justificativa (obrigatória)</label><textarea name="justificativa" rows="3" required>${F.esc(sugestao)}</textarea></p>
+        <p class="suave">Fica só no sistema (histórico do boleto). Se o boleto foi emitido no banco, cancele-o lá depois.</p>`,
+      sim: 'Confirmar com valor menor', nao: 'Cancelar' });
+    if (!resp) return;
+    justificativaMenor = String((resp.justificativa || [])[0] || '').trim();
+    if (!justificativaMenor) throw new C.ErroUsuario('Informe a justificativa do valor menor. Nada foi salvo.');
+  }
+  if (cb && !menor && valor !== null && valor !== previsto.valor_devido && !R.ehComplementoCaucao(cb) && R.geraNf(buscar('contratos', cb.contrato_id))) {
     if (dataPagou && dataPagou > data) throw new C.ErroUsuario('O dia em que pagou não pode ser depois do dia em que o dinheiro entrou na conta.');
     const dif = valor - previsto.valor_devido;
     const resp = await janela({ titulo: 'Valor diferente do previsto',
@@ -1015,7 +1036,7 @@ export async function confirmarPagamentoBoleto(id, f) {
     ir(`#/cobranca/${cb.id}?ir=pagamento`);
     return;
   }
-  const r = await alterar((db) => R.registrarPagamento(db, id, data, valor, login(), { pagouEmDia, dataPagou }));
+  const r = await alterar((db) => R.registrarPagamento(db, id, data, valor, login(), { pagouEmDia, dataPagou, ...(menor ? { aceitarMenor: true, justificativa: justificativaMenor } : {}) }));
   const pago = buscar('cobrancas', id);
   const contratoPago = pago && buscar('contratos', pago.contrato_id);
   // a caução de verdade depois do pagamento (parcela paga fora da ordem: só ela entrou), não o "nova" gravado no boleto
@@ -1025,6 +1046,7 @@ export async function confirmarPagamentoBoleto(id, f) {
     : `Pagamento com ${C.plural(r.dias_atraso, 'dia')} de atraso: multa ${reais(r.multa)} e juros ${reais(r.juros)}; recebido ${reais(pago.valor_pago)} em ${dataBr(data)}. Boleto de controle: sem NF.`, r.pontual ? 'ok' : 'aviso');
   else aviso(r.pontual ? `Pagamento em dia confirmado${pagouEmDia ? ' (sem multa e juros)' : ''}. Data da NF: ${dataBr(data)}. Valor da nota: ${reais(r.valor_nf)}.`
     : `Pagamento com ${C.plural(r.dias_atraso, 'dia')} de atraso: multa ${reais(r.multa)} e juros ${reais(r.juros)}. Valor da nota: ${reais(r.valor_nf)} (com multa e juros). Data da NF: ${dataBr(data)}.`, r.pontual ? 'ok' : 'aviso');
+  if (pago && R.pagoAMenosDo(pago)) aviso(`Aceito com ${reais(R.pagoAMenosDo(pago))} a menos (não será cobrado). Justificativa: ${justificativaMenor}`, 'aviso');
   avisarImovelSemEmpresa(pago);
   // pago à mão com o boleto ainda aberto no C6: o inquilino pode pagar de novo (ou ser negativado já tendo pago)
   if (pago && pago.banco && pago.banco.situacao === 'emitido' && !pago.pagamento_c6) aviso('Atenção: este boleto continua em aberto no C6. Se o pagamento foi por fora do boleto (Pix direto, dinheiro), cancele no banco na página do boleto ("Cancelar no banco"); se foi pelo boleto, use "Consultar situação no banco".', 'aviso');

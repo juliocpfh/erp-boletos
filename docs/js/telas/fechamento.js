@@ -17,7 +17,7 @@ export function telaFechamento(mes) {
   const hoje = C.hojeIso();
   const etapas = etapasDaTela(mes, hoje);
   const faltam = etapas.filter((e) => !e.feito && !e.prevista).length;
-  return `<div class="cabecalho"><h1>Fechamento de ${compBr(mes)}</h1>
+  return `<div class="cabecalho"><h1>${esc(C.tituloFechamento(mes))}</h1>
       <div class="acoes">${link(`#/fechamento?mes=${C.somarMeses(mes, -1)}`, `← ${compBr(C.somarMeses(mes, -1))}`, 'botao secundario')}
       ${link(`#/fechamento?mes=${C.somarMeses(mes, 1)}`, `${compBr(C.somarMeses(mes, 1))} →`, 'botao secundario')}</div></div>
     <div class="alerta ${faltam ? 'aviso' : 'ok'}">${faltam ? `${faltam === 1 ? 'Falta' : 'Faltam'} <b>${faltam}</b> de ${C.plural(etapas.length, 'etapa')}.` : etapas.some((e) => e.prevista) ? 'O que já está liberado foi feito; falta o que é previsto para depois.' : 'Fechamento concluído.'} As etapas ficam feitas sozinhas quando não há pendência; dá para marcar à mão quando já resolveu de outro jeito.</div>

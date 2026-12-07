@@ -878,7 +878,15 @@ function abrirDivergencia(r, m) {
  * (também o Pix pago depois do vencimento com o valor do desconto) é recusado pela regra: não existe pagamento em parte (2026-11-20).
  */
 async function salvarDestino(m, destino) {
-  let r = await alterar((db) => Z.vincularMovimentacao(db, m.id, destino, login()));
+  let r = await alterar((db) => Z.vincularMovimentacao(db, m.id, destino.classificacao === 'boleto' ? { ...destino, perguntarMenor: true } : destino, login()));
+  // valor menor que o devido (07/12/2026): só com a sua confirmação; depois, a justificativa na página do boleto
+  if (r && r.menor) {
+    const c = buscar('contratos', r.cobranca.contrato_id);
+    const ok = await confirmar(`O boleto de ${compBr(r.cobranca.competencia)} de ${c ? c.inquilino_nome : ''} devia ${reais(r.previsto)} e entraram ${reais(r.recebido)}: ${reais(r.previsto - r.recebido)} a menos (ex.: pagou por Pix sem a tarifa do boleto). Aceitar o valor menor? A diferença não será cobrada depois, e na página do boleto você escreve a justificativa.`,
+      { titulo: 'Valor menor que o devido', sim: 'Aceitar o valor menor', nao: 'Não aceitar' });
+    if (!ok) { aviso('Nada foi salvo: o boleto continua em aberto e a entrada sem destino.', 'info'); return mostrar(); }
+    r = await alterar((db) => Z.vincularMovimentacao(db, m.id, { ...destino, aceitarMenor: true }, login()));
+  }
   if (r && r.divergente) return abrirDivergencia(r, m);
   // devolução que deixaria o recebido do boleto abaixo do devido: só com a confirmação (nada foi gravado ainda)
   if (r && r.abaixoDoDevido) {
@@ -1180,7 +1188,7 @@ export const ACOES_BANCO = {
     const r = await janela({ titulo: 'Confirmar o pagamento do boleto', sim: 'Confirmar pagamento', forte: previsto !== m.valor,
       html: `<p>Boleto de <b>${compBr(cb.competencia)}</b> de <b>${esc(c ? c.inquilino_nome : '')}</b>, vencimento ${dataBr(cb.vencimento)}.</p>
         <p>Recebido <b>${reais(m.valor)}</b> em <b>${dataBr(m.data)}</b> · previsto para esta data: <b>${reais(previsto)}</b>${conta.emDia ? ' (em dia: crédito dentro do prazo do banco)' : ''}
-        ${previsto === m.valor ? etiqueta('bate certinho', 'ok') : m.valor < conta.minimo ? `${etiqueta('valor menor que o devido', 'perigo')}<br><span class="suave">Não existe pagamento em parte: se o valor menor se confirmar, o pagamento é recusado, o boleto continua em aberto e o dinheiro fica sem destino (para quitar, faça um acordo).</span>` : `${etiqueta('valor diferente', 'aviso')}<br><span class="suave">Ao confirmar, o sistema pede a justificativa e o valor da NF na página do boleto.</span>`}</p>
+        ${previsto === m.valor ? etiqueta('bate certinho', 'ok') : m.valor < conta.minimo ? `${etiqueta('valor menor que o devido', 'perigo')}<br><span class="suave">Ao confirmar, o sistema pergunta se você aceita o valor menor (a diferença não é cobrada depois) e pede a justificativa na página do boleto.</span>` : `${etiqueta('valor diferente', 'aviso')}<br><span class="suave">Ao confirmar, o sistema pede a justificativa e o valor da NF na página do boleto.</span>`}</p>
         <p class="suave">O boleto fica "Pago" com a data em que o dinheiro entrou e esta movimentação fica ligada a ele.</p>` });
     if (!r) return;
     // valor menor que o devido: a regra recusa (não existe pagamento em parte, 2026-11-20) e nada é gravado
@@ -1369,11 +1377,13 @@ export const FORMULARIOS_BANCO = {
         // a entrada desse dinheiro no extrato, se já importada, fica ligada ao boleto (Z.registrarPagamentoDoBanco, o mesmo da tela Boletos)
         let r;
         // pago a menos: recusado antes de gravar (não existe pagamento em parte, 2026-11-20); os outros marcados seguem
-        try { r = Z.registrarPagamentoDoBanco(db, conf.conta, s, login()); } catch (e) {
+        try { r = Z.registrarPagamentoDoBanco(db, conf.conta, s, login(), { perguntarMenor: true }); } catch (e) {
           if (!(e instanceof C.ErroUsuario)) throw e;
           recusados.push(`${compBr(cb.competencia)}: ${e.message}`);
           continue;
         }
+        // pago a menos (07/12/2026): nada gravado; vai para a página do boleto, onde só é aceito com a justificativa
+        if (r.menor) { divergentes.push(`${compBr(cb.competencia)} (recebido ${reais(r.recebido)}, a menos que o devido ${reais(r.previsto)})`); paraJustificar.push({ s, r: { ...r, pagouEmDia: s.pagouEmDia } }); continue; }
         if (r.divergente) { divergentes.push(`${compBr(cb.competencia)} (recebido ${reais(r.recebido)}, previsto ${reais(r.previsto)})`); paraJustificar.push({ s, r }); }
         else { n += 1; usados.add(s.pagamento); }
       }
