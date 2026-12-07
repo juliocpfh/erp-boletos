@@ -13,5 +13,10 @@
     { "src": "api/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "api/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
     { "src": "api/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Boletos em aberto", "short_name": "Em aberto", "url": "./#/cobrancas?filtro=abertos", "icons": [{ "src": "icones/erp-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Buscar inquilino", "short_name": "Buscar", "url": "./#/buscar", "icons": [{ "src": "icones/erp-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Painel", "short_name": "Painel", "url": "./#/", "icons": [{ "src": "icones/erp-192.png", "sizes": "192x192", "type": "image/png" }] }
   ]
 }

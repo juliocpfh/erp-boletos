@@ -7,6 +7,7 @@ import { arrumarCaixas } from './caixas.js';
 import { montarIndice } from './indice.js';
 import * as C from './calculos.js';
 import * as CA from './copia-aberta.js';
+import * as CEL from './celular.js';
 import { encaixarFaturas } from './fatura.js';
 import { esc } from './formularios.js';
 import * as N from './nuvem.js';
@@ -14,7 +15,7 @@ import { AnexosNuvem } from './pasta-nuvem.js';
 import { Cofrinho, guardarCifrado } from './cofrinho.js';
 import * as R from './regras.js';
 import { TELAS, FORMULARIOS, ACOES } from './telas.js';
-import { apagarAnexosConfirmados, corrigirAnexoRenomeado, SELETOR_FORMULARIO } from './telas/comum.js';
+import { apagarAnexosConfirmados, buscarComLimite, corrigirAnexoRenomeado, SELETOR_FORMULARIO } from './telas/comum.js';
 
 export const E = {
   pasta: null, // atalho para a pasta dos dados
@@ -1059,8 +1060,53 @@ function layout(conteudo, rota) {
       <form data-form="ir" data-ir="buscar" class="busca-topo" role="search"><input name="q" type="search" maxlength="100" placeholder="Buscar…" aria-label="Buscar imóvel, inquilino, CPF, NF ou valor" value="${rota.partes[0] === 'buscar' ? esc(rota.q.q || '') : ''}"></form>
       <div class="conta">${esc(E.usuario.nome)}<br><a href="#/minha-senha">Trocar senha</a> · <a href="#" data-acao="sair">Sair</a></div>
     </header>
-    <div class="faixa nao-imprimir" id="faixa"></div>
-    <main id="conteudo" tabindex="-1"><div id="mensagens" class="nao-imprimir" role="status" aria-live="polite"></div>${conteudo}</main>`;
+    <div class="faixa nao-imprimir" id="faixa"></div>${faixaVersaoNova()}
+    <main id="conteudo" tabindex="-1"><div id="mensagens" class="nao-imprimir" role="status" aria-live="polite"></div>${conteudo}</main>
+    ${barraDoPe(atual)}`;
+}
+
+/**
+ * Barra de botões no pé da tela, só no celular (CSS, largura até 760 px), para usar com uma mão: Painel · Boletos · Inquilinos ·
+ * Buscar · Mais. "Buscar" leva ao campo de busca do topo; "Mais" abre o menu ☰ (que continua no alto). Acende como o menu.
+ */
+const PE = [['#/', 'Painel', '🏠'], ['#/cobrancas', 'Boletos', '💲'], ['#/inquilinos', 'Inquilinos', '👥']];
+function barraDoPe(atual) {
+  const acesa = (h) => { const m = MENU.find((x) => x[0] === h); return !!m && new RegExp(m[2]).test(atual); };
+  return `<nav class="barra-pe nao-imprimir" aria-label="Atalhos do celular">${PE.map(([h, t, ic]) => `<a href="${h}" class="${acesa(h) ? 'ativo' : ''}"${acesa(h) ? ' aria-current="page"' : ''}><span aria-hidden="true">${ic}</span>${t}</a>`).join('')}
+    <button type="button" data-pe="buscar"><span aria-hidden="true">🔍</span>Buscar</button><button type="button" data-pe="mais" aria-expanded="false"><span aria-hidden="true">☰</span>Mais</button></nav>`;
+}
+
+// Versão nova publicada com o aplicativo aberto (no celular ele fica aberto por dias e a troca de tela é só no endereço): ao
+// voltar ao aplicativo, confere no máximo uma vez por hora; se houver, a faixa "Versão nova de 08/12 pronta: tocar para atualizar"
+// (o toque só recarrega, ``atualizarSistema``: a cópia do aparelho fica até a nova chegar inteira).
+let versaoNova = null;
+let versaoConferidaEm = 0;
+function faixaVersaoNova() {
+  return versaoNova ? `<div class="faixa-versao nao-imprimir" id="faixa-versao"><button type="button" class="link-botao" data-acao="atualizarSistema">⟳ ${esc(CEL.textoVersaoNova(versaoNova))}</button></div>` : '';
+}
+async function conferirVersaoNova() {
+  if (!E.usuario || location.protocol === 'file:' || versaoNova || document.visibilityState === 'hidden') return;
+  const agora = Date.now();
+  if (!CEL.horaDeConferirVersao(versaoConferidaEm, agora)) return;
+  versaoConferidaEm = agora;
+  try {
+    const r = await buscarComLimite('index.html', { method: 'HEAD', cache: 'no-store', credentials: 'include' });
+    const nova = r.ok ? CEL.versaoMaisNova(document.lastModified, r.headers.get('last-modified')) : null;
+    if (!nova) return;
+    versaoNova = nova;
+    const faixa = document.getElementById('faixa');
+    if (faixa && !document.getElementById('faixa-versao')) faixa.insertAdjacentHTML('afterend', faixaVersaoNova());
+  } catch { /* sem internet: confere na próxima volta */ }
+}
+
+// Número no ícone do aplicativo instalado: boletos vencidos ainda sem baixa (recontado só quando os dados ou o dia mudam)
+let iconeContado = { dados: null, hoje: '' };
+function atualizarNumeroDoIcone() {
+  if (!E.usuario || !E.d) { iconeContado = { dados: null, hoje: '' }; CEL.marcarIcone(0); return; }
+  const hoje = C.hojeIso();
+  if (iconeContado.dados === E.d && iconeContado.hoje === hoje) return;
+  iconeContado = { dados: E.d, hoje };
+  CEL.marcarIcone(CEL.boletosVencidosSemBaixa(E.d, hoje));
 }
 
 let paginaDesenhada = null;
@@ -1204,6 +1250,7 @@ export async function mostrar(estadoForm = null) {
       montarIndice(app.querySelector('main'), pagina);
     }
     atualizarFaixa();
+    atualizarNumeroDoIcone();
     desenharMensagens();
     mensagens = [];
     try { await montarExtras(app, () => meu === desenhos); } finally { if (meu === desenhos) app.style.minHeight = ''; }
@@ -1533,6 +1580,23 @@ document.addEventListener('click', async (ev) => {
     const topo = menu.closest('header.topo');
     const aberto = topo.classList.toggle('menu-aberto');
     menu.setAttribute('aria-expanded', String(aberto));
+    document.querySelector('[data-pe="mais"]')?.setAttribute('aria-expanded', String(aberto));
+    return;
+  }
+  // barra do pé (celular): "Mais" abre o menu do alto e sobe até ele; "Buscar" sobe e põe o cursor na busca do topo
+  const pe = ev.target.closest('[data-pe]');
+  if (pe) {
+    const topo = document.querySelector('header.topo');
+    if (!topo) return;
+    if (pe.dataset.pe === 'mais') {
+      const aberto = topo.classList.toggle('menu-aberto');
+      topo.querySelector('[data-menu]')?.setAttribute('aria-expanded', String(aberto));
+      pe.setAttribute('aria-expanded', String(aberto));
+      if (aberto) window.scrollTo(0, 0);
+    } else {
+      window.scrollTo(0, 0);
+      topo.querySelector('.busca-topo input')?.focus();
+    }
     return;
   }
   // IPTU's: o quadradinho do mês (sem ação) mostra o mês e o valor ao tocar (no celular não há "passar o mouse")
@@ -1685,6 +1749,7 @@ document.addEventListener('click', (ev) => {
   mostrar();
 });
 window.addEventListener('focus', verificarMudancasExternas);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') conferirVersaoNova(); });
 window.addEventListener('online', verificarMudancasExternas);
 setInterval(verificarMudancasExternas, 30000);
 

@@ -8,6 +8,7 @@ import { caixaNotificacoes } from './notificacoes.js';
 import { caixaProvasContrato } from './cobranca-provas.js';
 import { janela, podeUsuario } from '../app.js';
 import * as C from '../calculos.js';
+import * as CEL from '../celular.js';
 import * as K from '../contratos.js';
 import * as DL from '../documentos-locacao.js';
 import { compBr, dataBr, pct, reais } from '../calculos.js';
@@ -248,8 +249,8 @@ function caixaGarantia(c) {
   }
   if (R.temFiador(c) || fiadores.length) {
     html += `${subtitulo('Fiadores')}<table class="compacta"><tr><th>Nome</th><th>CPF / RG</th><th>Contato</th><th>Vínculo</th><th></th></tr>
-      ${fiadores.map((f) => `<tr><td><b>${esc(f.nome)}</b>${f.endereco ? `<br><span class="suave">${esc(f.endereco)}</span>` : ''}</td><td>${esc(f.cpf || '-')} / ${esc(f.rg || '-')}</td>
-        <td>${esc([f.telefone, f.email].filter(Boolean).join(' · ') || '-')}</td>
+      ${fiadores.map((f) => `<tr><td><b>${esc(f.nome)}</b>${f.endereco ? `<br><span class="suave">${CEL.linkMapa(f.endereco)}</span>` : ''}</td><td>${esc(f.cpf || '-')} / ${esc(f.rg || '-')}</td>
+        <td>${[f.telefone && CEL.linkTelefone(f.telefone, f.nome), f.email && esc(f.email)].filter(Boolean).join(' · ') || '-'}</td>
         <td class="nw">${f.data_entrada ? dataBr(f.data_entrada) : 'início do contrato'} a ${f.data_saida ? dataBr(f.data_saida) : 'fim do contrato'}</td>
         <td class="n">${opera() ? botao('excluirFiador', '×', { id: f.id }, 'x-excluir') : ''}</td></tr>`).join('')
       || `<tr><td colspan="5">${etiqueta('Nenhum fiador cadastrado', 'aviso')}</td></tr>`}</table>`;
@@ -910,7 +911,8 @@ export function telaContrato(c) {
   const outros = R.outrosContratosDaPessoa(d(), c, hoje).filter((x, k, l) => !daCadeia.has(x.id) && x.imovel_id !== c.imovel_id && l.findIndex((y) => y.imovel_id === x.imovel_id) === k);
   const car = R.periodoCarencia(c);
   const pj = c.inquilino_tipo === 'Pessoa jurídica (empresa)';
-  const pessoa = (pre) => esc([c[`${pre}_cpf`] && `CPF/CNPJ ${c[`${pre}_cpf`]}`, c[`${pre}_rg`] && `RG ${c[`${pre}_rg`]}`, c[`${pre}_telefone`], c[`${pre}_email`]].filter(Boolean).join(' · '));
+  // telefone que liga ao tocar (no celular; no computador abre o programa de ligação, se houver)
+  const pessoa = (pre) => [c[`${pre}_cpf`] && esc(`CPF/CNPJ ${c[`${pre}_cpf`]}`), c[`${pre}_rg`] && esc(`RG ${c[`${pre}_rg`]}`), c[`${pre}_telefone`] && CEL.linkTelefone(c[`${pre}_telefone`], c[`${pre}_nome`]), c[`${pre}_email`] && esc(c[`${pre}_email`])].filter(Boolean).join(' · ');
   // inquilino novo (até 2 meses da entrada): troca de titularidade e leitura dos relógios ficam acima dos boletos;
   // depois, vão para o fim da página, antes da saída. Ex.: entrada em 05/10/2026 → acima até 04/12/2026.
   const novo = !!c.data_entrada && hoje < C.somarMesesData(c.data_entrada, 2);
@@ -927,7 +929,7 @@ export function telaContrato(c) {
       ${opera() ? link(`#/novo/contratos?pessoa=${c.id}`, 'Novo contrato desta pessoa em outro imóvel', 'botao secundario') : ''}
       ${botaoDesistenciaContrato(c)}
       ${podeUsuario('admin') ? botao('excluir', 'Excluir', { tabela: 'contratos', id: c.id }, 'perigo') : ''}</div></div>
-    ${i ? `<div class="endereco">📍 ${esc(i.nome)} · ${esc(endereco(i))}</div>` : `<div class="alerta aviso">Sem imóvel vinculado. Use "Editar contrato" para escolher o imóvel.${R.dataApagarSemImovel(c) ? ` Se não for vinculado, este contrato será apagado em <b>${dataBr(R.dataApagarSemImovel(c))}</b>.` : ''}</div>`}
+    ${i ? `<div class="endereco">📍 ${esc(i.nome)} · ${CEL.linkMapa(endereco(i), endereco(i, ', '))}</div>` : `<div class="alerta aviso">Sem imóvel vinculado. Use "Editar contrato" para escolher o imóvel.${R.dataApagarSemImovel(c) ? ` Se não for vinculado, este contrato será apagado em <b>${dataBr(R.dataApagarSemImovel(c))}</b>.` : ''}</div>`}
     ${c.ativo === false ? `<div class="alerta info">Inquilino inativo: não gera boleto.</div>` : ''}
     ${alertaArquivosFaltando(c.id)}
     ${i && R.geraNf(c) && R.contratoAtivo(c, hoje) && !R.participacoesDo(d(), i.id).length ? `<div class="alerta aviso"><b>Imóvel sem empresa que emite a NF.</b> Os boletos saem normalmente, mas não dá para numerar a NF dos pagamentos até definir a empresa (e o percentual) ${link(`#/imovel/${i.id}?ir=empresas`, 'na página do imóvel')}.</div>` : ''}
@@ -946,10 +948,10 @@ export function telaContrato(c) {
     ${caixaAlertasDesligados(c, hoje, alertasDoContrato)}
     <div class="cartao"><h2>Identificação e contato</h2><div class="grade">
       ${item(pj ? 'Nome da empresa' : 'Nome', `<b>${esc(c.inquilino_nome || '-')}</b>`)}
-      ${item('Telefone', `${esc(c.inquilino_telefone || '-')}${c.inquilino_whatsapp && tel ? ` <a class="etiqueta ok" target="_blank" rel="noopener" href="https://wa.me/${tel.length <= 11 ? `55${tel}` : tel}">WhatsApp</a>` : ''}`)}
+      ${item('Telefone', `${CEL.linkTelefone(c.inquilino_telefone, c.inquilino_nome)}${c.inquilino_whatsapp && tel ? ` <a class="etiqueta ok" target="_blank" rel="noopener" href="https://wa.me/${tel.length <= 11 ? `55${tel}` : tel}">WhatsApp</a>` : ''}`)}
       ${item('E-mail', c.inquilino_email ? `<a href="mailto:${esc(c.inquilino_email)}">${esc(c.inquilino_email)}</a>` : '-')}
       ${item('CPF / CNPJ', esc(c.inquilino_cpf || '-'))}${item('RG', esc(c.inquilino_rg || '-'))}
-      ${c.responsavel_nome ? item('Outro contato', esc([c.responsavel_nome, c.responsavel_telefone, c.responsavel_email].filter(Boolean).join(' · '))) : ''}</div>
+      ${c.responsavel_nome ? item('Outro contato', [esc(c.responsavel_nome), c.responsavel_telefone && CEL.linkTelefone(c.responsavel_telefone, c.responsavel_nome), c.responsavel_email && esc(c.responsavel_email)].filter(Boolean).join(' · ')) : ''}</div>
       ${pj ? `<h3>Representante da empresa</h3>${c.representante_nome ? `<p><b>${esc(c.representante_nome)}</b>${c.representante_cargo ? ` (${esc(c.representante_cargo)})` : ''} · ${pessoa('representante')}</p>` : '<div class="alerta aviso">Empresa sem representante cadastrado. Use "Editar contrato".</div>'}` : ''}
       ${c.solidario_nome ? `<h3>Inquilino solidário</h3><p><b>${esc(c.solidario_nome)}</b> · ${pessoa('solidario')}</p><p class="suave">O boleto sai no nome do inquilino principal.</p>` : ''}</div>
     <div class="cartao"><h2>Contrato e valores</h2><div class="grade">

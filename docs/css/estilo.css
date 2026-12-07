@@ -684,6 +684,13 @@ button[disabled], .botao[disabled] { opacity: .5; cursor: not-allowed; filter: n
 .vis-pagina, .vis-corpo img { flex: none; max-width: 100%; height: auto; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); }
 .vis-pagina canvas { display: block; width: 100%; height: 100%; }.vis-aviso { color: #fff; margin-top: 30px; text-align: center; }
 body.com-visualizador { overflow: hidden; }
+/* aumentar e diminuir (botões − e +): ampliada, a página passa da largura da tela e rola para o lado desde a margem esquerda */
+.vis-zoom { display: inline-flex; align-items: center; gap: 4px; }
+.vis-zoom[hidden] { display: none; }
+.vis-zoom button { min-width: 36px; font-size: 18px; line-height: 1; padding: 4px 8px; }
+.vis-tamanho { font-size: 12px; min-width: 36px; text-align: center; }
+.vis-corpo.ampliado { align-items: flex-start; }
+.vis-corpo.ampliado .vis-pagina { max-width: none; }
 /* botão sem destino (ex.: "Contrato" sem o arquivo assinado anexado): apagado, só com a explicação ao passar o mouse */
 .botao.desligado, button.desligado { opacity: .45; cursor: default; pointer-events: auto; filter: grayscale(1); }
 /* Celular: texto que não quebra (nomes compridos, opções com explicação) esticava a página e o telefone "abria" a tela:
@@ -847,3 +854,25 @@ h2 > .recolher-caixa { margin-right: 2px; }
   table.lista-imoveis.cartoes-auto td.valor-imovel::before { content: "Valor do imóvel: "; display: inline; text-transform: none; font-size: 12px; }
   table.lista-imoveis.cartoes-auto td.valor-imovel.sem-valor { display: none; }
 }
+/* Versão nova publicada com o aplicativo aberto (app.js, faixaVersaoNova): uma faixa logo abaixo da do topo; o toque atualiza */
+.faixa-versao { background: #fef3c7; border-bottom: 1px solid #f0c674; padding: 4px 20px; }
+.faixa-versao button.link-botao { font-size: 14px; font-weight: 600; color: var(--primaria-escura); min-height: 36px; padding: 0; }
+/* Endereço que abre no mapa (celular.js, linkMapa) */
+.endereco .mapa-link { color: inherit; text-decoration: underline dotted; }
+/* Barra de botões no pé da tela, só no celular (app.js, barraDoPe): Painel · Boletos · Inquilinos · Buscar · Mais */
+.barra-pe { display: none; }
+@media (max-width: 760px) {
+  .barra-pe { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; background: #fff; border-top: 1px solid var(--borda);
+    box-shadow: 0 -2px 10px rgba(15, 23, 42, .10); padding: 0 0 env(safe-area-inset-bottom); }
+  .barra-pe a, .barra-pe button { flex: 1 1 0; min-width: 0; min-height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 1px; background: none; border: 0; border-radius: 0; color: var(--suave); font-size: 12px; font-weight: 600; padding: 4px 2px; text-decoration: none; }
+  .barra-pe span { font-size: 19px; line-height: 1.1; }
+  .barra-pe a.ativo { color: var(--primaria-escura); box-shadow: inset 0 3px 0 var(--primaria-escura); }
+  main { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+  /* o "Salvar" preso no pé fica acima da barra */
+  #app:has(.barra-pe) form[data-alterado] .barra-salvar { bottom: calc(58px + env(safe-area-inset-bottom)); }
+  /* digitando (o teclado sobe) ou com boletos marcados (a barra deles ocupa o pé): a barra sai da frente */
+  body:has(input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=file]):focus, textarea:focus) .barra-pe, body:has(.barra-lote.com-marcados) .barra-pe { display: none; }
+  .faixa-versao { padding: 4px 12px; }
+}
+@media print { .barra-pe, .faixa-versao { display: none !important; } }
