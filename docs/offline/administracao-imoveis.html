@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-0DtrLdUT4mm4SlQ+I4NbYx2RUxvxsPD/705r/M/Gj+0=' 'sha256-umkXclR0NJDHByF5lG3uGodwLCpDdBDJVSiwuBM5bEE='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-0DtrLdUT4mm4SlQ+I4NbYx2RUxvxsPD/705r/M/Gj+0=' 'sha256-cEIaL/Qz7XVutw69a8ZAoqQIgdX901Z1wZjyTfLkWVg='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="referrer" content="no-referrer">
-<meta name="fontes" content="e9e538797b39cd91">
+<meta name="fontes" content="a923a4773ed78706">
 <title>Administração de Imóveis</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>">
 <style>:root {
@@ -6754,6 +6754,7 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     boletosCaucaoDa: () => boletosCaucaoDa,
     boletosDaNotificacao: () => boletosDaNotificacao,
     boletosDescontadosNaSaida: () => boletosDescontadosNaSaida,
+    boletosDoContrato: () => boletosDoContrato,
     boletosEmAtraso: () => boletosEmAtraso,
     boletosEmOutraNotificacao: () => boletosEmOutraNotificacao,
     boletosParaEmitir: () => boletosParaEmitir,
@@ -7623,6 +7624,7 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     d2.seq[tabela] = proximoCodigo(d2, tabela);
     const r = { id: d2.seq[tabela], ...dados };
     d2[tabela].push(r);
+    if (tabela === "cobrancas") indiceBoletosMudou(d2, r, 1);
     if (tabela === "contratos") lembrarContrato(r);
     if (historico) registrar(d2, usuario, "Inclusão", tabela, r.id, descricao2, visivel(dados), vinculos(d2, tabela, r));
     return r;
@@ -7639,6 +7641,7 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     }
     if (Object.keys(mudancas).length) {
       Object.assign(r, dados);
+      if (tabela === "cobrancas" && "contrato_id" in mudancas) indiceBoletos.delete(d2.cobrancas);
       if (tabela === "contratos" && "perfil_regras_id" in mudancas) lembrarContrato(r);
       const det = Object.fromEntries(Object.entries(mudancas).filter(([k]) => !OCULTOS.has(k)).map(([k, m]) => [k, (tabela === "comunicados" || tabela === "mensagens") && k === "destinos" ? destinosParaHistorico(m.de, m.para) : { de: semPeso(tabela, k, m.de), para: semPeso(tabela, k, m.para) }]));
       if (mudancas.senha_hash) det.senha = "alterada";
@@ -7783,6 +7786,7 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     const i = d2[tabela].findIndex((r2) => r2.id === Number(id));
     if (i < 0) return;
     const [r] = d2[tabela].splice(i, 1);
+    if (tabela === "cobrancas") indiceBoletosMudou(d2, r, -1);
     registrar(d2, usuario, "Exclusão", tabela, r.id, descricao2, visivel(r), vinculos(d2, tabela, r));
     if (tabela === "cobrancas") soltarDoBoletoExcluido(d2, r.id, usuario);
   }
@@ -7913,6 +7917,39 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
   function caucaoSugerida(d2, c, dataRef = hojeIso()) {
     if (!(c.caucao_meses > 0)) return null;
     return c.caucao_meses * aluguelDaCaucao(aluguelAtual(d2, c, dataRef), c);
+  }
+  function boletosDoContrato(d2, contratoId) {
+    const lista3 = d2.cobrancas;
+    let ix = indiceBoletos.get(lista3);
+    if (!ix || ix.n !== lista3.length) {
+      const m = /* @__PURE__ */ new Map();
+      for (const cb of lista3) {
+        const l = m.get(cb.contrato_id);
+        if (l) l.push(cb);
+        else m.set(cb.contrato_id, [cb]);
+      }
+      const novo = { n: lista3.length, m };
+      ix = novo;
+      indiceBoletos.set(lista3, novo);
+      queueMicrotask(() => {
+        if (indiceBoletos.get(lista3) === novo) indiceBoletos.delete(lista3);
+      });
+    }
+    return ix.m.get(contratoId) || [];
+  }
+  function indiceBoletosMudou(d2, cb, sinal) {
+    const ix = indiceBoletos.get(d2.cobrancas);
+    if (!ix) return;
+    if (ix.n !== d2.cobrancas.length - sinal) {
+      indiceBoletos.delete(d2.cobrancas);
+      return;
+    }
+    const l = ix.m.get(cb.contrato_id) || [];
+    if (sinal > 0) {
+      l.push(cb);
+      ix.m.set(cb.contrato_id, l);
+    } else ix.m.set(cb.contrato_id, l.filter((x) => x !== cb));
+    ix.n = d2.cobrancas.length;
   }
   function motivoBoletoTravado(cb, oQue) {
     if (!boletoTravado(cb)) return "";
@@ -8210,7 +8247,7 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
   }
   function saldoReserva(d2, contrato, ignorarCobranca = null, ignorarDevolucao = null) {
     const fora = ignorados(ignorarCobranca);
-    const usado = d2.cobrancas.filter((cb) => cb.contrato_id === contrato.id && !fora(cb)).reduce((s, cb) => s + (cb.reserva_utilizada || 0), 0);
+    const usado = boletosDoContrato(d2, contrato.id).filter((cb) => cb.contrato_id === contrato.id && !fora(cb)).reduce((s, cb) => s + (cb.reserva_utilizada || 0), 0);
     return Math.max((contrato.reserva_valor || 0) - usado - (contrato.reserva_abatida_valor || 0) - (contrato.reserva_usada_anterior || 0) - reservaAcertadaNaTroca(d2, contrato, ignorarDevolucao), 0);
   }
   function reservaAcertadaNaTroca(d2, c, ignorarDevolucao = null) {
@@ -15255,7 +15292,7 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
     out.total = out.honorarios + out.judicial + out.despesas.reduce((s, x) => s + x.valor, 0);
     return out;
   }
-  var TABELAS, SITUACOES, CONCESSIONARIAS_POR_UF, LISTAS, CONFIG_BANCO_PADRAO, MODOS_CONTA_BOLETO, CONTA_BANCO_PADRAO, CANAIS_NOTIFICACAO, MOMENTOS_NOTIFICACAO, NOTIFICACAO_CONTRATO, lista2, buscar, OCULTOS, visivel, IMAGEM_FORA_DO_HISTORICO, semPeso, RESPOSTA_PESADA, FORMULARIOS_DA_TABELA, camposDinheiro, SEM_DESFAZER, CAMPOS_SEM_DESFAZER, CAMPOS_PAGAMENTO_BANCO, textoComparar, camposDaGravacao, CODIGO_DE, nomeCurto, correcoesDo, percentualBonificacao, dataBaseCorrecao, temCaucao, temDeposito, temFiador, fiadoresDo, fiadoresDoContrato, fiadoresAnterioresDo, trocasGarantiaDo, correcoesCaucaoAtual, correcoesGarantiaDo, aplicacoesDo, aplicacaoBaixada, aplicacoesEmVigor, TABELAS_COMPROVANTE, garantiaDepositada, trocaAtual, somaDepositos, aluguelDaCaucao, ehComplementoCaucao, boletoDoMes, ehParcelaAcordo, ehSaldoSaida, ehBoletoAvulso, semMultaJuros, emAcordo, MOTIVO_EM_ACORDO, quitadoNaSaida, boletoTravado, aCobrar, cobertoPelaReserva, QUITADO_RESERVA, quitacoesPelaReservaAte, situacaoSemPagamento, boletosCaucaoDa, parcelasIrmasDoComplemento, recebedoresUsados, notasAplicacao, justificativasPendencias, pendenciaJustificada, AVISO_MULTA_JUROS_ZERO, ignorados, textoCreditoReserva, reservaUsadaPaga, reservaParaMarcarAbatida, textoCreditoSobra, segurosDoContrato, temFci, fciDoMes, COBRANCA_IPTU_QUITADO, valoresIptu, IPTU_DIVISAO_NOVA_DESDE, dividirIptu, vencimentoParcela, mesBoletoDaParcela, usaTarifaPadrao, CAMPOS_RECALCULO, CAMPOS_MANUAIS, JUNTOS_DO_MANUAL, totais, previstoNoPagamento, pagoAMaisDo, MOTIVO_PAGO_A_MENOS, textoDiferenca, diferencaPendente, faturasDe, participacoesDo, numeroFatura, nfseVale, geraNf, MODELO_AIRBNB, CAMPOS_MODELO_AIRBNB, modeloAirbnb, chavePendente, mesFechado, entradasAirbnbSemDestino, aditivoDaRenovacao, CAMPOS_GARANTIA, fixosDoBoleto, somaValores, cobrancasEmAberto, boletosSemOcupacaoDo, DIAS_AVISO_SAIDA, nomeDebitoSaida, valorDebitoSaida, RELOGIOS, textoLeitura, porData, leiturasDoImovel, leiturasDo, CAMPOS_PESSOA, CAMPOS_CONDICOES, dadosDaPessoa, MODOS_FICHA, CAMPOS_ARQUIVO_FICHA, COMPROVANTES_DINHEIRO_FICHA, CAMPOS_PROPOSTA_FICHA, DOCUMENTOS_RENDA, DICA_DOCUMENTOS, PJ2, casadoOuUniao, fichaComConjuge, PARTES_DOCUMENTOS_PF, separacaoTotal, documentosDoFiador, VAGAS_FIADOR_FICHA, fiadoresDaFicha, fichaAberta, fichaAbertaDoImovel, fichaSemContrato, devolucaoPendente, condicoesDaReservaAgora, condicoesDaReserva, prazoDosDocumentosTexto, valorDaReserva, retencaoDaReserva, reaberturaDaFicha, devolverReservaAte, fichaSemDocumentos, inicioPrazoApagarFicha, apagarFichaEsperaDevolucao, dataApagarDocumentosFicha, FICHA_FICA, fichaFica, fichasComDadosVencidos, fichasComDocumentosVencidos, FICAM_SEM_O_CONTRATO, relogiosDoContrato, leituraObrigatoria, relogiosObrigatorios, leituraDo, encerramentoDo, boletoDoSaldo, garantiaADevolverNaSaida, COMPROVANTE_SAIDA_DESDE, pastaDoBoletoPdf, GARANTIAS_DEPOSITADAS, podeRemoverComprovanteGarantia, titularidadeDevolvida, boletosParaReemitir, DOCUMENTOS_ENTRADA, campoArquivoDoc, campoPerdidoDoc, campoPerdidoPendente, campoParcialDoc, documentoPerdido, documentoParcial, contratoHerdado, renovacaoDoPrazo, fimRenovado, continuadoPor, fimDeVinculo, aditivoDaTroca, trocaAguardaAditivo, TABELAS_GARANTIA, CAMPOS_PAGAMENTO_GARANTIA, pagamentoDoAnterior, segurosPassadosAoHerdeiro, segurosAHerdar, garantiaAHerdar, LANCAMENTOS_GARANTIA_HERDADA, lancamentosNoAnterior, garantiaNova, devolucoesGarantiaDo, devolucoesDaTrocaDeTitular, devolucaoDaTrocaDeGarantia, garantiaDevolvidaNaTroca, devolucoesDeTrocaPendentes, garantiaHerdada, documentoFalta, textoParte, anterioresEncerrados, CONTAS_ENTRADA, ETAPAS_ENTRADA, rotinaRecente, companhiaCurtaDaConta, tamanhosVistos, COMPROVANTES_NO_CONTRATO, porDataAditivo, aditivosDo, aditivoPerdido, aditivosValidos, aditivosAguardando, aditivosDeVencimento, porDataVistoria, vistoriasDo, ultimaVistoriaDoImovel, TIPOS_ALERTA, CORES_ALERTA, ENFASES_ALERTA, PADRAO_ALERTA, ESTILOS_ALERTA_PADRAO, ANTECEDENCIA_ALERTA, estiloAlerta, ordemGuardada, LIMITE_DESCRICAO_BOLETO, SITUACOES_BANCO, carteiraDaConta, centavosParaReais, reaisParaCentavos, configBanco, contasSoArquivo, contaSoArquivo, contasDoExtrato, contaBanco, limparId, contaPreMarcada, EMISSAO_EM_ANDAMENTO_MS, corta, encargosParaComparar, descontoLiberado, diasBaixaDaConta, valorNoBanco, pedidoNegativacaoC6, aguardandoCredito, emitidoNoBanco, boletosParaEmitir, vencidosSemEmissao, boletosDoMesSemEmissao, solicitacoesDo, MEIOS_NOTIFICACAO, NOTIFICACAO_ABERTA, notificacaoEmAberto, limiteNotificacao, notificacoesDo, MODELOS_ATRASO, ehNotificacaoAtraso, boletosEmAtraso, boletosDaNotificacao, numeroDaNotificacao, textoMultaNotificacao, multaSugerida, reformasDo, ganhosAirbnbDo, nfAirbnbDe, aliquotaImpostos, TIPOS_DESPESA, despesasDo, ocupadoEm, NOMES_CONTAS, inquilinoPagaCondominio, ressarcimentosDo, TAXAS_CONDOMINIO, taxasCondominioUsadas, competenciaDoMesVencimento, mesVencimentoDaCompetencia, ressarcimentoConfirmado, ressarcimentosSemComprovante, textoCreditoRessarcimento, MESES_FECHAMENTO_ATRASADO, competenciaDoReajuste, correcaoDoReajuste, cartaDoReajuste, CARTA_COM_BOLETO_CORRIGIDO_DESDE, DESTINOS_MOVIMENTACAO, contratoEncerrado, FAIXAS_ATRASO, reguaCobranca, passoDaRegua, parcelasDoAcordo, origensDoAcordo, nomeNoAcordo, IMPOSTOS, PRESUNCAO, LIMITE_ADICIONAL_IRPJ, LIMITE_LC224_TRIMESTRE, INICIO_LC224, trimestreDe, mesesDoTrimestre, mesDoPeriodoGuia, guiaDo, diaUtilAteh2, MINIMO_GUIA, guiasDoPeriodo, CONFIG_BANCO_FASE2, idPastaAno, idContador, decodificarIdContador, contaBancaria, apelidoDaConta, competenciaDoComprovante, pagosAquiAbertosNoBanco, textoDeBusca, assinaturaLembrete, DIAS_ADIAR_ALERTA, DIAS_CUIDANDO_ALERTA, chaveAlerta, alvoDoAlerta, mesmoAlvo, desligamentosOrfaos, TIPOS_ALERTA_DO_IMOVEL, PRAZO_CONTESTAR_SAIDA, prazoContestarSaida, mudarRegraSistema, voltarRegrasAoPadrao, contratosDoPerfil, TIPOS_REGISTRO_COBRANCA, registrosCobrancaDo, acordoDoBoleto, gastoDaCobranca, AVISOS_COBRANCA, textoDespesa;
+  var TABELAS, SITUACOES, CONCESSIONARIAS_POR_UF, LISTAS, CONFIG_BANCO_PADRAO, MODOS_CONTA_BOLETO, CONTA_BANCO_PADRAO, CANAIS_NOTIFICACAO, MOMENTOS_NOTIFICACAO, NOTIFICACAO_CONTRATO, lista2, buscar, OCULTOS, visivel, IMAGEM_FORA_DO_HISTORICO, semPeso, RESPOSTA_PESADA, FORMULARIOS_DA_TABELA, camposDinheiro, SEM_DESFAZER, CAMPOS_SEM_DESFAZER, CAMPOS_PAGAMENTO_BANCO, textoComparar, camposDaGravacao, CODIGO_DE, nomeCurto, correcoesDo, percentualBonificacao, dataBaseCorrecao, temCaucao, temDeposito, temFiador, fiadoresDo, fiadoresDoContrato, fiadoresAnterioresDo, trocasGarantiaDo, correcoesCaucaoAtual, correcoesGarantiaDo, aplicacoesDo, aplicacaoBaixada, aplicacoesEmVigor, TABELAS_COMPROVANTE, garantiaDepositada, trocaAtual, somaDepositos, aluguelDaCaucao, ehComplementoCaucao, indiceBoletos, boletoDoMes, ehParcelaAcordo, ehSaldoSaida, ehBoletoAvulso, semMultaJuros, emAcordo, MOTIVO_EM_ACORDO, quitadoNaSaida, boletoTravado, aCobrar, cobertoPelaReserva, QUITADO_RESERVA, quitacoesPelaReservaAte, situacaoSemPagamento, boletosCaucaoDa, parcelasIrmasDoComplemento, recebedoresUsados, notasAplicacao, justificativasPendencias, pendenciaJustificada, AVISO_MULTA_JUROS_ZERO, ignorados, textoCreditoReserva, reservaUsadaPaga, reservaParaMarcarAbatida, textoCreditoSobra, segurosDoContrato, temFci, fciDoMes, COBRANCA_IPTU_QUITADO, valoresIptu, IPTU_DIVISAO_NOVA_DESDE, dividirIptu, vencimentoParcela, mesBoletoDaParcela, usaTarifaPadrao, CAMPOS_RECALCULO, CAMPOS_MANUAIS, JUNTOS_DO_MANUAL, totais, previstoNoPagamento, pagoAMaisDo, MOTIVO_PAGO_A_MENOS, textoDiferenca, diferencaPendente, faturasDe, participacoesDo, numeroFatura, nfseVale, geraNf, MODELO_AIRBNB, CAMPOS_MODELO_AIRBNB, modeloAirbnb, chavePendente, mesFechado, entradasAirbnbSemDestino, aditivoDaRenovacao, CAMPOS_GARANTIA, fixosDoBoleto, somaValores, cobrancasEmAberto, boletosSemOcupacaoDo, DIAS_AVISO_SAIDA, nomeDebitoSaida, valorDebitoSaida, RELOGIOS, textoLeitura, porData, leiturasDoImovel, leiturasDo, CAMPOS_PESSOA, CAMPOS_CONDICOES, dadosDaPessoa, MODOS_FICHA, CAMPOS_ARQUIVO_FICHA, COMPROVANTES_DINHEIRO_FICHA, CAMPOS_PROPOSTA_FICHA, DOCUMENTOS_RENDA, DICA_DOCUMENTOS, PJ2, casadoOuUniao, fichaComConjuge, PARTES_DOCUMENTOS_PF, separacaoTotal, documentosDoFiador, VAGAS_FIADOR_FICHA, fiadoresDaFicha, fichaAberta, fichaAbertaDoImovel, fichaSemContrato, devolucaoPendente, condicoesDaReservaAgora, condicoesDaReserva, prazoDosDocumentosTexto, valorDaReserva, retencaoDaReserva, reaberturaDaFicha, devolverReservaAte, fichaSemDocumentos, inicioPrazoApagarFicha, apagarFichaEsperaDevolucao, dataApagarDocumentosFicha, FICHA_FICA, fichaFica, fichasComDadosVencidos, fichasComDocumentosVencidos, FICAM_SEM_O_CONTRATO, relogiosDoContrato, leituraObrigatoria, relogiosObrigatorios, leituraDo, encerramentoDo, boletoDoSaldo, garantiaADevolverNaSaida, COMPROVANTE_SAIDA_DESDE, pastaDoBoletoPdf, GARANTIAS_DEPOSITADAS, podeRemoverComprovanteGarantia, titularidadeDevolvida, boletosParaReemitir, DOCUMENTOS_ENTRADA, campoArquivoDoc, campoPerdidoDoc, campoPerdidoPendente, campoParcialDoc, documentoPerdido, documentoParcial, contratoHerdado, renovacaoDoPrazo, fimRenovado, continuadoPor, fimDeVinculo, aditivoDaTroca, trocaAguardaAditivo, TABELAS_GARANTIA, CAMPOS_PAGAMENTO_GARANTIA, pagamentoDoAnterior, segurosPassadosAoHerdeiro, segurosAHerdar, garantiaAHerdar, LANCAMENTOS_GARANTIA_HERDADA, lancamentosNoAnterior, garantiaNova, devolucoesGarantiaDo, devolucoesDaTrocaDeTitular, devolucaoDaTrocaDeGarantia, garantiaDevolvidaNaTroca, devolucoesDeTrocaPendentes, garantiaHerdada, documentoFalta, textoParte, anterioresEncerrados, CONTAS_ENTRADA, ETAPAS_ENTRADA, rotinaRecente, companhiaCurtaDaConta, tamanhosVistos, COMPROVANTES_NO_CONTRATO, porDataAditivo, aditivosDo, aditivoPerdido, aditivosValidos, aditivosAguardando, aditivosDeVencimento, porDataVistoria, vistoriasDo, ultimaVistoriaDoImovel, TIPOS_ALERTA, CORES_ALERTA, ENFASES_ALERTA, PADRAO_ALERTA, ESTILOS_ALERTA_PADRAO, ANTECEDENCIA_ALERTA, estiloAlerta, ordemGuardada, LIMITE_DESCRICAO_BOLETO, SITUACOES_BANCO, carteiraDaConta, centavosParaReais, reaisParaCentavos, configBanco, contasSoArquivo, contaSoArquivo, contasDoExtrato, contaBanco, limparId, contaPreMarcada, EMISSAO_EM_ANDAMENTO_MS, corta, encargosParaComparar, descontoLiberado, diasBaixaDaConta, valorNoBanco, pedidoNegativacaoC6, aguardandoCredito, emitidoNoBanco, boletosParaEmitir, vencidosSemEmissao, boletosDoMesSemEmissao, solicitacoesDo, MEIOS_NOTIFICACAO, NOTIFICACAO_ABERTA, notificacaoEmAberto, limiteNotificacao, notificacoesDo, MODELOS_ATRASO, ehNotificacaoAtraso, boletosEmAtraso, boletosDaNotificacao, numeroDaNotificacao, textoMultaNotificacao, multaSugerida, reformasDo, ganhosAirbnbDo, nfAirbnbDe, aliquotaImpostos, TIPOS_DESPESA, despesasDo, ocupadoEm, NOMES_CONTAS, inquilinoPagaCondominio, ressarcimentosDo, TAXAS_CONDOMINIO, taxasCondominioUsadas, competenciaDoMesVencimento, mesVencimentoDaCompetencia, ressarcimentoConfirmado, ressarcimentosSemComprovante, textoCreditoRessarcimento, MESES_FECHAMENTO_ATRASADO, competenciaDoReajuste, correcaoDoReajuste, cartaDoReajuste, CARTA_COM_BOLETO_CORRIGIDO_DESDE, DESTINOS_MOVIMENTACAO, contratoEncerrado, FAIXAS_ATRASO, reguaCobranca, passoDaRegua, parcelasDoAcordo, origensDoAcordo, nomeNoAcordo, IMPOSTOS, PRESUNCAO, LIMITE_ADICIONAL_IRPJ, LIMITE_LC224_TRIMESTRE, INICIO_LC224, trimestreDe, mesesDoTrimestre, mesDoPeriodoGuia, guiaDo, diaUtilAteh2, MINIMO_GUIA, guiasDoPeriodo, CONFIG_BANCO_FASE2, idPastaAno, idContador, decodificarIdContador, contaBancaria, apelidoDaConta, competenciaDoComprovante, pagosAquiAbertosNoBanco, textoDeBusca, assinaturaLembrete, DIAS_ADIAR_ALERTA, DIAS_CUIDANDO_ALERTA, chaveAlerta, alvoDoAlerta, mesmoAlvo, desligamentosOrfaos, TIPOS_ALERTA_DO_IMOVEL, PRAZO_CONTESTAR_SAIDA, prazoContestarSaida, mudarRegraSistema, voltarRegrasAoPadrao, contratosDoPerfil, TIPOS_REGISTRO_COBRANCA, registrosCobrancaDo, acordoDoBoleto, gastoDaCobranca, AVISOS_COBRANCA, textoDespesa;
   var init_regras = __esm({
     "docs/js/regras.js"() {
       init_alertas();
@@ -15410,7 +15447,8 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
       somaDepositos = (d2, c, qual) => depositosGarantiaDo(d2, c, qual).reduce((s, x) => s + x.valor, 0);
       aluguelDaCaucao = (aluguel, c) => regra("caucao_base", c) === "cheio" ? aluguel : aluguel - descontoPorPercentual(aluguel, percentualBonificacao(c));
       ehComplementoCaucao = (cb) => cb.caucao_complemento > 0;
-      boletoDoMes = (d2, contratoId, comp) => d2.cobrancas.find((x) => x.contrato_id === contratoId && x.competencia === comp && !ehBoletoAvulso(x)) || null;
+      indiceBoletos = /* @__PURE__ */ new WeakMap();
+      boletoDoMes = (d2, contratoId, comp) => boletosDoContrato(d2, contratoId).find((x) => x.contrato_id === contratoId && x.competencia === comp && !ehBoletoAvulso(x)) || null;
       ehParcelaAcordo = (cb) => !!cb.acordo_parcela_de;
       ehSaldoSaida = (cb) => !!cb.saldo_saida_de;
       ehBoletoAvulso = (cb) => ehComplementoCaucao(cb) || ehParcelaAcordo(cb) || ehSaldoSaida(cb);
@@ -15704,7 +15742,7 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
       };
       podeRemoverComprovanteGarantia = (d2, c, qual) => !garantiaHerdada(d2, c) && !!(c[GARANTIAS_DEPOSITADAS[qual].comprovante] || c[`${qual}_por_depositos`]) && (qual !== "caucao" || !correcoesCaucaoAtual(d2, c).length);
       titularidadeDevolvida = (d2, c) => d2.titularidades.some((t) => t.imovel_id === c.imovel_id && t.tipo === "Volta para o proprietário" && (t.contrato_id === c.id || String(t.data || "") >= String(c.data_saida || "")));
-      boletosParaReemitir = (d2, c) => d2.cobrancas.filter((cb) => cb.contrato_id === c.id && cb.reemitir_banco && !cb.data_pagamento && cb.banco && cb.banco.situacao === "emitido" && (cb.banco.vencimento || cb.reemitir_banco.vencimento_banco) === cb.reemitir_banco.vencimento_banco && cb.reemitir_banco.vencimento_banco !== cb.vencimento);
+      boletosParaReemitir = (d2, c) => boletosDoContrato(d2, c.id).filter((cb) => cb.contrato_id === c.id && cb.reemitir_banco && !cb.data_pagamento && cb.banco && cb.banco.situacao === "emitido" && (cb.banco.vencimento || cb.reemitir_banco.vencimento_banco) === cb.reemitir_banco.vencimento_banco && cb.reemitir_banco.vencimento_banco !== cb.vencimento);
       DOCUMENTOS_ENTRADA = [
         ["doc_contrato_em", "Contrato de locação", "assinado"],
         ["doc_vistoria_em", "Vistoria de entrada", "assinada"],
@@ -16705,6 +16743,7 @@ ${xref}
     assinaturaLida: () => assinaturaLida,
     backupDiario: () => backupDiario,
     copiasEmConflito: () => copiasEmConflito,
+    dadosDoZip: () => dadosDoZip,
     escolherPasta: () => escolherPasta,
     escreverTexto: () => escreverTexto,
     esquecerPastaSegura: () => esquecerPastaSegura,
@@ -17090,6 +17129,18 @@ ${naoIncluidos.join("\r\n")}\r
     aoAndar({ fase: "compactando", pct: 0 });
     return zip.generateAsync({ type: "blob", compression: "DEFLATE" }, (m) => aoAndar({ fase: "compactando", pct: m.percent }));
   }
+  function dadosDoZip(texto3) {
+    let bruto;
+    try {
+      bruto = JSON.parse(texto3);
+    } catch {
+      throw new ErroUsuario(`O ${ARQUIVO_BANCO} do ZIP não dá para ler (arquivo estragado). Nada foi importado.`);
+    }
+    if (!bruto || typeof bruto !== "object" || Array.isArray(bruto) || bruto.formato !== "imoveis-v1" || !Array.isArray(bruto.contratos)) {
+      throw new ErroUsuario('O ZIP não é uma exportação deste sistema (Sistema → "Exportar tudo"). Nada foi importado.');
+    }
+    return bruto;
+  }
   async function importarZip(JSZip, pasta, arquivoZip, dadosAtuais, info = {}) {
     const zip = await JSZip.loadAsync(arquivoZip);
     const banco = zip.file(ARQUIVO_BANCO);
@@ -17109,8 +17160,11 @@ ${naoIncluidos.join("\r\n")}\r
       if (pastas.some((p2) => !p2) || partes.length < 2) throw new Error(`Arquivo inesperado dentro do ZIP: ${n}`);
       entradas.push({ entrada, pastas, nome: limparNome(partes.at(-1)) });
     }
-    const novos = normalizar(JSON.parse(await banco.async("string")));
-    if (novos.formato !== "imoveis-v1") throw new Error("O ZIP não é uma exportação deste sistema.");
+    const bruto = dadosDoZip(await banco.async("string"));
+    const resumo4 = { contratos: bruto.contratos.length, imoveis: Array.isArray(bruto.imoveis) ? bruto.imoveis.length : 0 };
+    const temHoje = !!dadosAtuais && (dadosAtuais.contratos || []).length + (dadosAtuais.imoveis || []).length > 0;
+    if (temHoje && !resumo4.contratos && !resumo4.imoveis && info.perguntar && !await info.perguntar(resumo4)) return null;
+    const novos = normalizar(bruto);
     if (!novos.usuarios.length && dadosAtuais) {
       novos.usuarios = dadosAtuais.usuarios;
       novos.seq.usuarios = dadosAtuais.seq.usuarios;
@@ -21935,7 +21989,8 @@ Pelo link você preenche os dados, manda os documentos e, depois, a ficha assina
         usar(`${x.tabela === "fiadores" ? "fiador do contrato" : `${TABELAS[x.tabela] || x.tabela} do contrato`} de ${nomeC(c)}`, fimContrato(c));
         continue;
       }
-      usar(`${TABELAS[x.tabela] || x.tabela} nº ${r.id}`, r.data || r.data_emissao || r.vencimento || r.decisao_data || null);
+      const datas = [r.data, r.data_emissao, r.vencimento, r.decisao_data, r.data_pagamento, r.pago_em].filter((v) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v)).map((v) => v.slice(0, 10)).sort();
+      usar(`${TABELAS[x.tabela] || x.tabela} nº ${r.id}`, datas.at(-1) || null);
     }
     return out;
   }
@@ -21980,6 +22035,21 @@ Pelo link você preenche os dados, manda os documentos e, depois, a ficha assina
     const suf = m && m[3];
     return Object.keys(r).filter((k) => k === campo2 || pre && k.startsWith(pre) || suf && k.endsWith(suf));
   }
+  function semONome(texto3, nome) {
+    const base = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase();
+    const t = texto3.normalize("NFC");
+    const semAcento3 = base(t);
+    if (semAcento3.length !== t.length) return texto3;
+    const partes = base(nome).split(/\s+/).filter(Boolean).map((p2) => p2.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    const achar = new RegExp(partes.join("\\s+"), "g");
+    let out = "";
+    let de = 0;
+    for (const m of semAcento3.matchAll(achar)) {
+      out += `${t.slice(de, m.index)}(nome apagado)`;
+      de = m.index + m[0].length;
+    }
+    return de ? out + t.slice(de) : texto3;
+  }
   function apagarPessoa(d2, cpf, usuario, hoje3 = hojeIso()) {
     const s = situacaoParaApagar(d2, cpf, hoje3);
     if (!s.pode) throw new ErroUsuario(s.motivo || "Esta pessoa ainda não pode ser apagada.");
@@ -21997,10 +22067,22 @@ Pelo link você preenche os dados, manda os documentos e, depois, a ficha assina
         let lista3 = r;
         for (const k of partes.slice(0, -2)) lista3 = lista3?.[k];
         const i = Number(partes.at(-2));
-        if (Array.isArray(lista3) && Number.isInteger(i)) lista3[i] = SAI;
+        const dono = lista3?.[partes.at(-2)];
         const set = camposLimpos.get(`${x.tabela}:${x.id}`) || /* @__PURE__ */ new Set();
         set.add(partes[0]);
         camposLimpos.set(`${x.tabela}:${x.id}`, set);
+        if (Array.isArray(lista3) && Number.isInteger(i)) lista3[i] = SAI;
+        else if (dono && typeof dono === "object" && !Array.isArray(dono)) {
+          const nome = typeof dono.nome === "string" ? dono.nome.trim() : "";
+          for (const k of Object.keys(dono)) dono[k] = null;
+          for (const k of ["descricao", "titulo"]) {
+            const novo = nome.length >= 3 && typeof r[k] === "string" ? semONome(r[k], nome) : r[k];
+            if (novo !== r[k]) {
+              r[k] = novo;
+              set.add(k);
+            }
+          }
+        }
       } else {
         const campos = camposDoPapel(r, x.campo);
         for (const k of campos) r[k] = null;
@@ -24574,6 +24656,10 @@ ${DICA_DOCUMENTOS}`].join("\n");
     const citados = `${m && m.descricao || ""} ${m && m.titulo || ""}`.match(/[A-Za-z0-9][A-Za-z0-9-]{5,}/g) || [];
     return [...new Set([m && m.end_to_end_id, m && m.local_reference, ...citados].map(idNormal).filter(idUtil))];
   }
+  function idsFracosDaMov(m) {
+    const proprios = new Set([m && m.end_to_end_id, m && m.local_reference].map(idNormal));
+    return identificadoresDaMov(m).filter((x) => idFraco(x) && !proprios.has(x));
+  }
   function boletosPorIdentificador(cobrancas) {
     const mapa = /* @__PURE__ */ new Map();
     for (const cb of cobrancas) if (cb.banco) {
@@ -24581,12 +24667,16 @@ ${DICA_DOCUMENTOS}`].join("\n");
     }
     return mapa;
   }
-  function casarBoletos(d2, valor, data2, dias, { idExterno = null, nossoNumero = null, movId = null, dataCredito = null, indice = null, pix = false, pagouConhecido = false, ids = null } = {}) {
+  function casarBoletos(d2, valor, data2, dias, { idExterno = null, nossoNumero = null, movId = null, dataCredito = null, indice = null, pix = false, pagouConhecido = false, ids = null, fracos = null } = {}) {
     const ib = indice && indice.boletos ? indice.boletos() : null;
     const abertos = ib ? ib.abertos : d2.cobrancas.filter(emAberto);
     if (ids && ids.length) {
       const porId = ib ? ib.porIdentificador : boletosPorIdentificador(d2.cobrancas);
-      const cb = ids.map((i) => porId.get(i)).find(Boolean);
+      const exato2 = (x) => x.data_pagamento ? x.valor_pago === valor : emAberto(x) && (valor === (ib ? ib.pontual.get(x) : totais(x).a_pagar_pontual) || (pix ? [data2] : datasPossiveisDoPagamento(data2, false, diasDo(x, dias))).some((p2) => valor === previstoNoPagamento(x, p2).valor_devido));
+      const cb = ids.map((i) => {
+        const x = porId.get(i);
+        return x && (!fracos || !fracos.includes(i) || !pix && exato2(x)) ? x : null;
+      }).find(Boolean);
       if (cb) {
         if (emAberto(cb)) {
           const pontual = ib ? ib.pontual.get(cb) : totais(cb).a_pagar_pontual;
@@ -24750,7 +24840,7 @@ ${DICA_DOCUMENTOS}`].join("\n");
     const out = [];
     for (const m of movs2 || []) {
       if (m.tipo !== "entrada" || m.classificacao || ehDevolucao(m)) continue;
-      for (const a of casarBoletos(d2, m.valor, m.data, tol, { movId: m.id, indice, pix: ehPix(m), ids: identificadoresDaMov(m) })) {
+      for (const a of casarBoletos(d2, m.valor, m.data, tol, { movId: m.id, indice, pix: ehPix(m), ids: identificadoresDaMov(m), fracos: idsFracosDaMov(m) })) {
         out.push({ movimentacao_id: m.id, cobranca_id: a.cobranca.id, certeza: a.certeza, previsto: a.previsto, pagouEmDia: a.pagouEmDia, jaPago: !!a.jaPago, peloId: !!a.peloId, semId: !!a.semId });
       }
     }
@@ -25104,7 +25194,12 @@ ${DICA_DOCUMENTOS}`].join("\n");
     if (!ids.length) return null;
     const ib = indice && indice.boletos ? indice.boletos() : null;
     const porId = ib ? ib.porIdentificador : boletosPorIdentificador(d2.cobrancas);
-    const cb = ids.map((i) => porId.get(i)).find(Boolean);
+    const fracos = idsFracosDaMov(mov2);
+    const pix = ehPix(mov2);
+    const cb = ids.map((i) => {
+      const x = porId.get(i);
+      return x && (!fracos.includes(i) || !pix && x.valor_pago === mov2.valor) ? x : null;
+    }).find(Boolean);
     if (!cb || !cb.data_pagamento || !cb.movimentacao_id || cb.movimentacao_id === mov2.id) return null;
     const c = buscar(d2, "contratos", cb.contrato_id);
     return {
@@ -25689,7 +25784,7 @@ ${DICA_DOCUMENTOS}`].join("\n");
     if (m.observacoes) partes.push(m.observacoes);
     return partes.join(" · ");
   }
-  var CLASSIFICACOES, SO_SAIDA, SO_ENTRADA, destinoServe, SITUACOES_PAGAMENTO, SITUACAO_C6, TRANSICOES, cfg5, hoje2, dataDoBanco, dataDe, centavosDoC6, reaisParaC6, contasConfiguradas, empresaDaConta, contaDaEmpresa, fonteDe, maiusculaSemAcento, descricaoComparavel, referenciaNoBanco, soDoCsv, CAMPOS_DESTINO, dataOfx, marca, nomeColuna, COLUNAS_CSV, nomesProcurados, pagosNoBancoSemRegistro, DIAS_AGUARDANDO_CREDITO, nomeSemAcento, nomePadraoComprovante, emAberto, semDigitos, ligavel, pagoEntre, ehPix, diasCompensacaoBoleto, idNormal, idUtil, ultimoCreditoEmDia, diasDo, semIdentificacao, PALAVRAS, textoDaMov, despesasLigadasAoExtrato, podeSerPonta, indiceGuardado, classificacaoDaOrigem, ehDevolucao, idsDePix, DIAS_BUSCA_DEVOLUCAO, quemDoBoleto, pagamentoCitado, carimbo, codigoDeBarras, conteudoComparavel, mesmoConteudo, pagamentosAtivos, ENVIADO_C6, DESTINO_CURTO;
+  var CLASSIFICACOES, SO_SAIDA, SO_ENTRADA, destinoServe, SITUACOES_PAGAMENTO, SITUACAO_C6, TRANSICOES, cfg5, hoje2, dataDoBanco, dataDe, centavosDoC6, reaisParaC6, contasConfiguradas, empresaDaConta, contaDaEmpresa, fonteDe, maiusculaSemAcento, descricaoComparavel, referenciaNoBanco, soDoCsv, CAMPOS_DESTINO, dataOfx, marca, nomeColuna, COLUNAS_CSV, nomesProcurados, pagosNoBancoSemRegistro, DIAS_AGUARDANDO_CREDITO, nomeSemAcento, nomePadraoComprovante, emAberto, semDigitos, ligavel, pagoEntre, ehPix, diasCompensacaoBoleto, idNormal, idUtil, idFraco, ultimoCreditoEmDia, diasDo, semIdentificacao, PALAVRAS, textoDaMov, despesasLigadasAoExtrato, podeSerPonta, indiceGuardado, classificacaoDaOrigem, ehDevolucao, idsDePix, DIAS_BUSCA_DEVOLUCAO, quemDoBoleto, pagamentoCitado, carimbo, codigoDeBarras, conteudoComparavel, mesmoConteudo, pagamentosAtivos, ENVIADO_C6, DESTINO_CURTO;
   var init_conciliacao = __esm({
     "docs/js/conciliacao.js"() {
       init_c6_comum();
@@ -25820,6 +25915,7 @@ ${DICA_DOCUMENTOS}`].join("\n");
         return /^\d+$/.test(x) ? x.replace(/^0+/, "") : x;
       };
       idUtil = (x) => x.length >= 6 && /\d/.test(x);
+      idFraco = (x) => x.length < 20;
       ultimoCreditoEmDia = (cb, pix, dias) => pix ? limitePagamento(cb.vencimento) : somarDiasUteis(limitePagamento(cb.vencimento), dias);
       diasDo = (cb, dias) => dias ?? diasCompensacaoBoleto(cb);
       semIdentificacao = (lista3) => {
@@ -47115,8 +47211,12 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
           if (!arq || !arq.size) throw new ErroUsuario("Escolha o arquivo ZIP.");
           if (f.get("confirmo") !== "1") throw new ErroUsuario("Marque a confirmação: a importação substitui os dados desta pasta.");
           const JSZip = await jsZip();
-          const lidos = {};
+          const lidos = { perguntar: () => confirmar(`O ZIP ${arq.name} não tem nenhum contrato nem imóvel; esta pasta tem ${E.d.contratos.length} contrato(s) e ${E.d.imoveis.length} imóvel(is). Importar troca tudo pelo ZIP vazio.`, { titulo: "Importar um ZIP vazio?", sim: "Importar mesmo assim", forte: true }) };
           const novos = await importarZip(JSZip, E.pasta, arq, E.d, lidos);
+          if (!novos) {
+            aviso("Nada foi importado.");
+            return;
+          }
           E.d = novos;
           await alterar((db) => registrar(db, login(), "Importação", "banco", null, `Dados importados de ${arq.name}${lidos.naoIncluidos.length ? ` (${lidos.naoIncluidos.length} anexo(s) não estavam no ZIP)` : ""}`, null, {}, false));
           E.usuario = E.d.usuarios.find((u) => u.login === E.usuario.login && u.ativo) || null;
