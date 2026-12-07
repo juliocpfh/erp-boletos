@@ -46,12 +46,28 @@ test('A2: termo de troca de garantia sai com a garantia nova registrada (cláusu
   // campos sugeridos pela troca registrada
   assert.deepEqual(DL.camposDaTrocaDeGarantia(d, c, R.trocasGarantiaDo(d, c.id)[0]),
     { data_troca: '2027-03-15', garantia_anterior: 'a caução de R$ 6.900,00', garantia_nova: 'a fiança prestada por JOSÉ FIADOR' });
-  // troca de fiador: o termo, gerado antes da data da troca, leva só o fiador novo
+  // troca de fiador: o termo, gerado antes da data da troca, tem o fiador novo como FIADOR (qualificado e na cláusula) e o que
+  // sai assina como "FIADOR QUE SAI", com o cônjuge (dono, 07/12/2026)
   const jose = d.fiadores.find((f) => f.nome === 'José Fiador');
   R.trocarGarantia(d, c.id, { data: '2027-06-01', garantia_tipo: 'Fiador' }, 'j', { saem: [jose.id], novos: [{ nome: 'Rita Fiadora', cpf: '529.982.247-25', genero: 'Feminino', estado_civil: 'Solteiro(a)' }] });
   const t2 = documento(d, c, 'aditivo_garantia', { ...valores, data_troca: '2027-06-01' }, '2027-05-20');
-  assert.match(t2, /RITA FIADORA \/ FIADOR/);
-  assert.doesNotMatch(t2, /JOSÉ FIADOR \//);
+  assert.match(t2, /RITA FIADORA \/ FIADOR \|/);
+  assert.match(t2, /JOSÉ FIADOR \/ FIADOR QUE SAI \| ANA FIADORA \/ CÔNJUGE DO FIADOR QUE SAI \(ANUÊNCIA\)/);
+  assert.doesNotMatch(t2, /JOSÉ FIADOR \/ FIADOR \|/);
+  assert.doesNotMatch(t2, /FIADOR: JOSÉ/, 'o que sai não é qualificado como fiador');
+});
+
+test('A2: fiador → caução: o fiador que sai assina o termo, com o cônjuge (dono, 07/12/2026)', () => {
+  const { d, c } = cenario();
+  Object.assign(c, { garantia_tipo: 'Fiador', caucao_valor: null, caucao_meses: null });
+  R.inserir(d, 'fiadores', { contrato_id: c.id, nome: 'José Fiador', cpf: '529.982.247-25', genero: 'Masculino', estado_civil: 'Casado(a)',
+    regime_bens: 'Comunhão parcial de bens', nome_conjuge: 'Ana Fiadora', cpf_conjuge: '529.982.247-25' }, 'j');
+  R.trocarGarantia(d, c.id, { data: '2027-03-15', garantia_tipo: 'Caução', caucao_valor: 690000, caucao_meses: 3 }, 'j');
+  const t = documento(d, c, 'aditivo_garantia', { numero_aditivo: '1', data_troca: '2027-03-15', garantia_anterior: 'a fiança prestada por JOSÉ FIADOR', garantia_nova: 'a caução de R$ 6.900,00' });
+  assert.match(t, /A caução nova será depositada pelo LOCATÁRIO/);
+  assert.match(t, /O fiador que deixa de garantir a locação continua responsável/);
+  assert.match(t, /\| JOSÉ FIADOR \/ FIADOR QUE SAI \| ANA FIADORA \/ CÔNJUGE DO FIADOR QUE SAI \(ANUÊNCIA\)\]/);
+  assert.doesNotMatch(t, /O FIADOR qualificado acima declara/);
 });
 
 test('A3: documentos do novo titular citam a data do contrato original, como o termo da troca', () => {

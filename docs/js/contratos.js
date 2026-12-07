@@ -878,6 +878,19 @@ export function dadosDoDocumento(d, c, tipo, valores = {}, { data, testemunhas =
     const limite = C.dataValida(String(valores.data_limite ?? '').trim());
     dados.campos.recebimento_ate = limite ? dataPorExtenso(C.somarDias(limite, -30)) : LINHA_EM_BRANCO;
   }
+  // troca de garantia (dono, 07/12/2026): o fiador que sai também assina, com o cônjuge ou companheiro(a), mesmo quando a
+  // garantia nova não tem fiador (ex.: fiador → caução): a cláusula final fala dele. Antes das testemunhas.
+  if (troca) {
+    const saem = (troca.fiadores_saida || []).map((x) => (d.fiadores || []).find((f) => f.id === x.id)).filter(Boolean);
+    const assinam = saem.flatMap((f, i) => {
+      const papel = saem.length > 1 ? `FIADOR ${i + 1} QUE SAI` : 'FIADOR QUE SAI';
+      const cj = conjugeDoFiador(f);
+      return [{ nome: String(f.nome || '').toLocaleUpperCase('pt-BR'), doc: f.cpf ? `CPF ${f.cpf}` : '', papel },
+        ...(cj ? [{ nome: String(cj.nome).toLocaleUpperCase('pt-BR'), doc: cj.cpf ? `CPF ${cj.cpf}` : '', papel: `${cj.uniao ? 'COMPANHEIRO(A)' : 'CÔNJUGE'} DO ${papel} (ANUÊNCIA)` }] : [])];
+    });
+    const pos = dados.assinaturas.findIndex((a) => /^TESTEMUNHA/.test(a.papel));
+    dados.assinaturas.splice(pos < 0 ? dados.assinaturas.length : pos, 0, ...assinam);
+  }
   if (def && def.assinam) {
     const ordem = (a) => def.assinam.indexOf(a.papel);
     dados.assinaturas = dados.assinaturas.filter((a) => ordem(a) >= 0 || /^TESTEMUNHA/.test(a.papel)).sort((a, b) => (ordem(a) < 0) - (ordem(b) < 0) || ordem(a) - ordem(b));
