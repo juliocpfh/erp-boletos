@@ -671,7 +671,7 @@ export function baixar(blob, nome) {
 
 /**
  * O aparelho manda arquivo pela lista do "Compartilhar" (celular: WhatsApp, e-mail…)? Melhoria 31, 07/12/2026: o link do
- * WhatsApp (wa.me) só leva texto; com isto o PDF do boleto, do recibo ou do demonstrativo vai anexado.
+ * o link do WhatsApp só leva texto; com isto o PDF do boleto, do recibo ou do demonstrativo vai anexado.
  */
 export function podeCompartilharArquivo() {
   try {
