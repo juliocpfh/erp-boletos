@@ -118,6 +118,11 @@ test('o resumo pode ser usado sozinho com os dados de qualquer contrato (ex.: no
   assert.doesNotMatch(texto(blocos), SOBRA);
   for (const campo of ['exemplo_atraso', 'exemplo_saida']) assert.deepEqual(K.camposDesconhecidosDoModelo(`{${campo}}`), []);
   assert.equal(K.dadosDoContrato(d, { ...c, aluguel_inicial: 0 }).campos.exemplo_atraso, '', 'sem aluguel, sem exemplo');
+  // multa e juros do exemplo são os do contrato (em branco = regras multa_padrao/juros_padrao, como a cláusula)
+  const ex = (x) => K.dadosDoContrato(d, { ...c, aluguel_inicial: 100000, ...x }).campos.exemplo_atraso;
+  assert.match(ex({ multa_percentual: '', juros_mensal_percentual: '' }), /R\$ 20,00 de multa/, 'em branco: 2%');
+  assert.match(ex({ multa_percentual: 10, juros_mensal_percentual: 1 }), /R\$ 100,00 de multa/, 'contrato com 10%');
+  assert.match(ex({ multa_percentual: 0, juros_mensal_percentual: 0 }), /R\$ 0,00 de multa \+ R\$ 0,00 de juros/, '0 continua 0');
 });
 
 test('tarifa do boleto: o resumo fala sempre dela (como a cláusula), com o valor do cadastro do contrato', () => {
