@@ -481,7 +481,7 @@ Junta as listas dos sete assuntos, sem repetir. **Quem faz:** "Claude" (programa
 20. [ ] **Claude:** acertar os documentos que ficaram velhos (seção 1 de `SEGURANCA.md`, "Minificar" em `ROTINA_DE_MELHORIA.md`, parágrafo de 20/11 e item 1 do "COMECE POR AQUI" em `PENDENCIAS_DO_DONO.md`, título de `REGRAS_CONFIGURAVEIS.md`, frase do informe do IR em `REVISAO_JURIDICA_CONTRATO.md`, Cloud Run em `DECISOES.md`, seguro fiança em `DECISOES.md`) e a memória do Claude.
 
 ### 4. Depende do banco C6
-21. [ ] **Você:** cobrar de novo as **chaves do C6** (as duas empresas). Sem elas, a parte bancária inteira fica parada.
+21. [ ] **Você:** pedir ao C6 as **credenciais do sandbox da ANK** (07/12/2026: o C6 respondeu que a chave sem parceiro só sai no Web Banking depois da homologação; cada CNPJ com cadastro próprio, e só a ANK emite boletos). Sem elas, a parte bancária inteira fica parada. Situação no começo de `LIGAR_C6.md`.
 22. [ ] **Você + Claude:** instalar a ponte e ligar (`LIGAR_C6.md`), fazer o **boleto de teste** (conferir o desconto e decidir o corte do texto), os testes da homologação e os avisos do banco.
 23. [ ] **Você:** depois do C6 no ar, rever a sugestão do tipo de despesa pela descrição (ex.: SANEPAR → Água).
 

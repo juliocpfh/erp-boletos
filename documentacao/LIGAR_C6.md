@@ -16,6 +16,16 @@ Faça as etapas na ordem. Cada uma termina com "Como saber se deu certo".
 
 > Homologação: o C6 exige o preenchimento do "Roteiro de Testes – C6 Developers v3.0" (status e resposta de cada teste feito no sandbox), enviado para homologacaoapi@c6bank.com. Resumo dos testes e endpoints em `C6_ROTEIRO_HOMOLOGACAO.md`; a ponte guarda os registros de cada chamada para facilitar o preenchimento.
 
+> **Situação em 07/12/2026 (respostas do C6 e pesquisa no portal):**
+> - **Ordem certa:** credenciais de teste (sandbox) → Roteiro de Testes → evidências para homologacaoapi@c6bank.com → homologação e habilitação do produto → **só então** a empresa gera a chave de produção no Web Banking, **sem parceiro** (e-mail do C6 de 04/12/2026). Antes da homologação, a tela "Integrações via API" do Web Banking **obriga** a escolher um "parceiro homologado" (visto pelo dono em 07/12): **não escolher nenhum**, o parceiro ganha acesso à conta (está nas Condições Gerais da própria tela).
+> - **Falta:** as credenciais e o certificado do **sandbox** da ANK nunca chegaram (cadastro no portal em 16/10/2026). Em 08/12 o dono pede de novo por e-mail; contatos do C6: Central de Relacionamento 3003 6116 (capitais) / 0800 660 6116 (demais localidades), 24h; Chat no app; Ouvidoria 0800 660 6060 (9h–18h). O WhatsApp do suporte de APIs (11 2832-6396) não reconheceu o cadastro.
+> - **Dois CNPJs:** cada empresa precisa do próprio cadastro e conta PJ (só a ANK emite os boletos; decisão do dono).
+> - **Chave de produção:** só o usuário com perfil **Master** gera; o certificado é baixado **uma vez só**, ao criar a chave (perdeu, cria outra). Validade do certificado: **não publicada** pelo C6.
+> - **Token:** cerca de 600 s (10 min), sem refresh token: pede-se outro a qualquer momento, sem invalidar o atual.
+> - **Limite:** 60 requisições por minuto **por chave**, somando todas as APIs; acima disso, erro 429 (`too_many_requests`): esperar alguns segundos e tentar de novo.
+> - **Bolepix:** exige 3 meses de conta no C6 ou CNPJ com 6 meses (MEI não pode). Produção exige termo de uso das APIs aceito e o roteiro aprovado.
+> - Sandbox: segunda a sexta, das 7h às 22h. Webhook sem assinatura: só aviso, o boleto é consultado de novo antes da baixa. Suporte depois da homologação: (11) 3003-9968, das 7h às 23h.
+
 ## Etapa 1 — O que pedir ao C6
 
 O C6 tem dois caminhos, e os dois serão usados:
@@ -174,4 +184,4 @@ De integradores (não oficiais; usadas só para confirmar o formato das credenci
 - TecnoSpeed — 336 C6 — https://atendimento.tecnospeed.com.br/hc/pt-br/articles/36889380237463-336-C6
 - PlugBoleto/Soften — API C6 Bank — https://docs.softensistemas.com.br/books/configuracao-plugboleto-gerencieaqui/page/api-c6-bank
 
-O que **não** está documentado publicamente pelo C6 e deve ser **confirmado com o C6** (gerente ou suporte do portal): prazo de validade do certificado e procedimento de renovação; se o sandbox exige CSR ou entrega certificado pronto; se um cadastro no portal cobre dois CNPJs (ANK e JCK); os endereços (hosts) exatos de sandbox e produção da API de cobrança; limites de requisições.
+Ainda **não** publicado pelo C6 (07/12/2026): prazo de validade do certificado e como renovar. Já respondido (quadro do começo): dois CNPJs, limites de requisições, chave sem parceiro só depois da homologação; endereços: sandbox `https://baas-api-sandbox.c6bank.info`, produção `https://baas-api.c6bank.info`.
