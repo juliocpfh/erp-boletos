@@ -746,6 +746,7 @@ async function janelaDestino(m, inicialDe = null) {
     <p data-campo="tipo_despesa"><label>Qual conta</label><select name="tipo_despesa" style="width:100%"></select>
       <label>Mês de referência</label><input type="month" name="competencia" value="${compInicial}" style="width:100%"></p>
     <div data-campo="airbnb"><p><label>Mês de referência do Airbnb</label><input type="month" name="competencia_air" value="${compInicial}" style="width:100%"></p>
+      <p><label>É de um imóvel só?</label><select name="airbnb_unico" style="width:100%"></select></p>
       <p><label>Quanto é de cada imóvel vago</label></p><div data-air-lista></div>
       <p class="suave" data-air-soma></p></div>
     <p data-campo="reforma"><label>O que foi feito na reforma</label><input name="descricao_reforma" placeholder="ex.: piso da cozinha" style="width:100%"></p>
@@ -775,10 +776,20 @@ async function janelaDestino(m, inicialDe = null) {
     };
     const encherAirbnb = () => {
       const comp = /^\d{4}-\d{2}$/.test(sel('competencia_air').value) ? sel('competencia_air').value : compInicial;
-      const vagos = ordenar(d().imoveis, 'nome').filter((i) => R.contasPermitidas(d(), i.id, comp).motivo === 'vago');
+      // os com a chave "Aparece no Airbnb do mês" primeiro (07/12/2026), depois os outros vagos
+      const vagos = ordenar(d().imoveis, 'nome').filter((i) => R.contasPermitidas(d(), i.id, comp).motivo === 'vago')
+        .sort((a, b) => Number(!!b.airbnb_ativo) - Number(!!a.airbnb_ativo));
       dlg.querySelector('[data-air-lista]').innerHTML = vagos.length
-        ? vagos.map((i) => `<p style="display:flex;gap:8px;align-items:center;margin:4px 0"><span style="flex:1">${esc(i.nome)}</span><input name="air_${i.id}" data-air inputmode="decimal" placeholder="0,00" style="width:140px"></p>`).join('')
+        ? vagos.map((i) => `<p style="display:flex;gap:8px;align-items:center;margin:4px 0"><span style="flex:1">${esc(i.nome)}${i.airbnb_ativo ? ' <span class="suave">(Airbnb)</span>' : ''}</span><input name="air_${i.id}" data-air inputmode="decimal" placeholder="0,00" style="width:140px"></p>`).join('')
         : `<p class="suave">Nenhum imóvel vago em ${compBr(comp)}: ganho do Airbnb só em imóvel vago.</p>`;
+      // "É de um imóvel só?": escolher um põe o valor inteiro nele e zera os outros (pedido do dono, 07/12/2026)
+      sel('airbnb_unico').innerHTML = opcoes(vagos.map((i) => [i.id, i.nome]), vagos.length === 1 ? vagos[0].id : null, '— não, dividir entre vários');
+      sel('airbnb_unico').onchange = () => {
+        const id = sel('airbnb_unico').value;
+        if (!id) return;
+        dlg.querySelectorAll('[data-air]').forEach((el) => { el.value = el.name === `air_${id}` ? (m.valor / 100).toFixed(2).replace('.', ',') : ''; });
+        somaAir();
+      };
       if (vagos.length === 1) dlg.querySelector('[data-air]').value = (m.valor / 100).toFixed(2).replace('.', ',');
       dlg.querySelectorAll('[data-air]').forEach((el) => el.addEventListener('input', somaAir));
       somaAir();

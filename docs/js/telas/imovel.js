@@ -92,6 +92,19 @@ function caixaReformas(i) {
     ${caixaArquivos('reformas', i.id, 'Notas e recibos das reformas', 'arquivos-reformas', '', true)}</div>`;
 }
 
+/**
+ * Chave "Aparece no Airbnb do mês" (pedido do dono, 07/12/2026): no imóvel vago (ou já ligado), liga o imóvel na tela de lançar
+ * os ganhos do Airbnb do mês. Ex.: Casa 9 vaga, chave ligada → aparece em Financeiro → Airbnb do mês.
+ */
+function caixaAirbnbDoImovel(i) {
+  const vago = R.vagoNoMes(d(), i.id, C.competenciaDe(C.hojeIso()));
+  if (!vago && !i.airbnb_ativo) return '';
+  const total = R.ganhosAirbnbDo(d(), i.id).filter((g) => g.competencia === C.competenciaDe(C.hojeIso())).reduce((t, g) => t + g.valor, 0);
+  return `<div class="cartao airbnb-imovel"><label class="check-mini"><input type="checkbox" data-acao="alternarAirbnb" data-id="${i.id}" ${i.airbnb_ativo ? 'checked' : ''} ${opera() ? '' : 'disabled'}> <b>Aparece no Airbnb do mês</b></label>
+    ${i.airbnb_ativo ? ` · ${link('#/airbnb', 'Lançar o Airbnb')}${total ? ` <span class="suave">(neste mês: ${reais(total)})</span>` : ''}` : ' <span class="suave">Ligue para lançar os ganhos do Airbnb deste imóvel junto com os outros, numa tela só.</span>'}
+    ${i.airbnb_ativo && !vago ? '<div class="suave">O imóvel não está vago neste mês: só recebe ganho do Airbnb nos meses em que estiver vago.</div>' : ''}</div>`;
+}
+
 export function telaImovel(i) {
   const hoje = C.hojeIso();
   const contratos = d().contratos.filter((c) => c.imovel_id === i.id).sort((a, b) => b.data_entrada.localeCompare(a.data_entrada));
@@ -102,6 +115,7 @@ export function telaImovel(i) {
       ${opera() ? `${link(`#/novo/contratos?imovel=${i.id}`, 'Novo contrato', 'botao')} ${link(`#/editar/imoveis/${i.id}`, 'Editar imóvel', 'botao secundario')}` : ''}
       ${podeUsuario('admin') ? (contratos.length ? '<button type="button" class="perigo" disabled title="Este imóvel tem inquilinos">Excluir</button><span class="ajuda nw">Para excluir, exclua antes os contratos dele.</span>' : botao('excluir', 'Excluir', { tabela: 'imoveis', id: i.id }, 'perigo')) : ''}</div></div>
     <div class="endereco">📍 ${CEL.linkMapa(endereco(i), endereco(i, ', '))}</div>
+    ${caixaAirbnbDoImovel(i)}
     ${R.imovelSoControle(d(), i.id) ? `<div class="alerta controle"><b>Boleto de controle.</b> O inquilino atual ${AVISO_CONTROLE}</div>` : ''}
     ${caixaVerificar(i.verificar)}
     <div class="cartao"><div class="grade">

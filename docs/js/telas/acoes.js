@@ -1557,6 +1557,22 @@ export const ACOES = {
     await mostrar();
   },
 
+  /** Sistema → Etapas do fechamento: tudo volta ao padrão (as etapas da empresa saem). */
+  async etapasFechamentoPadrao() {
+    if (!podeUsuario('admin')) throw new C.ErroUsuario('Só o administrador muda as etapas do fechamento.');
+    await alterar((db) => R.salvarEtapasFechamento(db, [], login()));
+    aviso('Etapas do fechamento de volta ao padrão.', 'ok');
+    await mostrar();
+  },
+
+  /** Chave do imóvel vago: aparece (ou sai) na tela "Airbnb do mês" (07/12/2026). Na caixa (checkbox) vale o marcado. */
+  async alternarAirbnb({ id, ligar }, el) {
+    if (!opera()) throw new C.ErroUsuario('Seu usuário só consulta: não pode alterar. Peça ao administrador, se precisar.');
+    const liga = el && el.type === 'checkbox' ? el.checked : ligar === '1';
+    await alterar((db) => R.ligarAirbnbDoImovel(db, Number(id), liga, login()));
+    await mostrar();
+  },
+
   async alternarNf({ id }) {
     if (!opera()) throw new C.ErroUsuario('Seu usuário só consulta: não pode alterar. Peça ao administrador, se precisar.');
     await alterar((db) => {

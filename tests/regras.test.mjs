@@ -732,13 +732,14 @@ test('fechamento: etapas atrasadas dos meses anteriores no Painel, desde a cria�
   R.gerarCobrancas(d, '2026-09', 'julio');
   // em 07/11/2026: aluguéis de 07, 08 e 09/2026 em aberto (pagamentos de 08, 09 e 10/2026), boletos de 10/2026 não gerados, contas de 07 e 08/2026 não marcadas
   const at = R.etapasAtrasadas(d, '2026-11', '2026-11-07');
-  assert.deepEqual(at.map((e) => `${e.mes} ${e.chave}`), ['2026-07 contas', '2026-08 pagamentos', '2026-08 contas', '2026-09 pagamentos', '2026-10 boletos', '2026-10 pagamentos'],
+  assert.deepEqual(at.map((e) => `${e.mes} ${e.chave}`), ['2026-07 contas', '2026-08 pagamentos', '2026-08 contas', '2026-09 pagamentos', '2026-10 boletos', '2026-10 pagamentos', '2026-10 avulsas'],
     'do mais antigo ao mais novo; 06/2026 (antes da criação do banco) não entra');
   assert.ok(at.every((e) => e.titulo && e.link && !e.prevista));
   for (const m of ['2026-07', '2026-08']) R.marcarEtapaFechamento(d, m, 'contas', true, 'julio');
   R.baixarEmLote(d, d.cobrancas.map((x) => x.id), '2026-10-10', 'julio');
   R.gerarCobrancas(d, '2026-10', 'julio');
-  assert.deepEqual(R.etapasAtrasadas(d, '2026-11', '2026-11-07').map((e) => `${e.mes} ${e.chave}`), ['2026-10 nfs'], 'pagos em 10/10/2026: só falta numerar as NFs de 10/2026 (depois da virada)');
+  assert.deepEqual(R.etapasAtrasadas(d, '2026-11', '2026-11-07').map((e) => `${e.mes} ${e.chave}`), ['2026-10 avulsas', '2026-10 nfs'], 'pagos em 10/10/2026: só falta a NF avulsa (se houver) e numerar as NFs de 10/2026 (depois da virada)');
+  R.marcarEtapaFechamento(d, '2026-10', 'avulsas', true, 'julio');
   R.marcarEtapaFechamento(d, '2026-10', 'nfs', true, 'julio');
   assert.deepEqual(R.etapasAtrasadas(d, '2026-11', '2026-11-07'), [], 'tudo resolvido: nada atrasado');
   // limite de 12 meses para trás, mesmo com o banco criado antes
@@ -2517,7 +2518,9 @@ test('C7: etapa "Banco" do fechamento avisa comprovantes não baixados e pagamen
   R.inserir(d, 'movimentacoes_banco', { conta_id: 'ank', id_externo: 'r1', data: '2026-11-05', valor: 1000, tipo: 'saida', classificacao: 'tarifa', comprovante: null, comprovante_contador: null }, 'julio');
   R.inserir(d, 'pagamentos_banco', { conta_id: 'ank', situacao: 'agendado', valor: 5000, data_pagamento: '2026-11-10', competencia: '2026-11', tipo_conta: 'Luz' }, 'julio');
   assert.match(banco().detalhe, /ANK: tudo com destino · 1 comprovante\(s\) não baixado\(s\) · 1 pagamento\(s\) pelo banco sem confirmação$/);
-  assert.equal(banco().feito, true, 'avisos não seguram a etapa');
+  // desde 07/12/2026 (pedido do dono) o comprovante não baixado segura o passo; o pagamento sem confirmação continua só aviso
+  assert.equal(banco().feito, false, 'comprovante não baixado segura a etapa');
+  assert.equal(banco().pendentes, 1);
 });
 
 test('D1: busca global acha imóvel, inquilino (nome, CPF, fiador), NF pelo número e boleto pelo valor', () => {

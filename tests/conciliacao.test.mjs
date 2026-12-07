@@ -536,6 +536,11 @@ test('fechamento tem a etapa "banco" (sem destino + extrato não buscado) e o Pa
   assert.equal(R.etapasFechamento(d, '2026-11', hoje).findIndex((x) => x.chave === 'banco'), R.etapasFechamento(d, '2026-11', hoje).findIndex((x) => x.chave === 'pagamentos') + 1);
   for (const m of d.movimentacoes_banco) Z.vincularMovimentacao(d, m.id, { classificacao: 'tarifa' }, 'julio');
   e = R.etapasFechamento(d, '2026-11', hoje).find((x) => x.chave === 'banco');
+  // desde 07/12/2026 (pedido do dono) os comprovantes não baixados também seguram o passo: as 3 saídas ainda sem comprovante
+  assert.deepEqual([e.pendentes, e.feito], [3, false]);
+  assert.match(e.detalhe, /3 comprovante\(s\) não baixado\(s\)/);
+  for (const m of d.movimentacoes_banco) m.comprovante = 'x.pdf';
+  e = R.etapasFechamento(d, '2026-11', hoje).find((x) => x.chave === 'banco');
   assert.deepEqual([e.pendentes, e.feito], [0, true]);
   // alerta do Painel: sem destino há mais de 7 dias; comprovantes não baixados
   const { d: d2 } = base();

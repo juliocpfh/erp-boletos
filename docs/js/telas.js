@@ -12,7 +12,7 @@ import { compBr, dataBr, reais } from './calculos.js';
 import * as F from './formularios.js';
 import { esc } from './formularios.js';
 import * as R from './regras.js';
-import { enderecoMudado, telaLgpd, telaSistemaBanco, telaSistemaEmail, telaSistemaModelos } from './telas/sistema.js';
+import { enderecoMudado, telaLgpd, telaSistemaBanco, telaSistemaEmail, telaSistemaFechamento, telaSistemaModelos } from './telas/sistema.js';
 import { avisoBackupSeguro, telaBackupSeguro, telaDados, telaEmpresas, telaHistorico, telaRestaurarBackup } from './telas/admin.js';
 import { lerAvisosAoAbrir, telaBanco } from './telas/banco.js';
 import { telaFormulario } from './telas/cadastros.js';
@@ -33,7 +33,7 @@ import { telaFaturas } from './telas/faturas.js';
 import { alertaFichas, ligarFichaOnline, telaFicha } from './telas/fichas.js';
 import { alertaInformeIr, telaModeloEmail, telaModelosEmail } from './telas/emails.js';
 import { cadastrosIncompletos, telaFechamento, telaPendencias } from './telas/fechamento.js';
-import { ligarGarantiasCorrigidas, telaContas, telaFinanceiro, telaGarantias, telaImpostos, telaInadimplencia, telaLiquido, telaResultados } from './telas/financeiro.js';
+import { ligarGarantiasCorrigidas, telaContas, telaFinanceiro, telaGarantias, telaImpostos, telaInadimplencia, telaLiquido, telaResultados, telaAirbnbMes } from './telas/financeiro.js';
 import { conferirSoltosUmaVez, ligarPastaImpressao, telaArquivoImpresso, telaPastaFisica, telaPastaImpressao } from './telas/arquivo-impresso.js';
 import { telaImovel } from './telas/imovel.js';
 import { telaReajustes } from './telas/reajustes.js';
@@ -396,7 +396,7 @@ export const TELAS = {
         <td colspan="${CONTAS.length + 1}" class="end-imovel">${esc(R.enderecoCompleto(i))}${i.sublote ? ` <span class="sublote">${esc(/^sublote/i.test(i.sublote) ? i.sublote : `Sublote ${i.sublote}`)}</span>` : ''}</td><td class="n aluguel-imovel">${aluguel}</td></tr>
         <tr class="imovel-l2"><td class="anexos">${anexosMatricula(i)}</td>${celulasContas(i)}<td class="sobra"></td><td class="n nw valor-imovel${i.valor_imovel ? '' : ' sem-valor'}" title="Valor do imóvel">${i.valor_imovel ? reais(i.valor_imovel) : '-'}</td></tr>`;
     }).join('');
-    return `<div class="cabecalho"><h1>Imóveis</h1><div class="acoes">${link('#/iptu', "IPTU's", 'botao secundario')}${opera() ? link('#/novo/imoveis', 'Novo imóvel', 'botao') : ''}</div></div>
+    return `<div class="cabecalho"><h1>Imóveis</h1><div class="acoes">${link('#/iptu', "IPTU's", 'botao secundario')}${link('#/airbnb', 'Airbnb do mês', 'botao secundario')}${opera() ? link('#/novo/imoveis', 'Novo imóvel', 'botao') : ''}</div></div>
       <div class="cartao"><div class="rolagem"><table class="lista-imoveis"><tr><th>Imóvel</th><th colspan="6">Endereço</th><th class="n">Aluguel (bonif.)<br><span class="suave">Valor do imóvel</span></th></tr>
       ${linhas || `<tr><td colspan="8">${AJ.proximoPasso('Nenhum imóvel cadastrado ainda.', 'Comece pelo primeiro: digite o CEP e o endereço vem sozinho. Depois é só cadastrar o inquilino.', [opera() && ['#/novo/imoveis', 'Cadastrar o primeiro imóvel']])}</td></tr>`}
       ${linhas ? (() => {
@@ -439,6 +439,7 @@ export const TELAS = {
   faturas: (rota) => telaFaturas(C.competenciaValida(rota.q.mes, C.competenciaDe(C.hojeIso()))),
   financeiro: (rota) => telaFinanceiro(rota.q),
   resultados: (rota) => telaResultados(rota.q),
+  airbnb: (rota) => telaAirbnbMes(rota.q),
   liquido: (rota) => telaLiquido(rota.q),
   impostos: (rota) => telaImpostos(C.competenciaValida(rota.q.mes, C.competenciaDe(C.hojeIso()))),
   contas: (rota) => telaContas(rota),
@@ -492,6 +493,7 @@ export const TELAS = {
   'documento-gerar': (rota) => telaGerarDocumento(rota),
   empresas: (rota) => levarAoEnderecoNovo('empresas', rota.q) || telaEmpresas(),
   'sistema-banco': () => telaSistemaBanco(),
+  'sistema-fechamento': () => telaSistemaFechamento(),
   'sistema-email': (rota) => telaSistemaEmail(rota.q),
   'sistema-modelos': () => telaSistemaModelos(),
   lgpd: () => telaLgpd(),
