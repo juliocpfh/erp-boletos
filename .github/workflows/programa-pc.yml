@@ -3,6 +3,7 @@
 # tools/gerar-exe.mjs. O arquivo não fica no repositório: sai como artefato desta execução e na "release" fixa "programa-pc"
 # (https://github.com/<dono>/<repositório>/releases/tag/programa-pc), sempre com a versão mais nova, junto de programa-pc.json
 # (versão, tamanho e SHA-256): o programa instalado confere esse aviso e se atualiza sozinho (atualizador-pc/se-atualizar.mjs).
+# O aviso de versão nova sai assinado pela chave do segredo PROGRAMA_PC_CHAVE (tools/chave-programa-pc.mjs, melhoria 59).
 # Sem assinatura de código por enquanto (decisão do dono, documentacao/PROPOSTA_LICENCA_E_PROGRAMA_PC.md, item 11).
 name: Programa do PC
 
@@ -12,6 +13,7 @@ on:
     paths:
       - 'atualizador-pc/*.mjs'
       - 'tools/gerar-exe.mjs'
+      - 'tools/assinar-aviso-programa.mjs'
       - '.github/workflows/programa-pc.yml'
   workflow_dispatch:
 
@@ -33,6 +35,10 @@ jobs:
       - name: Testar o programa
         run: node --test tests/programa-pc.test.mjs tests/programa-pc-se-atualizar.test.mjs tests/atualizador-pc.test.mjs
       - name: Gerar o .exe
+        # a chave privada que assina o aviso de versão nova (melhoria 59): só aqui, como segredo; nunca no repositório.
+        # Sem o segredo e com a chave pública vazia no programa, sai sem assinatura, como antes.
+        env:
+          PROGRAMA_PC_CHAVE: ${{ secrets.PROGRAMA_PC_CHAVE }}
         run: node tools/gerar-exe.mjs
       - name: Conferir que abre (ajuda e computador não ligado)
         shell: bash

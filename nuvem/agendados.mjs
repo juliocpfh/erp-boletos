@@ -58,6 +58,23 @@ function registroValido(registro) {
   return r;
 }
 
+/**
+ * Lista dos e-mails agendados ainda esperando (agendado, saindo ou com falha), para ir junto com o backup diário da nuvem
+ * (melhoria 58): se o cofre tiver de ser refeito, dá para saber para quem, quando, o assunto e o que cada um marcaria. Sem o texto
+ * (fica no R2, sistema/agendados/). Cofre sem a tabela (antes do 1º agendado): lista vazia.
+ */
+export function agendadosParaBackup(cofre) {
+  let linhas = [];
+  try { linhas = cofre.q("SELECT * FROM envios_agendados WHERE situacao IN ('agendado', 'enviando', 'falhou') ORDER BY quando"); } catch { return []; }
+  return linhas.map((l) => {
+    let registro = {}; let anexos = [];
+    try { registro = JSON.parse(l.registro || '{}'); } catch { /* registro estragado */ }
+    try { anexos = JSON.parse(l.anexos || '[]'); } catch { /* idem */ }
+    return { id: l.id, quando: l.quando, situacao: l.situacao, por: l.por, criado_em: l.criado_em, para: l.para, assunto: l.assunto,
+      descricao: l.descricao, anexos, erro: l.erro, registro };
+  });
+}
+
 /** Lado do cofre (Durable Object): a lista dos agendados e o que acontece com cada um. */
 export class EnviosAgendados {
   /**
@@ -72,7 +89,10 @@ export class EnviosAgendados {
       cancelado_em TEXT, cancelado_por TEXT, mudado_em TEXT, mudado_por TEXT, limite_desde TEXT);
       CREATE INDEX IF NOT EXISTS envios_agendados_quando ON envios_agendados (situacao, quando);`);
     // cofre criado antes da coluna limite_desde (só na nuvem de teste): acrescenta
-    if (!cofre.q('PRAGMA table_info(envios_agendados)').some((c) => c.name === 'limite_desde')) cofre.sql.exec('ALTER TABLE envios_agendados ADD COLUMN limite_desde TEXT');
+    const colunas = cofre.q('PRAGMA table_info(envios_agendados)').map((c) => c.name);
+    if (!colunas.includes('limite_desde')) cofre.sql.exec('ALTER TABLE envios_agendados ADD COLUMN limite_desde TEXT');
+    // a linha de emails_enviados da tentativa em curso: se o Gmail não aceitar, não conta no limite do dia (melhoria 60)
+    if (!colunas.includes('email_n')) cofre.sql.exec('ALTER TABLE envios_agendados ADD COLUMN email_n INTEGER');
   }
 
   agora() { return this.c.relogio(); }
@@ -97,6 +117,12 @@ export class EnviosAgendados {
   novo({ id, quando, para = [], assunto = '', descricao = '', anexos = [], registro, tamanho = 0 } = {}, email) {
     this.c.exigir(email, 'operador');
     if (!RE_ID.test(texto(id))) throw new this.Erro(400, 'Pedido inválido.');
+    // mesmo código de antes (o site manda o mesmo quando a resposta se perdeu e a pessoa clicou de novo): não agenda outro
+    const ja = this.linha(id);
+    if (ja) {
+      if (ja.por !== String(email).toLowerCase()) throw new this.Erro(409, 'Pedido inválido.');
+      return { ok: true, agendado: this.paraTela(ja), repetido: true };
+    }
     const q = this.conferir(() => quandoValido(quando, this.agora()));
     const reg = this.conferir(() => registroValido(registro));
     const abertos = Number(this.c.q("SELECT COUNT(*) AS n FROM envios_agendados WHERE situacao IN ('agendado', 'enviando', 'falhou')")[0].n);
@@ -191,16 +217,17 @@ export class EnviosAgendados {
     const linhas = this.c.q("SELECT * FROM envios_agendados WHERE situacao = 'agendado' AND quando <= ? ORDER BY quando LIMIT ?", agora.toISOString(), POR_RODADA);
     const prontos = [];
     for (const l of linhas) {
+      let registrado;
       try {
         let anexos = [];
         try { anexos = JSON.parse(l.anexos || '[]'); } catch { /* sem os nomes */ }
-        this.c.registrarEmail({ para: l.para.split(', '), assunto: l.assunto, anexos }, l.por);
+        registrado = this.c.registrarEmail({ para: l.para.split(', '), assunto: l.assunto, anexos }, l.por);
       } catch (e) {
         if (e?.status === 429) this.limiteDoDia(l, agora, e.message);
         else this.falhar(l.id, `Não saiu: ${e.message}`);
         continue;
       }
-      this.c.sql.exec("UPDATE envios_agendados SET situacao = 'enviando', enviando_em = ?, tentativas = tentativas + 1 WHERE id = ?", agora.toISOString(), l.id);
+      this.c.sql.exec("UPDATE envios_agendados SET situacao = 'enviando', enviando_em = ?, tentativas = tentativas + 1, email_n = ? WHERE id = ?", agora.toISOString(), Number(registrado?.registro) || null, l.id);
       prontos.push({ id: l.id, por: l.por });
     }
     return { vencidos: prontos };
@@ -215,6 +242,8 @@ export class EnviosAgendados {
     const l = this.linha(id);
     if (!l || l.situacao !== 'enviando') return { ok: true, ignorado: true, apagar: false };
     if (!ok) {
+      // o Gmail não aceitou: esta tentativa não gasta o limite de e-mails do dia (melhoria 60); a linha fica marcada no registro
+      if (l.email_n) this.c.sql.exec('UPDATE emails_enviados SET falhou = ? WHERE n = ? AND falhou IS NULL', agora.toISOString(), l.email_n);
       if (limite) return { ok: true, apagar: false, de_novo: this.limiteDoDia(l, agora, erro || 'limite do Gmail') };
       if (transitorio && l.tentativas < MAX_TENTATIVAS) {
         this.c.sql.exec("UPDATE envios_agendados SET situacao = 'agendado', quando = ?, erro = ? WHERE id = ?", new Date(agora.getTime() + ESPERA_NOVA_TENTATIVA).toISOString(), texto(erro).slice(0, 500), l.id);
@@ -281,14 +310,21 @@ export async function agendar(env, pedido, email) {
   // env.relogio só existe na nuvem local (nuvem/local.mjs, /__relogio, para o kit de teste); no Cloudflare é a hora de agora
   const quando = quandoValido(pedido.quando, typeof env.relogio === 'function' ? env.relogio() : new Date());
   const registro = registroValido(pedido.registro);
-  const id = novoId();
+  // código vindo do site (melhoria 56: o 2º clique depois de uma resposta perdida é reconhecido); pedido sem código: sorteia
+  const id = RE_ID.test(texto(pedido.id)) ? texto(pedido.id) : novoId();
   const montado = JSON.stringify(v);
   await env.DADOS.put(`${PASTA}${id}.json`, montado, { httpMetadata: { contentType: 'application/json' }, customMetadata: { por: email } });
+  let r;
   try {
-    await pedirAoCofre(env, 'agendados/novo', { email, corpo: { id, quando, para: [...v.para, ...v.cco], assunto: v.assunto, descricao: texto(pedido.descricao), anexos: v.anexos.map((a) => a.nome), registro, tamanho: montado.length } });
+    r = await pedirAoCofre(env, 'agendados/novo', { email, corpo: { id, quando, para: [...v.para, ...v.cco], assunto: v.assunto, descricao: texto(pedido.descricao), anexos: v.anexos.map((a) => a.nome), registro, tamanho: montado.length } });
   } catch (e) {
-    await env.DADOS.delete(`${PASTA}${id}.json`).catch(() => {});
+    if (e.status !== 409) await env.DADOS.delete(`${PASTA}${id}.json`).catch(() => {}); // 409: o código é de outra pessoa, o guardado é dela
     throw e;
+  }
+  if (r?.repetido) {
+    // já saiu ou foi cancelado: o e-mail montado já tinha saído do R2; tira a cópia que acabou de ser gravada de novo
+    if (!['agendado', 'enviando', 'falhou'].includes(r.agendado?.situacao)) await env.DADOS.delete(`${PASTA}${id}.json`).catch(() => {});
+    return { ok: true, id, quando: r.agendado?.quando || quando, repetido: true };
   }
   return { ok: true, id, quando };
 }

@@ -160,7 +160,7 @@ async function lerCorpo(request, maximo) {
 // ---------------------------------------------------------------------------
 // Dados: repassa ao cofre (Durable Object), com o e-mail já conferido; o Worker não lê o conteúdo (limite de 10 ms)
 // ---------------------------------------------------------------------------
-const ROTAS_COFRE = { tudo: 'GET', mudancas: 'GET', lote: 'POST', resolver: 'POST', faixa: 'POST', importar: 'POST', aparelhos: 'GET', 'desligar-aparelho': 'POST', 'verificador-aparelho': 'POST', 'chave-backup': 'POST', 'backup-seguro': 'GET', 'backup-seguro-feito': 'POST', acessos: 'GET' };
+const ROTAS_COFRE = { tudo: 'GET', mudancas: 'GET', registros: 'GET', lote: 'POST', resolver: 'POST', faixa: 'POST', importar: 'POST', aparelhos: 'GET', 'desligar-aparelho': 'POST', 'verificador-aparelho': 'POST', 'chave-backup': 'POST', 'backup-seguro': 'GET', 'backup-seguro-feito': 'POST', acessos: 'GET' };
 const cofreDe = (env) => env.COFRE.get(env.COFRE.idFromName('principal')); // um cofre só: as filas entram uma por vez
 
 async function repassarAoCofre(request, env, rota, email, url, origem = 'site') {
@@ -596,11 +596,20 @@ async function rotaEnviarEmail(request, env, email, url, buscar) {
   try { pedido = JSON.parse(new TextDecoder().decode(corpo)); } catch { throw new ErroHttp(400, 'Pedido inválido.'); }
   // registro no cofre antes de mandar (quem, para quem, assunto e nomes dos anexos; limite por dia): sem o registro, não manda
   const v = validarEnvio(pedido);
+  let registro = 0;
   if (env.COFRE) {
     const reg = await cofreDe(env).fetch(new Request('https://cofre/registrar-email', { method: 'POST', body: JSON.stringify({ para: [...v.para, ...v.cco], assunto: v.assunto, anexos: v.anexos.map((a) => a.nome) }), headers: { 'Content-Type': 'application/json', 'X-Email-Conferido': email } }));
     if (!reg.ok) { const e = await reg.json().catch(() => ({})); throw new ErroHttp(reg.status, e.erro || 'Não foi possível registrar o envio.'); }
+    registro = Number((await reg.json().catch(() => ({}))).registro) || 0;
   }
-  const r = await enviarEmail(env, pedido, { buscar, simular, conta });
+  let r;
+  try {
+    r = await enviarEmail(env, pedido, { buscar, simular, conta });
+  } catch (e) {
+    // o Gmail não aceitou: a tentativa não gasta o limite do dia (melhoria 60)
+    if (env.COFRE && registro) await cofreDe(env).fetch(new Request('https://cofre/email-nao-saiu', { method: 'POST', body: JSON.stringify({ registro }), headers: { 'Content-Type': 'application/json', 'X-Email-Conferido': email } })).catch(() => {});
+    throw e;
+  }
   console.log(`e-mail enviado por ${email} (${r.id})`); // só quem e o código: o conteúdo não fica no registro
   return json(200, r);
 }

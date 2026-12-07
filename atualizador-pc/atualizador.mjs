@@ -175,16 +175,32 @@ export const copiavel = (caminho) => !NAO_COPIAR.test(String(caminho || '').repl
 export function planoCopia(nuvem, anterior = {}) {
   const atual = {};
   const baixar = [];
+  // nomes que só diferem em maiúsculas: cada um guarda o caminho dele no PC (`local`); o que chega depois ganha "(2)" (melhoria 64)
+  const usados = new Set();
+  const novos = [];
   for (const a of nuvem) {
     if (!copiavel(a.caminho)) continue; // programa ou página: não vai aberto para o Windows (o anexo continua na nuvem)
     const info = { tamanho: a.tamanho, alterado: a.alterado || '' };
-    atual[a.caminho] = info;
     const ant = anterior[a.caminho];
-    if (!ant || ant.tamanho !== info.tamanho || (ant.alterado || '') !== info.alterado) baixar.push(a.caminho);
+    const local = ant ? localDe(a.caminho, ant).join('/') : '';
+    if (!ant || usados.has(local.toLowerCase())) { novos.push([a.caminho, info]); continue; }
+    usados.add(local.toLowerCase());
+    atual[a.caminho] = { ...info, local };
+    if (ant.tamanho !== info.tamanho || (ant.alterado || '') !== info.alterado) baixar.push(a.caminho);
+  }
+  for (const [c, info] of novos) {
+    const p = caminhoLocal(c);
+    let local = p.join('/');
+    for (let n = 2; usados.has(local.toLowerCase()); n += 1) local = [...p.slice(0, -1), comNumero(p.at(-1), n)].join('/');
+    usados.add(local.toLowerCase());
+    atual[c] = { ...info, local };
+    baixar.push(c);
   }
   const apagar = Object.keys(anterior).filter((c) => !(c in atual));
   return { baixar, apagar, atual };
 }
+export const comNumero = (nome, n) => { const i = nome.lastIndexOf('.'); return i > 0 ? `${nome.slice(0, i)} (${n})${nome.slice(i)}` : `${nome} (${n})`; };
+export const localDe = (caminho, info) => (info && typeof info.local === 'string' && info.local ? info.local.split('/').map(nomeWindows) : caminhoLocal(caminho));
 
 const codificar = (caminho) => caminho.split('/').map(encodeURIComponent).join('/');
 
@@ -230,7 +246,7 @@ async function copiar(cfg, buscar, erros, trava) {
   let reg = { arquivos: {} };
   try { reg = JSON.parse(fs.readFileSync(arqReg, 'utf8')); } catch { /* primeira vez */ }
   const arquivos = { ...(reg.arquivos || {}) };
-  for (const c of Object.keys(arquivos)) if (!fs.existsSync(path.join(raiz, ...caminhoLocal(c)))) delete arquivos[c];
+  for (const c of Object.keys(arquivos)) if (!fs.existsSync(path.join(raiz, ...localDe(c, arquivos[c])))) delete arquivos[c];
   const nuvem = [];
   let cursor;
   for (let n = 0; n < 1000; n += 1) {
@@ -250,7 +266,7 @@ async function copiar(cfg, buscar, erros, trava) {
   const salvar = (falhas) => fs.writeFileSync(arqReg, JSON.stringify({ atualizado_em: new Date().toISOString(), por: 'atualizador', falhas, dias_apagados: dias, caminho_no_pc: path.resolve(raiz), arquivos }));
   const apagados = path.join(cfg.pasta, PASTA_APAGADOS, diaDeHoje());
   for (const c of apagar) {
-    const p = caminhoLocal(c);
+    const p = localDe(c, arquivos[c]);
     // não apaga: guarda em "Apagados na nuvem/<hoje>/" (item 28; uma lista vazia da nuvem não esvazia o PC)
     try { fs.mkdirSync(path.join(apagados, ...p.slice(0, -1)), { recursive: true }); fs.renameSync(path.join(raiz, ...p), path.join(apagados, ...p)); } catch { /* já não estava */ }
     for (let i = p.length - 1; i >= 1; i -= 1) { try { fs.rmdirSync(path.join(raiz, ...p.slice(0, i))); } catch { break; } } // só pasta vazia
@@ -258,7 +274,7 @@ async function copiar(cfg, buscar, erros, trava) {
   }
   let falhas = 0; let feitos = 0;
   const baixarUm = async (c) => {
-    const destino = path.join(raiz, ...caminhoLocal(c));
+    const destino = path.join(raiz, ...localDe(c, atual[c]));
     try {
       const r = await buscar(`${a.api}arquivos/${codificar(c)}`, { headers: cabecalhos, redirect: 'manual', signal: prazo(TEMPO_DOWNLOAD) });
       if (!r.ok) throw new Error(`resposta ${r.status}`);

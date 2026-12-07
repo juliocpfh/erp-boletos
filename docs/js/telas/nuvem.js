@@ -107,6 +107,7 @@ export async function telaConflitos() {
   const conflitos = todos.filter((c) => !ehPastaDerivada(c));
   const linhaPasta = (c) => `<tr><td>${esc(nomeDoRegistro(c))}</td><td><b>pasta dos arquivos</b></td><td colspan="2">${esc(`Os dois aparelhos mudaram o que dá o nome da pasta (${valorTexto(c.atual)} / ${valorTexto(c.proposto)}). Ela acompanha o que ficou gravado no cadastro.`)}</td>
     <td>${podeUsuario('admin') ? botao('acertarPastaConflito', 'Acertar a pasta', { tabela: c.tabela, id: c.reg_id }, 'secundario pequeno') : ''}</td></tr>`;
+  await E.nuvem.releRecusas?.().catch(() => false); // a recusa que chegou por outra aba aparece sem recarregar (melhoria 62)
   const recusas = await Promise.all(E.nuvem.recusas.map(async (r) => ({ ...r, id: r.id || r.lote, ops: await E.nuvem.lerRecusa(r.id || r.lote).catch(() => null) })));
   const naoEnviados = E.anexos?.naoEnviados || [];
   const pode = podeUsuario('admin'); // só o administrador escolhe (a nuvem também confere)
@@ -383,8 +384,10 @@ export const ACOES_NUVEM = {
     if (!dia) throw new Error('Backup desconhecido.');
     if (E.nuvem.pendentesQtd()) throw Object.assign(new Error('Ainda há mudanças deste aparelho esperando para ir à nuvem. Espere enviar (ou conecte à internet) antes de voltar para um backup.'), { esperado: true });
     const momento = momentoDoBackup(dia, motivo, hora);
+    // o que se perde, contado antes de confirmar (melhoria 57): ex. "Depois de 01/12 foram feitos 120 lançamentos, entre eles 14 NFs…"
+    const perdidos = R.textoPerdidosNaVolta(R.perdidosNaVolta(E.d, `${dia}T${hora || (motivo ? '00:00' : '03:00')}:00-03:00`), dia);
     const ok = await janela({ titulo: `Voltar os dados para ${dataBr(dia)}?`, forte: true, sim: 'Voltar para este dia',
-      html: `<p>Os dados da nuvem voltam a ser como estavam <b>${esc(momento)}</b>, em todos os aparelhos. <b>Tudo o que foi lançado depois ${motivo ? 'dessa substituição' : `das 3h de ${dataBr(dia)}`} se perde</b> (os anexos ficam).</p>${R.avisoNumeroNfNaVolta(E.d, dia) ? `<div class="alerta info">${esc(R.avisoNumeroNfNaVolta(E.d, dia))}</div>` : ''}<p>Antes, o servidor guarda uma cópia de como está agora (aparece na lista como "cópia feita logo antes de substituir").</p>` });
+      html: `<p>Os dados da nuvem voltam a ser como estavam <b>${esc(momento)}</b>, em todos os aparelhos. <b>Tudo o que foi lançado depois ${motivo ? 'dessa substituição' : `das 3h de ${dataBr(dia)}`} se perde</b> (os anexos ficam).</p>${perdidos ? `<div class="alerta aviso" data-perdidos-na-volta>${esc(perdidos)}</div>` : ''}${R.avisoNumeroNfNaVolta(E.d, dia) ? `<div class="alerta info">${esc(R.avisoNumeroNfNaVolta(E.d, dia))}</div>` : ''}<p>Antes, o servidor guarda uma cópia de como está agora (aparece na lista como "cópia feita logo antes de substituir").</p>` });
     if (!ok) return;
     const arquivo = await S.abrirArquivo(await pastaBackups(), nome);
     let dados;

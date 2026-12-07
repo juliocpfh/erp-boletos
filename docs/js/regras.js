@@ -2790,6 +2790,33 @@ export function avisoNumeroNfNaVolta(d, dia) {
 }
 
 /**
+ * O que some ao voltar os dados para um backup (melhoria 57, 07/12/2026): conta, pelo histórico, o que foi lançado depois do
+ * instante do backup (`desde`, ISO), e as NFS-e de verdade autorizadas depois dele. Devolve { lancamentos, nfs, nfse, emails }.
+ */
+export function perdidosNaVolta(d, desde) {
+  const t = Date.parse(desde);
+  const r = { lancamentos: 0, nfs: 0, nfse: 0, emails: 0 };
+  if (!d || !Number.isFinite(t)) return r;
+  for (const h of d.historico || []) {
+    if (!(Date.parse(h?.quando) > t)) continue;
+    r.lancamentos += 1;
+    if (h.acao === 'Inclusão' && h.tabela === 'faturas') r.nfs += 1;
+    if (h.acao === 'Inclusão' && h.tabela === 'envios_email') r.emails += 1;
+  }
+  r.nfse = (d.faturas || []).filter((f) => f?.nfse && Date.parse(f.nfse.autorizada_em || '') > t).length;
+  return r;
+}
+
+/** A frase da janela "Voltar para este dia" com a contagem (vazia quando nada foi lançado depois). */
+export function textoPerdidosNaVolta(p, dia) {
+  if (!p || !p.lancamentos) return '';
+  const n = (q, um, varios) => `${q.toLocaleString('pt-BR')} ${q === 1 ? um : varios}`;
+  const partes = [p.nfs && n(p.nfs, 'NF', 'NFs'), p.nfse && n(p.nfse, 'nota do governo (NFS-e)', 'notas do governo (NFS-e)'), p.emails && n(p.emails, 'e-mail registrado', 'e-mails registrados')].filter(Boolean);
+  const entre = partes.length ? `, entre eles ${partes.length > 1 ? `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}` : partes[0]}` : '';
+  return `Depois de ${C.dataBr(dia)} foram feitos ${n(p.lancamentos, 'lançamento', 'lançamentos')}${entre}: tudo isso some do sistema.${p.nfse ? ' As notas do governo continuam valendo no site da NFS-e: depois da volta, confira cada uma.' : ''}`;
+}
+
+/**
  * NFS-e nacional de verdade (ambiente de produção) mandada ou autorizada para a NF (decisão do dono de 06/12/2026, nfse.js):
  * a NF não pode ser cancelada, apagada nem renumerada enquanto a NFS-e vale; primeiro cancela-se a NFS-e no governo.
  * As do teste do governo (produção restrita, `nfse_teste`) não travam nada.
