@@ -234,6 +234,34 @@ export const FORMULARIOS = {
     await mostrar();
   },
 
+  /** Sistema → Etapas do fechamento (07/12/2026): grava o que mudou em cada etapa (só o administrador). */
+  async etapasFechamento(form) {
+    if (!podeUsuario('admin')) throw new C.ErroUsuario('Só o administrador muda as etapas do fechamento.');
+    const fd = new FormData(form);
+    const linhas = Array.from({ length: Number(fd.get('total')) || 0 }, (_, n) => ({ chave: fd.get(`chave_${n}`), personalizada: fd.get(`personalizada_${n}`) === '1',
+      titulo: fd.get(`titulo_${n}`), explicacao: fd.get(`explicacao_${n}`), link: fd.get(`link_${n}`), dia: String(fd.get(`dia_${n}`) || '').trim(),
+      referente: fd.get(`referente_${n}`), ordem: String(fd.get(`ordem_${n}`) || '').trim(), oculta: fd.get(`mostra_${n}`) !== '1' }));
+    let n = 0;
+    await alterar((db) => { n = R.salvarEtapasFechamento(db, linhas, login()); });
+    aviso(n ? `Etapas do fechamento salvas (${C.plural(n, 'etapa')} com mudança).` : 'Etapas do fechamento como o sistema faz.', 'ok');
+    await mostrar();
+  },
+
+  /** Airbnb do mês (07/12/2026): os valores de vários imóveis de uma vez (linha em branco não é lançada). */
+  async lancarAirbnbMes(form) {
+    const fd = new FormData(form);
+    const mes = String(fd.get('mes') || '');
+    const data = String(fd.get('data_recebimento') || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) throw new C.ErroUsuario('Informe a data em que o dinheiro entrou.');
+    await confirmarAvisos([dataNoFuturo(data, 'A data do recebimento')].filter(Boolean));
+    const linhas = [...fd.keys()].filter((k) => k.startsWith('valor_') && String(fd.get(k)).trim())
+      .map((k) => ({ imovel_id: Number(k.slice(6)), valor: C.centavos(fd.get(k)), observacoes: String(fd.get(`obs_${k.slice(6)}`) || '').trim() }));
+    let n = [];
+    await alterar((db) => { n = R.lancarGanhosAirbnb(db, mes, data, linhas, login()); });
+    aviso(`${C.plural(n.length, 'ganho do Airbnb lançado', 'ganhos do Airbnb lançados')} em ${compBr(mes)}: ${reais(n.reduce((t, g) => t + g.valor, 0))}.`, 'ok');
+    await mostrar();
+  },
+
   /** Financeiro → Resultado bruto: um ganho do Airbnb num imóvel vago. */
   async lancarAirbnb(form) {
     const f = Object.fromEntries(new FormData(form));

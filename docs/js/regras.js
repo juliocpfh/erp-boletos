@@ -19,7 +19,7 @@ export const TABELAS = {
   devolucoes_garantia: 'Devolução da garantia (troca de titular ou de garantia)',
   renovacoes: 'Renovação / novo valor', trocas_garantia: 'Troca de garantia', leituras: 'Leitura dos relógios', encerramentos: 'Saída do inquilino', avulsas: 'NF avulsa',
   reformas: 'Reforma / investimento', solicitacoes: 'Solicitação do inquilino', notificacoes: 'Notificação ao inquilino', fichas: 'Ficha em análise', comunicados: 'Comunicado aos inquilinos', mensagens: 'Mensagem aos inquilinos (e-mail ou WhatsApp)', modelos_mensagem: 'Modelo de mensagem aos inquilinos',
-  indices_acumulados: 'Índice acumulado em 12 meses', cartas_reajuste: 'Carta de reajuste', modelos_contrato: 'Modelo de contrato', vistorias: 'Vistoria', aditivos: 'Termo aditivo', documentos_locacao: 'Outro documento da locação (distrato, aviso, declaração etc.)', despesas: 'Conta paga por nós', ganhos_airbnb: 'Ganho do Airbnb', ressarcimentos: 'Ressarcimento de condomínio', fechamentos: 'Etapa do fechamento do mês', guias_impostos: 'Guia de imposto',
+  indices_acumulados: 'Índice acumulado em 12 meses', cartas_reajuste: 'Carta de reajuste', modelos_contrato: 'Modelo de contrato', vistorias: 'Vistoria', aditivos: 'Termo aditivo', documentos_locacao: 'Outro documento da locação (distrato, aviso, declaração etc.)', despesas: 'Conta paga por nós', ganhos_airbnb: 'Ganho do Airbnb', ressarcimentos: 'Ressarcimento de condomínio', fechamentos: 'Etapa do fechamento do mês', etapas_fechamento: 'Etapa do fechamento personalizada', guias_impostos: 'Guia de imposto',
   modelos_email: 'Modelo de e-mail', envios_email: 'E-mail enviado', taxas_poupanca: 'Taxas da poupança do Banco Central (um mês)',
   regua_emails: 'E-mail da régua de cobrança (autorizado ou não)',
   cobranca_registros: 'Registro da cobrança (passo, despesa e prova)',
@@ -8327,6 +8327,42 @@ export function lancarGanhoAirbnb(d, imovelId, dados, usuario) {
 }
 
 /**
+ * Tela "Airbnb do mês" (pedido do dono, 07/12/2026): imóveis com a chave ligada (``imoveis.airbnb_ativo``, na página do imóvel),
+ * em ordem de nome. A chave só liga em imóvel vago; desligar vale sempre (os ganhos já lançados ficam).
+ */
+export const imoveisAirbnb = (d) => d.imoveis.filter((i) => i.airbnb_ativo).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+/** O imóvel está vago em algum dia do mês (só aí aceita ganho do Airbnb). */
+export const vagoNoMes = (d, imovelId, comp) => contasPermitidas(d, imovelId, comp).motivo === 'vago';
+
+export function ligarAirbnbDoImovel(d, imovelId, ligar, usuario, hoje = C.hojeIso()) {
+  const i = buscar(d, 'imoveis', imovelId);
+  if (!i) throw new C.ErroUsuario('Imóvel não encontrado.');
+  if (ligar && !vagoNoMes(d, i.id, C.competenciaDe(hoje))) throw new C.ErroUsuario(`${i.nome} não está vago: a chave do Airbnb só liga em imóvel vago.`);
+  return atualizar(d, 'imoveis', i.id, { airbnb_ativo: !!ligar }, usuario, `${i.nome}: ${ligar ? 'aparece' : 'sai'} na tela Airbnb do mês`);
+}
+
+/** Linhas da tela "Airbnb do mês": cada imóvel com a chave, se estava vago no mês e o que já foi lançado nele no mês. */
+export function linhasAirbnbDoMes(d, comp) {
+  const ganhos = (d.ganhos_airbnb || []).filter((g) => g.competencia === comp);
+  return imoveisAirbnb(d).map((i) => {
+    const gs = ganhos.filter((g) => g.imovel_id === i.id);
+    return { imovel: i, vago: vagoNoMes(d, i.id, comp), ganhos: gs, lancado: gs.reduce((t, g) => t + g.valor, 0) };
+  });
+}
+
+/**
+ * Lança de uma vez os ganhos do Airbnb de vários imóveis (tela "Airbnb do mês"). ``linhas``: [{ imovel_id, valor, observacoes }];
+ * linha sem valor fica de fora. Ex.: 11/2026, recebido em 05/12: Casa 9 R$ 3.200,00 e Apto 12 R$ 2.150,00 → dois ganhos.
+ * Algum com problema (não vago, NF do mês já numerada): nada é lançado.
+ */
+export function lancarGanhosAirbnb(d, comp, dataRecebimento, linhas, usuario) {
+  const com = (linhas || []).filter((x) => x && x.valor);
+  if (!com.length) throw new C.ErroUsuario('Informe o valor recebido de pelo menos um imóvel.');
+  for (const x of com) if (!(x.valor > 0)) throw new C.ErroUsuario(`${(buscar(d, 'imoveis', x.imovel_id) || {}).nome || 'Imóvel'}: o valor precisa ser maior que zero.`);
+  return com.map((x) => lancarGanhoAirbnb(d, Number(x.imovel_id), { data_recebimento: dataRecebimento, competencia: comp, valor: x.valor, observacoes: x.observacoes }, usuario));
+}
+
+/**
  * Cria ou acerta a NF avulsa do Airbnb do mês (sem imóvel, com os dados padrão do Airbnb): valor = soma dos ganhos lançados nos imóveis.
  * Só depois da virada do mês; NF já numerada não muda. Sem ganhos, apaga a NF ainda sem número. Devolve a NF (ou null).
  */
@@ -9006,7 +9042,80 @@ export function marcarCondominiosConferidos(d, contratoIds, mes, usuario, hoje =
  * 2026-11-07). Antes de ``aPartirDe``, a etapa pendente é só prevista. ``pendentes``: a lista de ``pendentesDeFatura(d)``,
  * quando já calculada no mesmo desenho (o Painel e os meses atrasados usam a mesma).
  */
-export function etapasFechamento(d, mes, hoje = C.hojeIso(), { pendentes = null } = {}) {
+/*
+ * Etapas do fechamento personalizadas (pedido do dono, 07/12/2026: "de acordo com cada empresa e cada rotina"): tabela
+ * ``etapas_fechamento``, uma linha por etapa do sistema mudada (``chave`` dela) ou criada pela empresa (``personalizada``,
+ * chave 'p<n>'). Campos: titulo, explicacao, link (só endereço de dentro do sistema, "#/…"), dia + referente ('mes' | 'seguinte':
+ * a partir de que dia a etapa vale), ordem, oculta. Em branco = como o sistema faz. No título e no link: {mes}, {mes_anterior},
+ * {mes_seguinte} (ex.: "#/cobrancas?comp={mes}"). Ex.: "Conferir o caixa" no dia 3 do mês seguinte, depois dos pagamentos.
+ */
+// [página, parâmetro, mês, nome]: o link é montado aqui (escrito por inteiro, o teste dos links fixos o leria como endereço pronto)
+const PAGINAS_FECHAMENTO = [['#/cobrancas', 'comp', 'mes', 'Boletos do mês'], ['#/cobrancas', 'comp', 'mes_anterior', 'Boletos que vencem no mês'], ['#/reajustes', 'mes', 'mes', 'Reajustes'],
+  ['#/banco', 'mes', 'mes', 'Banco (extrato e comprovantes)'], ['#/novo/avulsas', '', '', 'Nova NF avulsa'], ['#/airbnb', 'mes', 'mes', 'Airbnb do mês'], ['#/faturas', 'mes', 'mes', 'NFs do mês'],
+  ['#/financeiro', 'mes', 'mes', 'Financeiro (visão geral)'], ['#/ressarcimentos', 'mes', 'mes_anterior', 'Ressarcimentos do condomínio'], ['#/resultados', '', '', 'Contas pagas por nós'],
+  ['#/impostos', 'mes', 'mes', 'Impostos'], ['#/pendencias', '', '', 'Pendências'], ['#/inadimplencia', '', '', 'Inadimplência'], ['#/fechamento', 'mes', 'mes', 'Fechamento do mês']];
+/** Atalhos sugeridos para as etapas: [link com {mes}/{mes_anterior}, nome]. */
+export const LINKS_FECHAMENTO = PAGINAS_FECHAMENTO.map(([p, k, m, nome]) => [k ? `${p}?${k}=${'{'}${m}}` : p, nome]);
+const trocarMesesDaEtapa = (texto, mes) => String(texto || '').replaceAll('{mes}', mes).replaceAll('{mes_anterior}', C.somarMeses(mes, -1)).replaceAll('{mes_seguinte}', C.somarMeses(mes, 1));
+const trocarMesesDoTitulo = (texto, mes) => String(texto || '').replaceAll('{mes}', C.compBr(mes)).replaceAll('{mes_anterior}', C.compBr(C.somarMeses(mes, -1))).replaceAll('{mes_seguinte}', C.compBr(C.somarMeses(mes, 1)));
+/** Link de etapa aceito: só endereço de dentro do sistema (nada de página de fora nem script). */
+export const linkDeEtapaValido = (link) => !link || /^#\/[a-z0-9-]+(\/[0-9]+)?(\?[a-z_]+=[A-Za-z0-9{}_-]*(&[a-z_]+=[A-Za-z0-9{}_-]*)*)?$/.test(String(link));
+/** Dia do mês (1–31, o último dia do mês quando passa) do mês da etapa ou do seguinte: 'AAAA-MM-DD'. */
+function diaDaEtapa(mes, dia, referente) {
+  const m = referente === 'seguinte' ? C.somarMeses(mes, 1) : mes;
+  const ultimo = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate();
+  return `${m}-${String(Math.min(Math.max(1, Number(dia) || 1), ultimo)).padStart(2, '0')}`;
+}
+function aplicarEtapasPersonalizadas(d, mes, hoje, etapas) {
+  const conf = d.etapas_fechamento || [];
+  if (!conf.length) return etapas;
+  const recente = mes >= C.somarMeses(C.competenciaDe(hoje), -1);
+  const por = new Map(conf.map((c) => [c.chave, c]));
+  const lista = [...etapas];
+  // etapa criada pela empresa: marcada à mão; só o fechamento do mês que acabou de virar pede (os antigos não voltam a cobrar)
+  for (const p of conf.filter((c) => c.personalizada)) lista.push({ chave: p.chave, titulo: p.titulo || 'Etapa', pendentes: recente ? 1 : 0, personalizada: true, detalhe: 'marque como feito quando terminar', link: null });
+  const ordemPadrao = new Map(lista.map((e, n) => [e.chave, (n + 1) * 10]));
+  const saida = [];
+  for (const e of lista) {
+    const c = por.get(e.chave);
+    if (c && c.oculta) continue;
+    if (c) {
+      if (c.titulo) e.titulo = trocarMesesDoTitulo(c.titulo, mes);
+      if (c.explicacao) e.explicacao = trocarMesesDoTitulo(c.explicacao, mes);
+      if (c.link && linkDeEtapaValido(c.link)) e.link = trocarMesesDaEtapa(c.link, mes);
+      if (c.dia) e.aPartirDe = diaDaEtapa(mes, c.dia, c.referente);
+    }
+    e.ordem = c && Number.isFinite(Number(c.ordem)) && c.ordem !== null && c.ordem !== '' ? Number(c.ordem) : ordemPadrao.get(e.chave);
+    saida.push(e);
+  }
+  return saida.sort((a, b) => a.ordem - b.ordem);
+}
+
+/**
+ * Grava as etapas personalizadas (Sistema → Etapas do fechamento; só o administrador). ``linhas``: [{ chave, titulo, explicacao,
+ * link, dia, referente, ordem, oculta, personalizada }]; linha da empresa sem título sai; linha do sistema igual ao padrão não fica gravada.
+ */
+export function salvarEtapasFechamento(d, linhas, usuario) {
+  const limpar = (x) => String(x ?? '').trim();
+  const novas = [];
+  let n = Math.max(0, ...(d.etapas_fechamento || []).filter((c) => /^p\d+$/.test(c.chave)).map((c) => Number(c.chave.slice(1))));
+  for (const l of linhas || []) {
+    const r = { chave: limpar(l.chave), titulo: limpar(l.titulo).slice(0, 200), explicacao: limpar(l.explicacao).slice(0, 500), link: limpar(l.link), dia: l.dia ? Number(l.dia) : null,
+      referente: l.referente === 'mes' ? 'mes' : 'seguinte', ordem: l.ordem === '' || l.ordem === null || l.ordem === undefined ? null : Number(l.ordem), oculta: !!l.oculta, personalizada: !!l.personalizada };
+    if (r.link && !linkDeEtapaValido(r.link)) throw new C.ErroUsuario(`O atalho "${r.link}" não é um endereço do sistema: use um da lista (começa com #/).`);
+    if (r.dia !== null && !(Number.isInteger(r.dia) && r.dia >= 1 && r.dia <= 31)) throw new C.ErroUsuario('O dia de cada etapa vai de 1 a 31.');
+    if (r.ordem !== null && !Number.isFinite(r.ordem)) throw new C.ErroUsuario('A ordem é um número (ex.: 10, 20, 30).');
+    if (r.personalizada) { if (!r.titulo) continue; if (!r.chave) r.chave = `p${++n}`; }
+    else if (!r.titulo && !r.explicacao && !r.link && !r.dia && r.ordem === null && !r.oculta) continue;
+    novas.push(r);
+  }
+  for (const x of [...(d.etapas_fechamento || [])]) excluir(d, 'etapas_fechamento', x.id, usuario, 'Etapa do fechamento personalizada trocada');
+  for (const r of novas) inserir(d, 'etapas_fechamento', r, usuario, `Fechamento: etapa "${r.titulo || r.chave}" personalizada`, { historico: false });
+  registrar(d, usuario, 'Alteração', 'etapas_fechamento', null, `Etapas do fechamento personalizadas: ${novas.length} etapa(s) com mudança`);
+  return novas.length;
+}
+
+export function etapasFechamento(d, mes, hoje = C.hojeIso(), { pendentes = null, semPersonalizar = false } = {}) {
   const comp = C.somarMeses(mes, -1); // aluguel do mês anterior: boletos que vencem neste mês
   const seguinte = C.somarMeses(mes, 1);
   const marcado = (chave) => d.fechamentos.find((f) => f.competencia === mes && f.etapa === chave) || null;
@@ -9043,20 +9152,41 @@ export function etapasFechamento(d, mes, hoje = C.hojeIso(), { pendentes = null 
         const nome = (x) => (buscar(d, 'contratos', x.contrato_id) || {}).inquilino_nome || 'sem inquilino';
         return fora.length ? `; fora da lista dos boletos de ${C.compBr(comp)}: ${fora.map((x) => `${nome(x)} (${ehParcelaAcordo(x) ? 'parcela de acordo' : `boleto de ${C.compBr(x.competencia)}`}, vence ${C.dataBr(x.vencimento)})`).join(', ')}` : '';
       })()}` : 'todos pagos', link: `#/cobrancas?comp=${comp}` },
-    // extrato por arquivo (C6 ainda desligado ou conta de outro banco) também entra no fechamento (2026-11-20)
+    // extrato por arquivo (C6 ainda desligado ou conta de outro banco) também entra no fechamento (2026-11-20); desde 07/12/2026
+    // (pedido do dono) é o passo 4: baixar os extratos das empresas e conferir os comprovantes
     ...(contasDoExtrato(d).length ? [(() => {
       const b = pendenciasBancoDoMes(d, mes, hoje);
       // mês já fechado: o extrato precisa chegar ao fim do mês; mês corrente: basta ter sido buscado nos últimos dias
       const buscado = (x) => (!x.importadoAte ? 'extrato ainda não buscado' : b.mesFechado ? `extrato buscado só até ${C.dataBr(x.importadoAte)}, falta até o fim do mês`
         : `extrato buscado em ${C.dataBr(x.importadoAte)}, há mais de ${CR.regra('dias_extrato_recente')} dias: busque de novo`);
-      return { chave: 'banco', titulo: `Conferir o extrato de ${C.compBr(mes)} das contas (${b.porConta.map((x) => x.apelido).join(' e ') || 'banco'}) e dar destino às movimentações`,
-        pendentes: b.semDestino + b.contasSemImportar.length, link: `#/banco?mes=${mes}`, contas: b.porConta,
-        // comprovantes não baixados e pagamentos pelo banco sem resposta são só aviso: não seguram a etapa
+      return { chave: 'banco', titulo: `Baixar os extratos de ${C.compBr(mes)} das empresas (${b.porConta.map((x) => x.apelido).join(' e ') || 'banco'}), dar destino às movimentações e conferir os comprovantes`,
+        // comprovantes não baixados contam (pedido do dono, 07/12/2026: "confirmação de comprovantes"); pagamentos pelo banco sem
+        // resposta continuam só aviso
+        pendentes: b.semDestino + b.contasSemImportar.length + (b.semComprovante || 0), link: `#/banco?mes=${mes}`, contas: b.porConta,
         detalhe: b.porConta.length ? b.porConta.map((x) => `${x.apelido}: ${x.semImportar ? buscado(x) : x.semDestino ? `${x.semDestino} sem destino` : 'tudo com destino'}`).join(' · ')
           + (b.semComprovante ? ` · ${b.semComprovante} comprovante(s) não baixado(s)` : '') + (b.pagamentosPendentes ? ` · ${b.pagamentosPendentes} pagamento(s) pelo banco sem confirmação` : '')
           + (b.mesFechado ? '' : ` (no mês corrente, a etapa fica feita com o extrato buscado nos últimos ${CR.regra('dias_extrato_recente')} dias e tudo com destino)`) : 'nenhuma conta configurada' };
     })()] : []),
-    { chave: 'nfs', titulo: `Lançar as NFs avulsas e do Airbnb de ${C.compBr(mes)} e numerar as NFs de ${C.compBr(mes)}, a partir de ${C.dataBr(`${seguinte}-01`)} (depois da virada do mês)`,
+    (() => {
+      // passo 5 (07/12/2026): NF avulsa, se for o caso; fica feito com uma avulsa do mês lançada ou marcado à mão (não houve). Só o
+      // fechamento do mês que acabou de virar pede (os meses antigos não voltam a cobrar no Painel)
+      const avulsas = d.avulsas.filter((a) => !a.airbnb_competencia && String(a.data_pagamento || '').slice(0, 7) === mes);
+      const recente = mes >= C.somarMeses(C.competenciaDe(hoje), -1);
+      return { chave: 'avulsas', titulo: `Lançar as NFs avulsas de ${C.compBr(mes)} (se houver)`, pendentes: avulsas.length || !recente ? 0 : 1, aPartirDe: `${seguinte}-01`,
+        detalhe: avulsas.length ? `${C.plural(avulsas.length, 'NF avulsa lançada', 'NFs avulsas lançadas')}` : 'nenhuma lançada: se não houve, marque como feito', link: '#/novo/avulsas' };
+    })(),
+    (() => {
+      // passo 6 (07/12/2026): entradas do Airbnb, se for o caso: as do extrato sem destino e os imóveis da tela "Airbnb do mês"
+      // vagos no mês sem nenhum ganho lançado (sem imóvel no Airbnb nem entrada no extrato, fica feito sozinho)
+      const semDestino = entradasAirbnbSemDestino(d, mes);
+      const comChave = imoveisAirbnb(d).filter((i) => vagoNoMes(d, i.id, mes));
+      const faltam = air.total || mes < C.somarMeses(C.competenciaDe(hoje), -1) ? [] : comChave;
+      return { chave: 'airbnb', titulo: `Lançar as entradas do Airbnb de ${C.compBr(mes)} (se houver)`, pendentes: semDestino.length + (faltam.length && !semDestino.length ? 1 : 0), aPartirDe: `${seguinte}-01`,
+        detalhe: [semDestino.length ? `${C.plural(semDestino.length, 'entrada')} do Airbnb no extrato sem destino` : '', faltam.length && !semDestino.length ? `nada lançado em ${faltam.map((i) => i.nome).join(', ')}: se não houve, marque como feito` : '',
+          air.total ? `${C.reais(air.total)} lançados` : ''].filter(Boolean).join(' · ') || 'nenhum imóvel no Airbnb',
+        link: semDestino.length ? `#/banco?mes=${mes}` : `#/airbnb?mes=${mes}` };
+    })(),
+    { chave: 'nfs', titulo: `Gerar a NF do Airbnb e numerar as NFs de ${C.compBr(mes)}, a partir de ${C.dataBr(`${seguinte}-01`)} (depois da virada do mês)`,
       pendentes: nfs, aPartirDe: `${seguinte}-01`, detalhe: [airPendente ? `gerar a NF do Airbnb (${C.reais(air.total)}) em Financeiro` : '', nfs - airPendente ? `${nfs - airPendente} pagamento(s) aguardando número` : ''].filter(Boolean).join(' · ') || 'nada aguardando número',
       link: airPendente ? `#/financeiro?mes=${mes}` : `#/faturas?mes=${mes}` },
     (() => {
@@ -9075,12 +9205,13 @@ export function etapasFechamento(d, mes, hoje = C.hojeIso(), { pendentes = null 
     { chave: 'contas', titulo: `Lançar as contas pagas por nós de ${C.compBr(mes)}`, pendentes: contas.length,
       detalhe: contas.length ? `sem lançamento: ${contas.map((i) => i.nome).join(', ')}` : comConta.length ? `${comConta.length} imóvel(is) com conta lançada` : 'nenhum imóvel com conta nossa', link: '#/resultados', imoveis: contas.map((i) => i.id) },
   ];
-  for (const e of etapas) {
+  const lista = semPersonalizar ? etapas : aplicarEtapasPersonalizadas(d, mes, hoje, etapas);
+  for (const e of lista) {
     e.marcado = marcado(e.chave);
     e.feito = !!e.marcado || !e.pendentes;
     e.prevista = !e.feito && !!e.aPartirDe && hoje < e.aPartirDe;
   }
-  return etapas;
+  return lista;
 }
 
 /** O Painel cobra as etapas atrasadas de até este número de meses anteriores (e nunca de antes da criação do banco de dados). */

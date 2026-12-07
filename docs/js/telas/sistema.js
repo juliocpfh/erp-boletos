@@ -5,7 +5,10 @@ import { E, podeUsuario } from '../app.js';
 import * as S from '../armazenamento.js';
 import { caixaConfigBanco, caixaContaDosBoletos } from './banco-c6.js';
 import { caixaConfigBanco2 } from './banco.js';
-import { botao, etiqueta, link, opera } from './comum.js';
+import * as C from '../calculos.js';
+import { esc } from '../formularios.js';
+import * as R from '../regras.js';
+import { botao, d, etiqueta, link, opera } from './comum.js';
 import { caixaGmailHtml } from './emails.js';
 
 const topo = (titulo, acoes = '') => `<p class="suave"><a href="#/dados">← Sistema</a></p><div class="cabecalho"><h1>${titulo}</h1>${acoes ? `<div class="acoes">${acoes}</div>` : ''}</div>`;
@@ -15,7 +18,7 @@ const soAdministrador = (titulo) => `${topo(titulo)}<div class="alerta aviso">S�
 export function botoesDoSistema() {
   const admin = podeUsuario('admin');
   return [['#/empresas', 'Empresas'], admin && ['#/sistema-banco', 'Banco'], ['#/sistema-email', 'Comunicação E-mail'],
-    ['#/sistema-modelos', 'Modelos de documentos'], admin && ['#/lgpd', 'LGPD']]
+    ['#/sistema-modelos', 'Modelos de documentos'], admin && ['#/sistema-fechamento', 'Etapas do fechamento'], admin && ['#/lgpd', 'LGPD']]
     .filter(Boolean).map(([endereco, nome]) => link(endereco, nome, 'botao secundario')).join('');
 }
 
@@ -27,6 +30,38 @@ export function enderecoMudado(tela, q = {}) {
   if (tela === 'dados' && q.gmail) return `#/sistema-email?gmail=${q.gmail}`;
   const mudaram = { dados: ['banco', 'config-banco2'], empresas: ['conta-boletos'] }[tela] || [];
   return mudaram.includes(q.ir) ? `#/sistema-banco?ir=${q.ir}` : '';
+}
+
+/**
+ * Etapas do fechamento do mês (#/sistema-fechamento, pedido do dono de 07/12/2026): para cada etapa, o nome, a explicação, o
+ * atalho (página de destino), a partir de que dia vale, a ordem e se aparece; e etapas novas da própria empresa (marcadas à mão).
+ * Campo em branco = como o sistema faz (o texto de hoje aparece de exemplo, com o mês do fechamento passado).
+ */
+export function telaSistemaFechamento() {
+  if (!podeUsuario('admin')) return soAdministrador('Etapas do fechamento do mês');
+  const hoje = C.hojeIso();
+  const mes = C.somarMeses(C.competenciaDe(hoje), -1);
+  const padrao = R.etapasFechamento(d(), mes, hoje, { semPersonalizar: true });
+  const conf = new Map((d().etapas_fechamento || []).map((c) => [c.chave, c]));
+  const linhas = [...padrao.map((e, n) => ({ e, c: conf.get(e.chave) || {}, ordem: (n + 1) * 10 })),
+    ...(d().etapas_fechamento || []).filter((c) => c.personalizada).map((c) => ({ e: { chave: c.chave, titulo: '', link: '' }, c, ordem: null, nova: true })),
+    { e: { chave: '', titulo: '', link: '' }, c: {}, ordem: null, nova: true, vazia: true }];
+  const lista = `<datalist id="links-fechamento">${R.LINKS_FECHAMENTO.map(([l, t]) => `<option value="${esc(l)}">${esc(t)}</option>`).join('')}</datalist>`;
+  const linha = ({ e, c, ordem, nova, vazia }, n) => `<tr class="${c.oculta ? 'suave' : ''}"><td><input type="hidden" name="chave_${n}" value="${esc(c.chave || e.chave)}"><input type="hidden" name="personalizada_${n}" value="${nova ? '1' : ''}">
+      <input name="ordem_${n}" inputmode="numeric" value="${esc(c.ordem ?? '')}" placeholder="${ordem ?? ''}" style="width:60px" aria-label="Ordem"></td>
+    <td><input name="titulo_${n}" value="${esc(c.titulo || '')}" placeholder="${esc(vazia ? 'Nova etapa (ex.: Conferir o caixa de {mes})' : e.titulo)}" style="width:100%" aria-label="Nome da etapa">
+      <textarea name="explicacao_${n}" rows="1" placeholder="Explicação (opcional)" style="width:100%;margin-top:4px" aria-label="Explicação">${esc(c.explicacao || '')}</textarea></td>
+    <td><input name="link_${n}" list="links-fechamento" value="${esc(c.link || '')}" placeholder="${esc(e.link || 'escolha a página')}" style="width:100%" aria-label="Atalho (página de destino)"></td>
+    <td class="nw">dia <input name="dia_${n}" inputmode="numeric" value="${esc(c.dia ?? '')}" placeholder="${e.aPartirDe ? Number(e.aPartirDe.slice(8)) : '-'}" style="width:48px" aria-label="Dia">
+      <select name="referente_${n}" aria-label="De qual mês"><option value="mes" ${c.referente === 'mes' ? 'selected' : ''}>do mês</option><option value="seguinte" ${c.referente !== 'mes' ? 'selected' : ''}>do mês seguinte</option></select></td>
+    <td class="centro"><input type="checkbox" name="mostra_${n}" value="1" ${c.oculta ? '' : 'checked'} aria-label="Aparece no fechamento"></td></tr>`;
+  return `${topo('Etapas do fechamento do mês', link(`#/fechamento?mes=${mes}`, 'Ver o fechamento', 'botao secundario'))}
+    <div class="cartao"><p>Mude o nome, a explicação, o atalho (a página que o botão "Abrir" leva), a partir de que dia cada etapa vale e a ordem (número menor vem antes). Desmarque "Aparece" para tirar a etapa. Em branco fica como o sistema faz (o exemplo em cinza é o de ${C.compBr(mes)}). Na última linha, crie uma etapa da sua rotina: ela fica pendente até alguém marcar como feito.</p>
+      <p class="suave">No nome e no atalho, {mes} vira o mês do fechamento, {mes_anterior} e {mes_seguinte} os vizinhos. Ex.: "Conferir o caixa de {mes}", atalho "Financeiro (visão geral)" da lista, dia 3 do mês seguinte.</p>
+      <form data-form="etapasFechamento">${lista}<div class="rolagem"><table class="compacta"><tr><th>Ordem</th><th>Etapa e explicação</th><th>Atalho</th><th>A partir do</th><th>Aparece</th></tr>
+      ${linhas.map(linha).join('')}</table></div>
+      <input type="hidden" name="total" value="${linhas.length}">
+      <div class="acoes"><button>Salvar as etapas</button>${(d().etapas_fechamento || []).length ? botao('etapasFechamentoPadrao', 'Voltar tudo ao padrão', {}, 'secundario', 'Voltar todas as etapas do fechamento ao padrão do sistema? As etapas criadas pela empresa saem.') : ''}</div></form></div>`;
 }
 
 /** Banco (configuração): a ponte e as contas do C6, quem emite os boletos, conciliação e pagamentos. */

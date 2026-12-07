@@ -151,7 +151,7 @@ export function telaContas(rota) {
 
 /** Abas da página Financeiro. */
 const ABAS_FINANCEIRO = [['financeiro', '#/financeiro', 'Visão geral'], ['gestao', '#/gestao', 'Gestão'], ['resultados', '#/resultados', 'Resultado bruto'], ['liquido', '#/liquido', 'Resultado líquido'],
-  ['impostos', '#/impostos', 'Impostos'], ['inadimplencia', '#/inadimplencia', 'Inadimplência'], ['garantias', '#/garantias', 'Caução']];
+  ['impostos', '#/impostos', 'Impostos'], ['inadimplencia', '#/inadimplencia', 'Inadimplência'], ['garantias', '#/garantias', 'Caução'], ['airbnb', '#/airbnb', 'Airbnb do mês']];
 /** Título "Financeiro" e as abas; a aba do navegador leva o nome da aba aberta (ex.: "Financeiro · Impostos · Imóveis"). */
 const topoFinanceiro = (atual) => {
   const aba = ABAS_FINANCEIRO.find(([k]) => k === atual);
@@ -259,6 +259,47 @@ function painelCusto(i, voltar) {
       || '<tr><td colspan="7" class="suave">Nenhuma conta lançada.</td></tr>'}</table></div>
     ${maisAntigos(todas.length, lista.length, `#/contas/${i.id}?todos=1`)}
     <p class="suave">Entra nos resultados pela data do pagamento. Vindo do extrato do banco, o custo já chega lançado (Financeiro → Visão geral → destino "Conta do imóvel"). <a href="#/contas/${i.id}">Lançar o mês inteiro de uma vez</a>.</p></div>`;
+}
+
+/**
+ * Airbnb do mês (#/airbnb?mes=, pedido do dono, 07/12/2026): todos os imóveis com a chave "Airbnb" ligada numa lista, um valor
+ * para cada um, e um clique lança tudo. Ex.: 11/2026, recebido em 05/12: Casa 9 R$ 3.200,00 + Apto 12 R$ 2.150,00.
+ */
+export function telaAirbnbMes(q) {
+  const hoje = hojeIso();
+  const mes = C.competenciaValida(q.mes, C.competenciaDe(hoje));
+  const linhas = R.linhasAirbnbDoMes(d(), mes);
+  const m = R.airbnbDoMes(d(), mes);
+  const sem = R.entradasAirbnbSemDestino(d(), mes);
+  const fechada = !!m.numerada;
+  const vagosSemChave = ordenar(d().imoveis, 'nome').filter((i) => !i.airbnb_ativo && R.vagoNoMes(d(), i.id, C.competenciaDe(hoje)));
+  const linha = (x) => {
+    const pode = opera() && x.vago && !fechada;
+    return `<tr><td><a href="#/imovel/${x.imovel.id}"><b>${esc(x.imovel.nome)}</b></a>${x.vago ? '' : `<br><span class="suave">não estava vago em ${compBr(mes)}</span>`}</td>
+      <td class="n nw">${x.lancado ? reais(x.lancado) : '<span class="suave">-</span>'}</td>
+      <td>${pode ? `<input name="valor_${x.imovel.id}" data-dinheiro inputmode="decimal" placeholder="0,00" style="width:130px" aria-label="Valor recebido de ${esc(x.imovel.nome)}">` : ''}</td>
+      <td>${pode ? `<input name="obs_${x.imovel.id}" placeholder="ex.: 3 reservas" aria-label="Observação de ${esc(x.imovel.nome)}">` : ''}</td></tr>`;
+  };
+  const lancados = m.ganhos.slice().sort((a, b) => String(b.data_recebimento).localeCompare(String(a.data_recebimento)) || b.id - a.id);
+  return `${topoFinanceiro('airbnb')}
+    <div class="cabecalho"><h2>Airbnb de ${compBr(mes)} <span class="suave">(mês de referência)</span></h2>
+      <div class="acoes">${link(`#/airbnb?mes=${C.somarMeses(mes, -1)}`, `← ${compBr(C.somarMeses(mes, -1))}`, 'botao secundario')}
+      ${link(`#/airbnb?mes=${C.somarMeses(mes, 1)}`, `${compBr(C.somarMeses(mes, 1))} →`, 'botao secundario')}</div></div>
+    ${sem.length ? `<div class="alerta aviso">${C.plural(sem.length, 'entrada')} do Airbnb no extrato de ${compBr(mes)} sem destino (${reais(sem.reduce((t, x) => t + x.valor, 0))}). Se o dinheiro já está no extrato, dê o destino lá (divide entre os imóveis e não lança duas vezes): ${link(`#/banco?mes=${mes}`, 'abrir o extrato')}.</div>` : ''}
+    ${fechada ? `<div class="alerta info">A NF do Airbnb de ${compBr(mes)} já foi numerada (nº ${esc(R.numeroFatura(m.numerada))}): lance no mês seguinte.</div>` : ''}
+    <div class="cartao">${linhas.length ? `<form data-form="lancarAirbnbMes"><input type="hidden" name="mes" value="${mes}">
+      ${opera() && !fechada ? `<p><label>Recebido em</label> <input type="date" name="data_recebimento" value="${hoje}" max="${hoje}" style="width:auto">${F.atalhosData()}</p>` : ''}
+      <div class="rolagem"><table class="compacta"><tr><th>Imóvel</th><th class="n">Já lançado em ${compBr(mes)}</th><th>Valor recebido</th><th>Observação</th></tr>
+      ${linhas.map(linha).join('')}
+      <tr class="total"><td>Total do mês</td><td class="n nw">${reais(m.total)}</td><td colspan="2"></td></tr></table></div>
+      ${opera() && !fechada ? '<p><button>Lançar os valores preenchidos</button></p>' : ''}</form>`
+    : `<p>Nenhum imóvel aparece aqui ainda. Na página de um imóvel vago, ligue a chave <b>"Aparece no Airbnb do mês"</b>.</p>`}
+      ${vagosSemChave.length && opera() ? `<p class="suave">Vagos sem a chave: ${vagosSemChave.map((i) => `${esc(i.nome)} ${botao('alternarAirbnb', 'pôr aqui', { id: i.id, ligar: '1' }, 'link-botao')}`).join(' · ')}</p>` : ''}
+      <p class="suave">Linha em branco não é lançada. O valor vale para o mês de referência acima (${compBr(mes)}); a NF do Airbnb sai uma só por mês, com a soma de todos os imóveis (Financeiro → Visão geral, depois da virada do mês).</p></div>
+    <div class="cartao"><h2>Lançados em ${compBr(mes)}</h2><div class="rolagem"><table class="responsiva compacta"><tr><th>Imóvel</th><th>Recebido em</th><th class="n">Valor</th><th>Observação</th><th></th></tr>
+      ${lancados.map((g) => `<tr><td>${esc((buscar('imoveis', g.imovel_id) || {}).nome || '?')}</td><td>${dataBr(g.data_recebimento)}</td><td class="n">${reais(g.valor)}</td><td>${esc(g.observacoes || '')}</td>
+        <td class="n">${opera() && !g.movimentacao_id && !fechada ? botao('excluir', '×', { tabela: 'ganhos_airbnb', id: g.id }, 'x-excluir', `Excluir o ganho do Airbnb de ${dataBr(g.data_recebimento)} (${reais(g.valor)})?`) : g.movimentacao_id ? '<span class="suave">extrato</span>' : ''}</td></tr>`).join('')
+      || '<tr><td colspan="5" class="suave">Nenhum ganho lançado neste mês.</td></tr>'}</table></div></div>`;
 }
 
 /** Quadro para lançar um ganho do Airbnb num imóvel vago, com os últimos lançamentos. */
