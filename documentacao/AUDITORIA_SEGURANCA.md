@@ -232,3 +232,10 @@ A rota interna `/papel` do cofre (`nuvem/cofre.mjs`) conferia o nível `admin` p
 
 ### N2 — Mudança `raiz` trocava uma tabela inteira — MÉDIA (corrigido)
 O operador podia mandar `{ op: 'raiz', campo: 'usuarios' }` (ou `emitentes`) e os aparelhos dos outros trocavam a tabela inteira (ex.: todos inativos, o dono sem entrar). Correção: o cofre recusa `raiz` com nome de tabela e registro em "tabela" com nome de campo da raiz (`ehTabela`, `tabelaDeRegistros`); o aparelho ignora as duas (`aplicarMudanca`, `docs/js/nuvem.js`).
+
+## 8. Achados do Pacote 100mil (2026-12-06, corrigidos em 07/12)
+
+- **P1 — Crachá do aparelho sem conferir o papel — ALTA (corrigido, #456):** um usuário Consulta, pelo programa do PC, gravava nas filas da assinatura e da NFS-e e trocava o resumo do certificado. Agora `PAPEL_DO_CRACHA` (`worker.mjs`) exige Operador/Administrador nas rotas que gravam; matriz de papéis em `tests/nuvem.test.mjs`.
+- **P2 — XML da NFS-e servido sem sandbox — MÉDIA (corrigido, #457):** arquivos da fila saem só para baixar (`attachment`, `sandbox; default-src 'none'`); na volta do PC só entra NFS-e/evento nacional.
+- **P3 — Links de contatos e do termo da reserva vencidos com dados pessoais — MÉDIA/LGPD (corrigido, #456):** vencido mostra só a situação; 30 dias depois, 410.
+- **P4 — Corpo dos links públicos lido sem limite — BAIXA (corrigido, #456):** `lerAteLimite`.

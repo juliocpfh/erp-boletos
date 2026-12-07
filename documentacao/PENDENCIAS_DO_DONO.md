@@ -1,6 +1,21 @@
 # O que ainda falta no sistema (e como fazer)
 
-## ONDE PARAMOS (06/12/2026, noite: para o Claude retomar depois do /clear)
+## ONDE PARAMOS (07/12/2026: para o Claude retomar depois do /clear)
+
+**Pacote melhorias 100mil:** busca de 06/12 em 8 frentes (`PACOTE_100MIL.md`: 54 erros com prova); 50 corrigidos nas PRs **#456 a #462**, todas na `main` em 07/12 (kit dos 7 juntos: passou nos 4 lugares, 6 min 54 s). Decisões do dono de 07/12 em `DECISOES.md` (NF que nunca volta, multa e juros em branco 2%/1%, baixa em lote com "Pago em dia", fiador que sai assina o termo).
+
+**Próximo passo:** o dono escolhe as melhorias em `MELHORIAS_100MIL.md` (83, com as 15 recomendadas ★; os itens 12 e 13 são perguntas).
+
+**O que espera o dono:**
+- [ ] Pendências → Cadastros incompletos: contratos com multa ou juros em 0% (corrigir ou Justificar).
+- [ ] Conferir que o usuário Júlio (PC do certificado) é Operador ou Administrador (Consulta para de assinar desde a #456).
+- [ ] Olhar humano: celular de verdade girado (tabela e PDF), baixa em lote com vários vencidos, textos das janelas novas, páginas de contatos/termo vencidas.
+- [ ] Contador (16/12), além da lista de `NFSE_NACIONAL.md`: aluguel descontado da garantia tem NF?; classificação do residencial (210003 × 200027/200026/221001); perguntas da frente 2 (IPTU/condomínio como ajuste, redutor por pagamento ou por mês, série 1).
+- [ ] C6: vencimento em 31/12 pode ser pago no 1º dia útil de janeiro sem acréscimo?
+
+**Para o Claude (sem o dono):** o exemplo de atraso do resumo do contrato ainda usa `?? 2`/`?? 1`; trocar por `C.multaDoContrato`/`C.jurosDoContrato` numa PR pequena.
+
+## ONDE PARAMOS (06/12/2026, noite; histórico)
 
 **NFS-e nacional feita e desligada** (PR `claude/nfse-nacional`; pedido do dono: "pode fazer as 3 etapas, deixando ainda no sistema não ativado"). Tudo em `NFSE_NACIONAL.md`: prévia na tela de NFs, emissão pela fila da nuvem e pelo programa do PC (assina e manda com o certificado de cada empresa), cancelamento, vários certificados no PC, regras ajustáveis (`nfse_*`). A regra `nfse_nacional` começa desligada.
 
