@@ -1,32 +1,23 @@
 # O que ainda falta no sistema (e como fazer)
 
-## ONDE PARAMOS (07/12/2026, noite: para o Claude retomar depois do /clear)
+## ONDE PARAMOS (07/12/2026, fim da noite: para o Claude retomar depois do /clear)
 
-**Melhorias do Pacote 100mil feitas (82 das 83; lista marcada em `MELHORIAS_100MIL.md`).** Aceitas pelo dono em 07/12: #464 a #474 (as 10 abaixo e a documentação). Falta só o aceite da **#475** (NFS-e, 41–54, continua desligada). A **78 não será feita** (decisão do dono, 07/12: os dados ficam todos juntos num lugar só).
-1. **#464** segurança (65–72)
-2. **#465** boletos e pagamentos (1–8)
-3. **#466** saída (9–11, 14)
-4. **#467** telas (15–21)
-5. **#468** contratos e documentos (22–29)
-6. **#469** celular 1 (30, 34–38)
-7. **#470** celular 2 (31–33, 39, 40)
-8. **#471** nuvem e e-mails (56–64)
-9. **#472** rapidez e dados (73–77, 79–83; a **78 não foi feita**)
-10. **#473** multa da saída depois da renovação (item 12, decisão do dono de 07/12; pesquisa em `MULTA_SAIDA_RENOVACAO.md`)
-11. **#475** NFS-e (41–54; aberta depois da #464, com o choque resolvido)
-12. **#474** documentação destas melhorias (já aceita).
+**Pacote 100mil encerrado.** Tudo na `main` e no ar (nuvem publicada sem erro): erros nas PRs #456–#462; melhorias nas PRs #464–#473 e #475 (NFS-e, **desligada**); documentação nas #463, #474, #476. Kit com tudo junto: passou nos 4 lugares, 7 min 57 s. Pastas de trabalho e branches do pacote apagadas. Nenhuma PR aberta.
 
-Decisões de 07/12 (noite) em `DECISOES.md`: multa da saída depois da renovação (item 12), honorários do acordo continuam sobre a dívida (item 13), e-mails automáticos da régua só com "2% e 1%".
+**Não aplicadas (e por quê):** 78 (histórico com mais de 2 anos guardado à parte): **recusada pelo dono**, os dados ficam todos juntos num lugar só. 13 (honorários do acordo): **fica como está**, sobre a dívida. 55 (número da nota pela nuvem): **não precisou**, já funciona assim desde 06/12. As outras 80 estão feitas.
 
 **O que espera o dono:**
-- [ ] Depois de aceitar a #464 (segurança): em **Empresas → Certificado**, conferir se o computador do certificado aparece **autorizado** (o 1º que avisa entra sozinho; outro computador precisa do botão "Autorizar").
-- [ ] **Melhoria 59 (atualização do programa do PC assinada):** no computador do dono, rodar `node tools/chave-programa-pc.mjs` (o Claude acompanha). Ele gera o par de chaves e guarda a **chave privada** como segredo `PROGRAMA_PC_CHAVE` no GitHub: a privada **nunca** vai ao repositório nem ao chat. Depois, uma PR pequena só com a chave pública em `atualizador-pc/chave-atualizacao.mjs`. Enquanto a chave pública estiver vazia, tudo funciona como hoje.
-- [ ] **Celular de verdade:** o "Compartilhar" no Android (comprovante vindo do WhatsApp ou do banco, e "Compartilhar PDF" do boleto), a tela **Hoje** e os anexos abrindo **sem internet**.
-- [ ] Pendências → Cadastros incompletos: contratos com multa ou juros em 0% (corrigir ou Justificar).
-- [ ] **Contador (16/12):** as perguntas abaixo (bloco de 07/12) e a lista de `NFSE_NACIONAL.md`.
-- [ ] **C6:** o boleto que vence em 31/12 pode ser pago no 1º dia útil de janeiro sem acréscimo? Se sim, pôr "31/12" na regra nova "Dias sem atendimento nos bancos" (Sistema → Regras do sistema; começa vazia).
-- [x] **78 decidida (07/12): não fazer.** O histórico continua junto com os outros dados (dividir o lugar dos dados é perigoso).
-- [ ] **Contador: quando começa a nota fiscal pelo governo (NFS-e nacional)?** Em 12/2026 ainda não se emite; talvez nem em 01/2027 (o dono não sabe como funciona). Perguntar: a partir de que mês a locação precisa da NFS-e nacional, se há prazo de adaptação, e o que fazer com a nota de hoje até lá. Até a resposta, a regra `nfse_nacional` fica **desligada** (a #475 só deixa pronto).
+- [ ] **Empresas → Certificado:** conferir se o computador do certificado aparece **autorizado** (o 1º que avisa entra sozinho; outro computador precisa do botão "Autorizar").
+- [ ] **Usuário Júlio** (o do PC do certificado) precisa ser Operador ou Administrador (Consulta não grava a assinatura desde a #456).
+- [ ] **Pendências → Cadastros incompletos:** contratos com multa ou juros em 0% (corrigir ou Justificar).
+- [ ] **Celular de verdade:** "Compartilhar PDF" do boleto/recibo; comprovante vindo do WhatsApp ou do banco pelo "Compartilhar" (Android, aplicativo instalado); tela **Hoje**; anexo abrindo **sem internet**; tabelas e PDF com o celular girado.
+- [ ] **Olhar humano:** textos das janelas novas (confirmar pagamento, cálculo final com a multa depois da renovação e o aviso do fiador, renovação), baixa em lote com vários vencidos, botão "Medir o tamanho" em Sistema, páginas de contatos/termo vencidas.
+- [ ] **Contador (16/12):** (1) **a partir de que mês a locação precisa da nota pelo governo (NFS-e nacional)**: em 12/2026 ainda não se emite, talvez nem em 01/2027; se há prazo de adaptação e o que fazer com a nota de hoje até lá (até a resposta a regra `nfse_nacional` fica desligada); (2) as perguntas do bloco de 07/12 abaixo e a lista de `NFSE_NACIONAL.md`; (3) CBS 2027 (`CBS_2027.md`; Senado até 22/12).
+- [ ] **C6:** o boleto que vence em 31/12 pode ser pago no 1º dia útil de janeiro sem acréscimo? Se sim, pôr "31/12" na regra "Dias sem atendimento nos bancos" (Sistema → Regras do sistema; começa vazia).
+- [ ] **Melhoria 59 (atualização do programa do PC assinada):** rodar `node tools/chave-programa-pc.mjs` no computador do dono, com o Claude acompanhando. A **chave privada** vira o segredo `PROGRAMA_PC_CHAVE` do GitHub e **nunca** vai ao repositório nem ao chat; depois, uma PR só com a chave pública em `atualizador-pc/chave-atualizacao.mjs`. Enquanto estiver vazia, tudo funciona como hoje.
+- [ ] **Certificado digital da ANK vence em 02/01/2027:** renovar antes.
+
+**Pendentes do Claude (sem o dono):** firmar dois passos do kit que falham de vez em quando sob carga (ficha do Igor com o termo da reserva mostrando o cálculo final da Helena; "Dinheiro a devolver" no celular aparecendo vazio); o exemplo de atraso do resumo do contrato (`exemplo_atraso`, `contratos.js`) passar a usar `C.multaDoContrato`/`C.jurosDoContrato`; a etiqueta "WhatsApp" do telefone na página do inquilino (`telas/contrato.js`, o único "wa.me" fora de `telas/horario.js`) passar a `linkWhatsapp`.
 
 ## ONDE PARAMOS (07/12/2026, tarde; histórico)
 
