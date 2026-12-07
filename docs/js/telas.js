@@ -17,14 +17,14 @@ import { avisoBackupSeguro, telaBackupSeguro, telaDados, telaEmpresas, telaHisto
 import { lerAvisosAoAbrir, telaBanco } from './telas/banco.js';
 import { telaFormulario } from './telas/cadastros.js';
 import { crescer, ligarCamposAutomaticos, ligarIndiceBancoCentral } from './telas/campos.js';
-import { ligarRascunhoForm } from './rascunhos.js';
-import { telaHoje } from './telas/hoje.js';
-import { telaComprovanteRecebido } from './telas/compartilhado.js';
 import { telaCobranca, telaCobrancas } from './telas/cobrancas.js';
 import { ACEITA_DOCUMENTOS, acertarNomesUmaVez, apagarDocumentosVencidosDasFichas, alertaAdiado, alertaArquivosFaltando, alertaDesligado, botao, botaoDesligarAlerta, conferirArquivosUmaVez, buscar, caixaHistorico, classeAlerta, classeEstilo, competenciaPadrao, d, etiqueta, gruposDeAlertas, limparSemImovel, link, naoEncontrado, organizarPastasUmaVez, nomeAlerta, listaArquivos, opera, ordenar, PASTA_SEM_IMOVEL, pastasComArquivos, quitarPelaReservaNoVencimento, tabelaHistorico, trazerHerancasPendentes, ultimos } from './telas/comum.js';
 import { telaAceiteContatos, telaComunicacoes } from './telas/comunicacoes.js';
 import { ligarMensagem } from './telas/mensagens.js';
 import { preencherAvisoAgendados, telaEnviosAgendados } from './telas/agendados.js';
+import { ligarRascunhoForm } from './rascunhos.js';
+import { telaHoje } from './telas/hoje.js';
+import { telaComprovanteRecebido } from './telas/compartilhado.js';
 import { calendarioDoPainel, SITUACOES_SOLICITACAO, telaBusca, telaInquilinos, telaIptu, telaSolicitacoes } from './telas/consultas.js';
 import { telaContrato, valorBonificado } from './telas/contrato.js';
 import { telaNotificacao, telaNotificacoes, telaNovaNotificacao } from './telas/notificacoes.js';
