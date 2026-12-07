@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-0DtrLdUT4mm4SlQ+I4NbYx2RUxvxsPD/705r/M/Gj+0=' 'sha256-wAv503nGJeLsDebokiobF7rb2op19WUsDGU+wmVdN04='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-0DtrLdUT4mm4SlQ+I4NbYx2RUxvxsPD/705r/M/Gj+0=' 'sha256-EHsJ0v1d6ketgFlwQTYVe7UFdSCF1WCHl52LnPraMZk='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="referrer" content="no-referrer">
-<meta name="fontes" content="f1e07eb6daa45394">
+<meta name="fontes" content="646ee408607f0a5a">
 <title>Administração de Imóveis</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>">
 <style>:root {
@@ -14386,8 +14386,8 @@ Pintura, pisos, portas, janelas, vidros e móveis em bom estado, exceto os ponto
         titulo: `Gerar a NF do Airbnb e numerar as NFs de ${compBr(mes)}, a partir de ${dataBr(`${seguinte}-01`)} (depois da virada do mês)`,
         pendentes: nfs,
         aPartirDe: `${seguinte}-01`,
-        detalhe: [airPendente ? `gerar a NF do Airbnb (${reais(air.total)}) em Financeiro` : "", nfs - airPendente ? `${nfs - airPendente} pagamento(s) aguardando número` : ""].filter(Boolean).join(" · ") || "nada aguardando número",
-        link: airPendente ? `#/financeiro?mes=${mes}` : `#/faturas?mes=${mes}`
+        detalhe: [airPendente ? `gerar a NF do Airbnb (${reais(air.total)}) em Airbnb do mês` : "", nfs - airPendente ? `${nfs - airPendente} pagamento(s) aguardando número` : ""].filter(Boolean).join(" · ") || "nada aguardando número",
+        link: airPendente ? `#/airbnb?mes=${mes}` : `#/faturas?mes=${mes}`
       },
       (() => {
         const conferir2 = ativos.filter((c) => condominioAConferir(c, hoje3, { ate: comp }));
@@ -45065,8 +45065,8 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
     const linhaNova = (n) => `<tr data-linha-air="${n}">
       <td>${podeLancar.length === 1 ? `<input type="hidden" name="imovel_${n}" value="${podeLancar[0].imovel.id}"><b>${esc(podeLancar[0].imovel.nome)}</b>` : `<select name="imovel_${n}" aria-label="Imóvel">${podeLancar.map((x) => `<option value="${x.imovel.id}">${esc(x.imovel.nome)}</option>`).join("")}</select>`}</td>
       <td><input type="date" name="recebido_${n}" value="${hoje3}" max="${hoje3}" style="width:auto" aria-label="Recebido em"></td>
-      <td class="nw"><input type="date" name="de_${n}" style="width:auto" aria-label="Entrada da reserva"> a <input type="date" name="ate_${n}" style="width:auto" aria-label="Saída da reserva"></td>
       <td><input name="valor_${n}" data-dinheiro inputmode="decimal" placeholder="0,00" style="width:120px" aria-label="Valor recebido"></td>
+      <td class="nw"><input type="date" name="de_${n}" tabindex="-1" style="width:auto" aria-label="Entrada da reserva"> a <input type="date" name="ate_${n}" tabindex="-1" style="width:auto" aria-label="Saída da reserva"></td>
       <td><input name="obs_${n}" placeholder="ex.: hóspede, plataforma" aria-label="Observação"></td></tr>`;
     const resumo5 = (x) => `<tr><td><a href="#/imovel/${x.imovel.id}"><b>${esc(x.imovel.nome)}</b></a>${x.vago ? "" : ` <span class="suave">(não estava vago em ${compBr(mes)})</span>`}</td>
       <td class="n nw">${x.lancado ? reais(x.lancado) : '<span class="suave">-</span>'}</td><td class="n">${x.ganhos.length || "-"}</td></tr>`;
@@ -45078,7 +45078,7 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
     ${sem.length ? `<div class="alerta aviso">${plural(sem.length, "entrada")} do Airbnb no extrato de ${compBr(mes)} sem destino (${reais(sem.reduce((t, x) => t + x.valor, 0))}). Se o dinheiro já está no extrato, dê o destino lá (divide entre os imóveis e não lança duas vezes): ${link(`#/banco?mes=${mes}`, "abrir o extrato")}.</div>` : ""}
     ${fechada ? `<div class="alerta info">A NF do Airbnb de ${compBr(mes)} já foi numerada (nº ${esc(numeroFatura(m.numerada))}): lance no mês seguinte.</div>` : ""}
     <div class="cartao">${linhas2.length ? `${opera() && !fechada && podeLancar.length ? `<form data-form="lancarAirbnbMes" data-linhas-air><input type="hidden" name="mes" value="${mes}">
-      <div class="rolagem"><table class="compacta"><tr><th>Imóvel</th><th>Recebido em</th><th>Reserva (entrada a saída)</th><th>Valor recebido</th><th>Observação</th></tr>
+      <div class="rolagem"><table class="compacta"><tr><th>Imóvel</th><th>Recebido em</th><th>Valor recebido</th><th>Reserva (entrada a saída)<br><span class="suave">clique para preencher</span></th><th>Observação</th></tr>
       ${linhaNova(0)}</table></div>
       <template data-modelo-air>${linhaNova("__N__")}</template>
       <p><button>Lançar as linhas preenchidas</button> <span class="suave">Preencheu o valor, abre a próxima linha.</span></p></form>` : ""}
@@ -45086,10 +45086,19 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
       ${linhas2.map(resumo5).join("")}
       <tr class="total"><td>Total do mês</td><td class="n nw">${reais(m.total)}</td><td class="n">${m.ganhos.length || ""}</td></tr></table></div>` : `<p>Nenhum imóvel aparece aqui ainda. Na página de um imóvel vago, ligue a chave <b>"Aparece no Airbnb do mês"</b>.</p>`}
       ${vagosSemChave.length && opera() ? `<p class="suave">Vagos sem a chave: ${vagosSemChave.map((i) => `${esc(i.nome)} ${botao("alternarAirbnb", "pôr aqui", { id: i.id, ligar: "1" }, "link-botao")}`).join(" · ")}</p>` : ""}
-      <p class="suave">Linha em branco não é lançada. O valor vale para o mês de referência acima (${compBr(mes)}); a NF do Airbnb sai uma só por mês, com a soma de todos os imóveis (Financeiro → Visão geral, depois da virada do mês).</p></div>
+      <p class="suave">Linha em branco não é lançada. O valor vale para o mês de referência acima (${compBr(mes)}); a NF do Airbnb sai uma só por mês, com a soma de todos os imóveis (no fim desta página, depois da virada do mês).</p></div>
     <div class="cartao"><h2>Lançados em ${compBr(mes)}</h2><div class="rolagem"><table class="responsiva compacta"><tr><th>Imóvel</th><th>Recebido em</th><th>Reserva</th><th class="n">Valor</th><th>Observação</th><th></th></tr>
       ${lancados.map((g) => `<tr><td>${esc((buscar2("imoveis", g.imovel_id) || {}).nome || "?")}</td><td>${dataBr(g.data_recebimento)}</td><td>${esc(textoReservaAirbnb(g)) || '<span class="suave">-</span>'}</td><td class="n">${reais(g.valor)}</td><td>${esc(g.observacoes || "")}</td>
-        <td class="n">${opera() && !g.movimentacao_id && !fechada ? botao("excluir", "×", { tabela: "ganhos_airbnb", id: g.id }, "x-excluir", `Excluir o ganho do Airbnb de ${dataBr(g.data_recebimento)} (${reais(g.valor)})?`) : g.movimentacao_id ? '<span class="suave">extrato</span>' : ""}</td></tr>`).join("") || '<tr><td colspan="6" class="suave">Nenhum ganho lançado neste mês.</td></tr>'}</table></div></div>`;
+        <td class="n">${opera() && !g.movimentacao_id && !fechada ? botao("excluir", "×", { tabela: "ganhos_airbnb", id: g.id }, "x-excluir", `Excluir o ganho do Airbnb de ${dataBr(g.data_recebimento)} (${reais(g.valor)})?`) : g.movimentacao_id ? '<span class="suave">extrato</span>' : ""}</td></tr>`).join("") || '<tr><td colspan="6" class="suave">Nenhum ganho lançado neste mês.</td></tr>'}</table></div></div>
+    ${cartaoNfAirbnb(mes, m, competenciaDe(hoje3))}`;
+  }
+  function cartaoNfAirbnb(mes, air, atual) {
+    return `<div class="cartao" id="nf-airbnb"><div class="cabecalho"><h2>NF do Airbnb de ${compBr(mes)}</h2>${air.numerada ? etiqueta(`NF nº ${numeroFatura(air.numerada)}`, "ok") : air.nf ? etiqueta(air.divergente ? "soma mudou: gere de novo" : "aguardando número", air.divergente ? "aviso" : "info") : air.total ? etiqueta(mes < atual ? "a gerar" : "depois da virada do mês", mes < atual ? "aviso" : "info") : ""}</div>
+      ${air.total ? `<p>Uma NF só, sem imóvel, com a soma dos ganhos: <b>${reais(air.total)}</b> = ${air.porImovel.map((x) => `${esc(x.imovel.nome)} ${reais(x.valor)}`).join(" + ")}.</p>` : `<p class="suave">Nenhum ganho do Airbnb lançado com referência a ${compBr(mes)}.</p>`}
+      ${air.nf && air.nf.valor !== air.total ? `<p class="texto-aviso">A NF está com ${reais(air.nf.valor)}, mas os ganhos somam ${reais(air.total)}.</p>` : ""}
+      ${opera() && !air.numerada && (air.total || air.nf) && mes < atual && (!air.nf || air.divergente) ? botao("gerarNfAirbnb", air.nf ? "Acertar a NF do Airbnb" : "Gerar a NF do Airbnb", { mes }, "pequeno") : ""}
+      ${air.nf && !air.numerada ? ` ${link(`#/faturas?mes=${mes}`, "Numerar na tela NF")}` : ""}
+      <p class="suave">Gerada depois da virada do mês, com os dados padrão do Airbnb; entra na numeração das NFs do fechamento.</p></div>`;
   }
   function ligarLinhasAirbnb(raiz) {
     const form = raiz.querySelector("form[data-linhas-air]");
@@ -45126,7 +45135,7 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
       ${lista3.map((g) => `<tr><td>${dataBr(g.data_recebimento)}</td><td>${compBr(g.competencia)}</td><td class="n">${reais(g.valor)}</td><td>${esc(g.observacoes || "")}</td>
         <td class="n">${opera() && !g.movimentacao_id ? botao("excluir", "×", { tabela: "ganhos_airbnb", id: g.id }, "x-excluir", `Excluir o ganho do Airbnb de ${dataBr(g.data_recebimento)} (${reais(g.valor)})?`) : g.movimentacao_id ? '<span class="suave">extrato</span>' : ""}</td></tr>`).join("") || '<tr><td colspan="5" class="suave">Nenhum ganho lançado.</td></tr>'}</table></div>
     ${maisAntigos(todos.length, lista3.length, `${voltar2}&airbnb=${i.id}&todos=1&ir=lancar`)}
-    <p class="suave">A NF do Airbnb é uma só por mês, sem imóvel, com a soma dos ganhos de todos os imóveis (gerada em Financeiro → Visão geral depois da virada do mês). Estes lançamentos são o nosso controle de quanto entrou em cada imóvel.</p></div>`;
+    <p class="suave">A NF do Airbnb é uma só por mês, sem imóvel, com a soma dos ganhos de todos os imóveis (gerada em Financeiro → Airbnb do mês depois da virada do mês). Estes lançamentos são o nosso controle de quanto entrou em cada imóvel.</p></div>`;
   }
   function telaResultados(q) {
     const { de, ate, form } = periodo(q, "resultados");
@@ -45196,8 +45205,6 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
     const semDestino = movs2.filter((m) => !m.classificacao).sort(maisAntigoPrimeiro);
     const res = resultadosFinanceiros(d(), ini, fim).filter((x) => !x.controle);
     const tot = (k) => res.reduce((s, x) => s + x[k], 0);
-    const mesAir = mes < atual ? mes : somarMeses(mes, -1);
-    const air = airbnbDoMes(d(), mesAir);
     const impostos = impostosDoMes(d(), mes);
     const nomeConta2 = (id) => apelidoDaConta(d(), id);
     const sugestao = (m) => {
@@ -45228,12 +45235,6 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
           <td>${textoSugestao(s) ? `<span class="${s.manual || s.semIdentificacao ? "texto-aviso" : "suave"}">${esc(textoSugestao(s))}</span><br>` : ""}${opera() ? `${usaSugestao(s) ? `${botao("usarSugestao", "Usar sugestão", { id: m.id })} ` : ""}${botao("darDestino", "Dar destino", { id: m.id })}` : ""}</td></tr>`;
     }).join("")}</table></div>` : `<p class="suave">${movs2.length ? "Todas as movimentações do mês têm destino. ✓" : `Nenhuma movimentação do banco em ${compBr(mes)} (busque o extrato na tela <a href="#/banco?mes=${mes}">Banco</a>).`}</p>`}
       <p class="suave">Cada destino lança no lugar certo: aluguel no boleto, Airbnb dividido entre os imóveis vagos, conta do imóvel nos custos, reforma no imóvel, IPTU na parcela, imposto na guia. Tudo aparece nos resultados. Extrato completo e comprovantes: <a href="#/banco?mes=${mes}">tela Banco</a>.</p></div>
-    <div class="cartao"><div class="cabecalho"><h2>NF do Airbnb de ${compBr(mesAir)}</h2>${air.numerada ? etiqueta(`NF nº ${numeroFatura(air.numerada)}`, "ok") : air.nf ? etiqueta(air.divergente ? "soma mudou: gere de novo" : "aguardando número", air.divergente ? "aviso" : "info") : air.total ? etiqueta("a gerar", "aviso") : ""}</div>
-      ${air.total ? `<p>Uma NF só, sem imóvel, com a soma dos ganhos: <b>${reais(air.total)}</b> = ${air.porImovel.map((x) => `${esc(x.imovel.nome)} ${reais(x.valor)}`).join(" + ")}.</p>` : `<p class="suave">Nenhum ganho do Airbnb lançado com referência a ${compBr(mesAir)}.</p>`}
-      ${air.nf && air.nf.valor !== air.total ? `<p class="texto-aviso">A NF está com ${reais(air.nf.valor)}, mas os ganhos somam ${reais(air.total)}.</p>` : ""}
-      ${opera() && !air.numerada && (air.total || air.nf) && mesAir < atual && (!air.nf || air.divergente) ? botao("gerarNfAirbnb", air.nf ? "Acertar a NF do Airbnb" : "Gerar a NF do Airbnb", { mes: mesAir }, "pequeno") : ""}
-      ${air.nf && !air.numerada ? ` ${link("#/faturas", "Numerar na tela NF")}` : ""}
-      <p class="suave">Gerada depois da virada do mês, com os dados padrão do Airbnb; entra na numeração das NFs do fechamento.</p></div>
     <div class="cartao"><div class="cabecalho"><h2>Impostos de ${compBr(mes)}</h2>${link(`#/impostos?mes=${mes}`, "Ver as guias")}</div>
       ${impostos.map((x) => {
       const confirmadas = x.guias.filter((g) => g.contador).length;
@@ -45909,7 +45910,7 @@ O e-mail não será enviado. Se quiser mandar depois, envie de novo pela tela de
 
 11. CONTAS (ÁGUA, ENERGIA, GÁS, CONDOMÍNIO, INTERNET)
 - Contas pagas por nós (custos do imóvel) podem ser lançadas em qualquer imóvel, com mês de referência, vencimento, data do pagamento e valor (Financeiro → Resultado bruto → "+ custo", ou pelo destino do extrato). A etiqueta do imóvel orienta: "vago"; "alugado em X: veja se ficou conta nossa pendente" até 2 meses depois da entrada; conta "incluso no contrato" (nossa); sem etiqueta, o inquilino paga pelo contrato.
-- Ganho do Airbnb: só em imóvel vago, lançado por imóvel (data em que entrou, mês de referência, valor). O Airbnb informa só o total, então a NF do Airbnb é UMA por mês, sem imóvel, com a soma dos ganhos de todos os imóveis, gerada depois da virada do mês (Financeiro → Visão geral); NF já numerada trava o mês.
+- Ganho do Airbnb: só em imóvel vago, lançado por imóvel (data em que entrou, mês de referência, valor). O Airbnb informa só o total, então a NF do Airbnb é UMA por mês, sem imóvel, com a soma dos ganhos de todos os imóveis, gerada depois da virada do mês (Financeiro → Airbnb do mês); NF já numerada trava o mês.
 - Ressarcimento de taxa extraordinária de condomínio é abatido no boleto seguinte (Lei 8.245/91, art. 22, X).
 
 12. IMPOSTOS (aba Impostos em Financeiro)
