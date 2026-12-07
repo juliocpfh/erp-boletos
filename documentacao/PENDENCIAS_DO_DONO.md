@@ -1,6 +1,23 @@
 # O que ainda falta no sistema (e como fazer)
 
-## ONDE PARAMOS (07/12/2026, fim da noite: para o Claude retomar depois do /clear)
+## ONDE PARAMOS (07/12/2026, noite, depois do Pacote 100mil: para o Claude retomar depois do /clear)
+
+**Tudo na `main`, nenhuma PR aberta.** Pedidos do dono de 07/12 à noite, cada um com a decisão em `DECISOES.md`:
+- **#479** valor menor no pagamento, com justificativa (Pix sem a tarifa; não é cobrado depois); título "Fechamento de dezembro (referente a novembro)".
+- **#480** Airbnb do mês (Financeiro → Airbnb do mês; chave "Aparece no Airbnb do mês" no imóvel vago); passos novos do Fechamento (extratos e comprovantes, NF avulsa, entradas do Airbnb); Sistema → Etapas do fechamento personalizáveis.
+- **#481/#482** Airbnb em linhas (uma por recebimento, com as datas da reserva; preencher o valor abre a próxima); valor antes da reserva, o Tab pula a reserva; a NF do Airbnb saiu da Visão geral e fica no fim do Airbnb do mês.
+- **#483** tela NF: botões das emitidas ao lado de "selecionar todas"; saíram os repetidos de baixo.
+- **#484** Fechamento abre o do mês que acabou (o Painel também); contas pagas por nós só depois da virada (marcada antes não vale); etapa nova "Imprimir as NFs emitidas e arquivar" logo depois de numerar; página das etapas com caixas preenchidas e setas ↑ ↓; "Desfazer" no "Conferido: sem taxa" do condomínio.
+Kit em cada uma: passou nos 4 lugares (7 a 10 min).
+
+**C6 (situação completa no começo de `LIGAR_C6.md`):** a chave sem parceiro só sai no Web Banking **depois da homologação**; antes disso a tela obriga a escolher um parceiro (não escolher). Falta o C6 mandar as **credenciais do sandbox** da ANK. Lembrete agendado para o dono em **08/12 às 9h** (tarefa `lembrete-c6-chave-api`) com o e-mail pronto e os contatos.
+
+**O que espera o dono (novos):**
+- [ ] **C6:** pedir as credenciais e o certificado do sandbox da ANK (lembrete de 08/12); com elas, o Claude instala a ponte e faz o Roteiro de Testes.
+- [ ] **Conferir na tela:** Airbnb do mês com os imóveis reais (linhas, reserva, NF no fim); Fechamento de dezembro (referente a novembro) com as contas e a etapa de imprimir; Sistema → Etapas do fechamento (setas e campos); Ressarcimentos → Desfazer; tela NF (botões juntos); pergunta do valor menor pelo extrato.
+- [ ] Os itens do bloco abaixo (07/12, fim da noite) continuam valendo.
+
+## ONDE PARAMOS (07/12/2026, fim da noite; histórico)
 
 **Pacote 100mil encerrado.** Tudo na `main` e no ar (nuvem publicada sem erro): erros nas PRs #456–#462; melhorias nas PRs #464–#473 e #475 (NFS-e, **desligada**); documentação nas #463, #474, #476. Kit com tudo junto: passou nos 4 lugares, 7 min 57 s. Pastas de trabalho e branches do pacote apagadas. Nenhuma PR aberta.
 
