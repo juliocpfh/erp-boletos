@@ -735,6 +735,22 @@ export function identificadoresDaMov(m) {
   const citados = `${(m && m.descricao) || ''} ${(m && m.titulo) || ''}`.match(/[A-Za-z0-9][A-Za-z0-9-]{5,}/g) || [];
   return [...new Set([m && m.end_to_end_id, m && m.local_reference, ...citados].map(idNormal).filter(idUtil))];
 }
+/**
+ * Código citado no texto livre (descrição, título) que pode ser outra coisa: curto (o nosso número do C6 tem de 1 a 10 dígitos e
+ * coincide com conta, agência ou CPF citados). A referência do Pix, o id do pagamento (26 a 32 caracteres) e a linha digitável não.
+ */
+const idFraco = (x) => x.length < 20;
+/**
+ * Os identificadores fracos da linha (``idFraco``, só do texto livre). Pacote de 06/12/2026 (A2): no Pix não contam como
+ * identificador (ex.: "PIX RECEBIDO DE CARLOS AG 0001 CC 20451-8" não é o nosso número 204518 do boleto da Ana: segue pelo valor e
+ * pela data, sem certeza, e quem escolhe é o usuário, na janela); fora do Pix (liquidação do boleto, "NN 123456"), só com o valor
+ * exato do boleto (``casarBoletos``, ``pagoDeNovo``). Para ligar a linha ao boleto que o usuário já confirmou
+ * (``entradaDoRecebimento``, mesmo valor e conta), continuam valendo.
+ */
+export function idsFracosDaMov(m) {
+  const proprios = new Set([m && m.end_to_end_id, m && m.local_reference].map(idNormal));
+  return identificadoresDaMov(m).filter((x) => idFraco(x) && !proprios.has(x));
+}
 /** Boletos emitidos no banco por identificador (os em aberto e os já pagos), na ordem de ``d.cobrancas``; o primeiro vale. */
 function boletosPorIdentificador(cobrancas) {
   const mapa = new Map();
@@ -748,14 +764,18 @@ const ultimoCreditoEmDia = (cb, pix, dias) => (pix ? C.limitePagamento(cb.vencim
 /** Dias da tolerância para o boleto ``cb``: o número passado (``dias``) ou, sem ele, a regra do contrato do boleto (regra especial ou a da empresa). */
 const diasDo = (cb, dias) => (dias ?? diasCompensacaoBoleto(cb));
 
-function casarBoletos(d, valor, data, dias, { idExterno = null, nossoNumero = null, movId = null, dataCredito = null, indice = null, pix = false, pagouConhecido = false, ids = null } = {}) {
+function casarBoletos(d, valor, data, dias, { idExterno = null, nossoNumero = null, movId = null, dataCredito = null, indice = null, pix = false, pagouConhecido = false, ids = null, fracos = null } = {}) {
   // com o índice da tela (um por desenho), os boletos em aberto e os pagos por valor já estão separados, na mesma ordem
   const ib = indice && indice.boletos ? indice.boletos() : null;
   const abertos = ib ? ib.abertos : d.cobrancas.filter(emAberto);
   // 0) pelo identificador (referência do Pix, nosso número, id do pagamento) que a linha do extrato traz: antes do valor e da data
   if (ids && ids.length) {
     const porId = ib ? ib.porIdentificador : boletosPorIdentificador(d.cobrancas);
-    const cb = ids.map((i) => porId.get(i)).find(Boolean);
+    // código fraco citado no texto (curto, ex.: nosso número): no Pix não vale; fora dele, só com o valor exato do boleto (no prazo ou
+    // com os encargos de um dia possível do pagamento). Sem valer, a linha segue pelo valor e pela data, sem certeza (A2)
+    const exato = (x) => (x.data_pagamento ? x.valor_pago === valor : emAberto(x) && (valor === (ib ? ib.pontual.get(x) : totais(x).a_pagar_pontual)
+      || (pix ? [data] : datasPossiveisDoPagamento(data, false, diasDo(x, dias))).some((p) => valor === previstoNoPagamento(x, p).valor_devido)));
+    const cb = ids.map((i) => { const x = porId.get(i); return x && (!fracos || !fracos.includes(i) || (!pix && exato(x))) ? x : null; }).find(Boolean);
     if (cb) {
       if (emAberto(cb)) {
         const pontual = ib ? ib.pontual.get(cb) : totais(cb).a_pagar_pontual;
@@ -927,7 +947,7 @@ export function conciliarMovimentacoes(d, movs, { dias = null, indice = null } =
   const out = [];
   for (const m of movs || []) {
     if (m.tipo !== 'entrada' || m.classificacao || ehDevolucao(m)) continue;
-    for (const a of casarBoletos(d, m.valor, m.data, tol, { movId: m.id, indice, pix: ehPix(m), ids: identificadoresDaMov(m) })) {
+    for (const a of casarBoletos(d, m.valor, m.data, tol, { movId: m.id, indice, pix: ehPix(m), ids: identificadoresDaMov(m), fracos: idsFracosDaMov(m) })) {
       out.push({ movimentacao_id: m.id, cobranca_id: a.cobranca.id, certeza: a.certeza, previsto: a.previsto, pagouEmDia: a.pagouEmDia, jaPago: !!a.jaPago, peloId: !!a.peloId, semId: !!a.semId });
     }
   }
@@ -1336,7 +1356,10 @@ function pagoDeNovo(d, mov, indice = null) {
   if (!ids.length) return null;
   const ib = indice && indice.boletos ? indice.boletos() : null;
   const porId = ib ? ib.porIdentificador : boletosPorIdentificador(d.cobrancas);
-  const cb = ids.map((i) => porId.get(i)).find(Boolean);
+  // código fraco citado no texto (curto): no Pix não vale; fora dele, só com o mesmo valor pago (A2)
+  const fracos = idsFracosDaMov(mov);
+  const pix = ehPix(mov);
+  const cb = ids.map((i) => { const x = porId.get(i); return x && (!fracos.includes(i) || (!pix && x.valor_pago === mov.valor)) ? x : null; }).find(Boolean);
   if (!cb || !cb.data_pagamento || !cb.movimentacao_id || cb.movimentacao_id === mov.id) return null;
   const c = buscar(d, 'contratos', cb.contrato_id);
   return { classificacao: 'boleto', cobranca_id: cb.id, imovel_id: c ? c.imovel_id : null, pago_a_mais: true, confianca: 'alta', peloId: true,

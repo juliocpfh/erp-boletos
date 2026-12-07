@@ -839,8 +839,10 @@ export const FORMULARIOS = {
     if (!arq || !arq.size) throw new C.ErroUsuario('Escolha o arquivo ZIP.');
     if (f.get('confirmo') !== '1') throw new C.ErroUsuario('Marque a confirmação: a importação substitui os dados desta pasta.');
     const JSZip = await jsZip();
-    const lidos = {};
+    // ZIP sem nenhum contrato nem imóvel trocaria os dados desta pasta por um banco vazio: pergunta antes (pacote de 06/12/2026, A5)
+    const lidos = { perguntar: () => confirmar(`O ZIP ${arq.name} não tem nenhum contrato nem imóvel; esta pasta tem ${E.d.contratos.length} contrato(s) e ${E.d.imoveis.length} imóvel(is). Importar troca tudo pelo ZIP vazio.`, { titulo: 'Importar um ZIP vazio?', sim: 'Importar mesmo assim', forte: true }) };
     const novos = await S.importarZip(JSZip, E.pasta, arq, E.d, lidos);
+    if (!novos) { aviso('Nada foi importado.'); return; }
     E.d = novos;
     await alterar((db) => R.registrar(db, login(), 'Importação', 'banco', null, `Dados importados de ${arq.name}${lidos.naoIncluidos.length ? ` (${lidos.naoIncluidos.length} anexo(s) não estavam no ZIP)` : ''}`, null, {}, false));
     E.usuario = E.d.usuarios.find((u) => u.login === E.usuario.login && u.ativo) || null;

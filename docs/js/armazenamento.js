@@ -433,7 +433,24 @@ export async function exportarZip(JSZip, pasta, dados, aoAndar = () => {}) {
 /** Aviso que o "Exportar tudo" põe no ZIP quando um anexo não deu para ler: a importação aceita e só lê a lista. */
 export const AVISO_NAO_INCLUIDOS = 'NAO-INCLUIDOS.txt';
 
-/** ``info``: recebe ``naoIncluidos`` (os anexos que ficaram fora do ZIP, do aviso NAO-INCLUIDOS.txt), para a tela dizer quais. */
+/**
+ * Os dados do ZIP, conferidos ANTES de ``normalizar`` (que completa qualquer JSON, até ``{}``, com um banco vazio de formato certo):
+ * só a exportação deste sistema (``formato: 'imoveis-v1'`` e a lista de contratos) passa (pacote de 06/12/2026, A5).
+ */
+export function dadosDoZip(texto) {
+  let bruto;
+  try { bruto = JSON.parse(texto); } catch { throw new ErroUsuario(`O ${ARQUIVO_BANCO} do ZIP não dá para ler (arquivo estragado). Nada foi importado.`); }
+  if (!bruto || typeof bruto !== 'object' || Array.isArray(bruto) || bruto.formato !== 'imoveis-v1' || !Array.isArray(bruto.contratos)) {
+    throw new ErroUsuario('O ZIP não é uma exportação deste sistema (Sistema → "Exportar tudo"). Nada foi importado.');
+  }
+  return bruto;
+}
+
+/**
+ * ``info``: recebe ``naoIncluidos`` (os anexos que ficaram fora do ZIP, do aviso NAO-INCLUIDOS.txt), para a tela dizer quais.
+ * ``info.perguntar({ contratos, imoveis })``: chamada quando o ZIP não tem nenhum contrato nem imóvel e a pasta tem; devolvendo
+ * false, nada é gravado e a função devolve null.
+ */
 export async function importarZip(JSZip, pasta, arquivoZip, dadosAtuais, info = {}) {
   const zip = await JSZip.loadAsync(arquivoZip);
   const banco = zip.file(ARQUIVO_BANCO);
@@ -456,8 +473,12 @@ export async function importarZip(JSZip, pasta, arquivoZip, dadosAtuais, info = 
     if (pastas.some((p) => !p) || partes.length < 2) throw new Error(`Arquivo inesperado dentro do ZIP: ${n}`);
     entradas.push({ entrada, pastas, nome: limparNome(partes.at(-1)) });
   }
-  const novos = normalizar(JSON.parse(await banco.async('string')));
-  if (novos.formato !== 'imoveis-v1') throw new Error('O ZIP não é uma exportação deste sistema.');
+  const bruto = dadosDoZip(await banco.async('string'));
+  // ZIP sem nenhum contrato nem imóvel quando a pasta tem: pergunta antes de trocar (``info.perguntar`` devolve false = não importa)
+  const resumo = { contratos: bruto.contratos.length, imoveis: Array.isArray(bruto.imoveis) ? bruto.imoveis.length : 0 };
+  const temHoje = !!dadosAtuais && ((dadosAtuais.contratos || []).length + (dadosAtuais.imoveis || []).length) > 0;
+  if (temHoje && !resumo.contratos && !resumo.imoveis && info.perguntar && !(await info.perguntar(resumo))) return null;
+  const novos = normalizar(bruto);
   if (!novos.usuarios.length && dadosAtuais) {
     // ZIP montado fora do sistema (ex.: dados de uma planilha): mantém os usuários desta pasta.
     novos.usuarios = dadosAtuais.usuarios;
