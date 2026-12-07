@@ -13,12 +13,18 @@
 //   do sistema: só o que a equipe mandou. O código vai para o e-mail digitado (é o que prova que ele recebe as mensagens).
 import { contaGuardada, emailValido, enviarEmail, estadoEmail } from './gmail.mjs';
 import { avisarAparelhos } from './push.mjs';
-import { HSTS, SO_SE_NOVO, hashDaChave } from './ficha-publica.mjs';
+import { HSTS, SO_SE_NOVO, hashDaChave, lerAteLimite } from './ficha-publica.mjs';
 import { validadeDoLink } from '../docs/js/brasilia.js';
 
 /** O link vale DIAS_LINK_ACEITE dias; o registro (com a prova) fica DIAS_GUARDA_ACEITE dias depois disso. */
 export const DIAS_LINK_ACEITE = 7;
 export const DIAS_GUARDA_ACEITE = 730;
+/**
+ * Passado o prazo, a página mostra só a situação (sem e-mail, imóvel, termo nem a conta: um link encaminhado não expõe os dados,
+ * LGPD, como a ficha); passados mais DIAS_LEITURA_ACEITE dias, o link deixa de abrir e a faxina apaga o ponteiro dele (o
+ * registro, com a prova do aceite, fica os DIAS_GUARDA_ACEITE). O texto aceito e a conta foram no comprovante por e-mail.
+ */
+export const DIAS_LEITURA_ACEITE = 30;
 export const MAX_CODIGOS = 5;
 export const MAX_TENTATIVAS = 6;
 const MINUTOS_CODIGO = 30;
@@ -50,12 +56,11 @@ const inteiro = (v, min, max) => { const n = Number(v); return Number.isInteger(
 const simular = (env) => env.SIMULAR_GMAIL === '1' && /\/\/(localhost|127\.0\.0\.1)[:/]/.test(String(env.ORIGEM || ''));
 const primeiro = (n) => String(n || '').trim().split(/\s+/)[0] || '';
 
+/** Corpo lido aos pedaços até o máximo (lerAteLimite, como a ficha): pedido grande demais para de ser lido na hora. */
 async function lerJson(request, maximo = MAX_PEDIDO) {
-  const tamanho = Number(request.headers.get('Content-Length') || 0);
-  if (tamanho > maximo) throw new ErroAceite(413, 'Pedido grande demais.');
-  const t = await request.text();
-  if (t.length > maximo) throw new ErroAceite(413, 'Pedido grande demais.');
-  try { return JSON.parse(t || '{}'); } catch { throw new ErroAceite(400, 'Pedido inválido.'); }
+  const corpo = await lerAteLimite(request, maximo);
+  if (!corpo) throw new ErroAceite(413, 'Pedido grande demais.');
+  try { return JSON.parse(new TextDecoder().decode(corpo) || '{}'); } catch { throw new ErroAceite(400, 'Pedido inválido.'); }
 }
 
 async function lerRegistro(env, ficha) {
@@ -175,6 +180,7 @@ export async function faxinaDosAceites(env) {
       if (!obj) continue;
       let reg; try { reg = JSON.parse(await obj.text()); } catch { continue; }
       if (passou(reg.vence_em, DIAS_GUARDA_ACEITE)) { await env.DADOS.delete([o.key, ...(reg.hash ? [chaveToken(reg.hash)] : [])]); apagados += 1; }
+      else if (reg.hash && passou(reg.vence_em, DIAS_LEITURA_ACEITE)) await env.DADOS.delete(chaveToken(reg.hash)); // o link deixa de existir; a prova fica
     }
     cursor = r.truncated ? r.cursor : undefined;
   } while (cursor);
@@ -207,6 +213,7 @@ async function registroDaChave(request, env, { gravar = false } = {}) {
   const { ficha_id: ficha } = JSON.parse(await ponteiro.text());
   const atual = await lerRegistro(env, ficha);
   if (!atual || atual.registro.hash !== hash || atual.registro.encerrado_em) throw new ErroAceite(404, 'Este link não vale mais. Peça um novo para a administração.');
+  if (passou(atual.registro.vence_em, DIAS_LEITURA_ACEITE)) throw new ErroAceite(410, 'Este link não vale mais. Peça um novo para a administração.');
   if (gravar && passou(atual.registro.vence_em)) throw new ErroAceite(410, 'O prazo deste link acabou. Peça um novo para a administração.');
   return { ficha, registro: atual.registro };
 }
@@ -230,8 +237,16 @@ export async function lerAceitePublico(request, env) {
     } catch (e) { console.warn('abertura do link do termo', e.message); }
   }
   const resp = r.resposta;
+  // passado o prazo, só a situação: a empresa, o primeiro nome e quando aceitou (sem e-mail, imóvel, termo, aviso nem a conta)
+  if (passou(r.vence_em)) {
+    const c = r.contexto || {};
+    return json(200, {
+      contexto: { empresa: c.empresa || '', cnpj: c.cnpj || '', logo: c.logo || '', email_empresa: c.email_empresa || '', telefone_empresa: c.telefone_empresa || '', nome: primeiro(c.nome) },
+      vence_em: r.vence_em, vencido: true, resposta: resp ? { em: resp.em } : null, codigo_para: null,
+    });
+  }
   return json(200, {
-    contexto: r.contexto, vence_em: r.vence_em, vencido: passou(r.vence_em),
+    contexto: r.contexto, vence_em: r.vence_em, vencido: false,
     resposta: resp ? { em: resp.em, email: resp.email, assinou: !!resp.assinatura, comprovante: !!resp.comprovante_em } : null,
     codigo_para: r.codigo && !passou(r.codigo.vence, 0) ? r.codigo.para : null,
   });
@@ -478,8 +493,8 @@ button.sec{background:transparent;color:var(--cor);border:1px solid var(--cor)}b
     if (!chave) { app.innerHTML = '<div class="cartao"><p class="erro">Link incompleto. Abra o endereço inteiro que você recebeu.</p></div>'; return; }
     try {
       D = await api('aceite');
-      if (D.resposta) feito(D.contexto, D.resposta, false);
-      else if (D.vencido) app.innerHTML = topo(D.contexto) + '<div class="cartao"><p class="aviso">O prazo deste link acabou. Fale com a administração para receber um novo.</p></div>' + rodape(D.contexto);
+      if (D.vencido) app.innerHTML = topo(D.contexto) + '<div class="cartao">' + (D.resposta ? '<div class="ok"><b>Você já aceitou este termo.</b><br>Em ' + esc(horaBr(D.resposta.em)) + '. O texto aceito e a conta para o depósito estão no comprovante que mandamos para o seu e-mail.</div>' : '') + '<p class="aviso">O prazo deste link acabou. Fale com a administração para receber um novo.</p></div>' + rodape(D.contexto);
+      else if (D.resposta) feito(D.contexto, D.resposta, false);
       else formulario(D.contexto);
     } catch (e) { app.innerHTML = '<div class="cartao"><p class="erro">' + esc(e.message) + '</p></div>'; }
   })();

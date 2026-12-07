@@ -271,7 +271,7 @@ test('ícone do aplicativo: padrão até o administrador gravar; só PNG do tama
 // ---------------------------------------------------------------------------
 // Crachá do aparelho (programa do PC, nuvem/aparelhos.mjs): entra com e-mail e senha, só lê, desliga, para com o usuário
 // ---------------------------------------------------------------------------
-async function nuvemComCofre() {
+async function nuvemComCofre({ comOperador = false } = {}) {
   W.esquecerPedidosPorIp(); W.esquecerCrachas(); // limites por endereço do Worker (em memória) começam do zero
   const db = new DatabaseSync(':memory:');
   const sql = { exec(q, ...p) { if (!p.length && q.trim().split(';').filter((x) => x.trim()).length > 1) { db.exec(q); return { toArray: () => [] }; } const l = db.prepare(q).all(...p).map((x) => ({ ...x })); return { toArray: () => l }; } };
@@ -283,10 +283,11 @@ async function nuvemComCofre() {
     await usuario(1, 'dono@exemplo.com.br', 'admin', 'senha do dono 2026'),
     await usuario(2, 'leitor@exemplo.com.br', 'consulta', 'senha do leitor 2026'),
     await usuario(3, 'antigo@exemplo.com.br', 'admin', 'senha antiga 2026', { senha_iteracoes: undefined, senha_hash: await resumoSenha('senha antiga 2026', 'sal3', 150000) }),
+    ...(comOperador ? [await usuario(4, 'operador@exemplo.com.br', 'operador', 'senha do operador 2026')] : []),
   ];
   dobj.cofre.importar({ formato: 'imoveis-v1', imoveis: [], usuarios }, 'dono@exemplo.com.br');
   // cada um já entrou no site com a senha: o verificador do programa do PC está na nuvem (com poucas voltas, para o teste andar)
-  const senhas = ['senha do dono 2026', 'senha do leitor 2026', 'senha antiga 2026'];
+  const senhas = ['senha do dono 2026', 'senha do leitor 2026', 'senha antiga 2026', 'senha do operador 2026'];
   const verificador = async (u, senha, voltas = 1000) => {
     const sal = `aparelho:${String(u.id).padStart(32, '0')}`;
     dobj.cofre.sql.exec('INSERT OR REPLACE INTO verificadores_aparelho (usuario_id, sal, iteracoes, hash, marca, em) VALUES (?, ?, ?, ?, ?, ?)',
@@ -598,6 +599,59 @@ test('fila da NFS-e nacional: o site pede, o PC só vê as empresas do certifica
   assert.equal((await equipe('POST', 'nfse', JSON.stringify(pedidoNf))).status, 200, 'cancelada, pode emitir de novo');
   // sem crachá, a fila não abre
   assert.equal((await W.atender(new Request('https://erp.ankjck.com.br/api/aparelho/nfse'), env, buscar)).status, 401);
+});
+
+test('matriz de papéis do crachá: só quem grava pelo site (operador ou administrador) grava nas filas; consulta só lê', async () => {
+  const { pedir, entrar, env } = await nuvemComCofre({ comOperador: true });
+  const cracha = {};
+  for (const [papel, email, senha] of [['consulta', 'leitor@exemplo.com.br', 'senha do leitor 2026'], ['operador', 'operador@exemplo.com.br', 'senha do operador 2026'], ['admin', 'dono@exemplo.com.br', 'senha do dono 2026']]) {
+    const r = await entrar(email, senha, { ip: `198.51.100.${Object.keys(cracha).length + 20}` });
+    assert.equal(r.status, 200, `${papel} liga o computador`);
+    cracha[papel] = (await r.json()).cracha;
+  }
+  // as rotas que gravam pelo crachá estão todas na lista central (rota nova que grave entra lá e aqui)
+  assert.deepEqual(Object.keys(W.PAPEL_DO_CRACHA).sort(), ['assinaturas', 'nfse']);
+  assert.equal(W.nivelDoCracha('nfse/abc/resultado'), 'operador');
+  assert.equal(W.nivelDoCracha('assinaturas'), 'operador');
+  assert.equal(W.nivelDoCracha('dados/tudo'), 'consulta');
+  assert.equal(W.nivelDoCracha('constructor'), 'consulta', 'nome herdado de objeto não vira papel');
+  const resumo = Buffer.from(JSON.stringify({ computador: 'PC-FALSO', certificado: { nome: 'FALSO', cnpj: '11.222.333/0001-81', validade: '2099-12-31', emissor: 'X' } })).toString('base64');
+  const pdf = new TextEncoder().encode('%PDF-1.3\nx\n%%EOF\n');
+  const nota = JSON.stringify({ ok: true, chave_acesso: 'A'.repeat(50), numero: '9', xml_b64: Buffer.from('<x/>').toString('base64') });
+  // [método, rota, corpo, cabeçalhos, o que cada papel recebe: consulta, operador, admin] ("!403" = passa da conferência do papel)
+  const ROTAS = [
+    ['GET', 'aparelho/saude', undefined, {}, [200, 200, 200]],
+    ['GET', 'aparelho/dados/tudo', undefined, {}, [200, 200, 200]],
+    ['GET', 'aparelho/lista/arquivos', undefined, {}, [200, 200, 200]],
+    ['GET', 'aparelho/backups/imoveis-dados-2026-11-08.json', undefined, {}, [403, 403, 200]],
+    ['GET', 'aparelho/assinaturas', undefined, { 'X-Certificado-Resumo': resumo }, [403, 200, 200]],
+    ['GET', 'aparelho/assinaturas/naoexiste.pdf', undefined, {}, [403, '!403', '!403']],
+    ['PUT', 'aparelho/assinaturas/naoexiste/assinado', pdf, { 'X-Certificado': 'FALSO:11222333000181' }, [403, '!403', '!403']],
+    ['POST', 'aparelho/assinaturas/naoexiste/erro', JSON.stringify({ mensagem: 'x' }), {}, [403, '!403', '!403']],
+    ['GET', 'aparelho/nfse', undefined, { 'X-Certificados': '11222333000181' }, [403, 200, 200]],
+    ['GET', 'aparelho/nfse/naoexiste/pedido.xml', undefined, {}, [403, '!403', '!403']],
+    ['PUT', 'aparelho/nfse/naoexiste/resultado', nota, {}, [403, '!403', '!403']],
+    ['PUT', 'aparelho/arquivos/x.pdf', pdf, {}, [405, 405, 405]],
+    ['DELETE', 'aparelho/dados/tudo', undefined, {}, [405, 405, 405]],
+  ];
+  const site = async (rota) => {
+    const agora = Math.floor(Date.now() / 1000);
+    const jwt = await token({ aud: [AUD], iss: `https://${EQUIPE}`, exp: agora + 3600, iat: agora, email: 'dono@exemplo.com.br' });
+    return (await W.atender(new Request(`https://erp.ankjck.com.br/api/${rota}`, { headers: { 'Cf-Access-Jwt-Assertion': jwt } }), env, buscarCerts)).json();
+  };
+  for (const [i, papel] of ['consulta', 'operador', 'admin'].entries()) {
+    for (const [metodo, rota, corpo, cab, esperado] of ROTAS) {
+      const r = await W.atender(new Request(`https://erp.ankjck.com.br/api/${rota}`, {
+        method: metodo, body: corpo, headers: { Authorization: `Bearer ${cracha[papel]}`, 'CF-Connecting-IP': `203.0.113.${i + 10}`, ...cab },
+      }), env, async () => new Response(''));
+      if (esperado[i] === '!403') assert.notEqual(r.status, 403, `${papel} ${metodo} ${rota}`);
+      else assert.equal(r.status, esperado[i], `${papel} ${metodo} ${rota}`);
+    }
+    // a consulta da fila pelo crachá do Consulta não troca o certificado mostrado em Empresas nem a lista de CNPJs do PC
+    if (papel === 'consulta') assert.equal((await site('assinaturas')).pc, null, 'o resumo do certificado do Consulta não entrou');
+  }
+  assert.equal((await site('assinaturas')).pc.certificado.nome, 'FALSO', 'o do operador entrou (papel que grava pelo site)');
+  void pedir;
 });
 
 test('fila da assinatura digital: o site pede, o PC (crachá) busca e devolve assinado; o documento não pode mudar', async () => {

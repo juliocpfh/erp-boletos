@@ -410,21 +410,37 @@ async function lerRecurso(env, rota, email, url, request = null) {
 // Programa do PC (crachá do aparelho, aparelhos.mjs). O Access deixa passar /api/aparelho/ sem login (política Bypass só nesse
 // caminho, nuvem/README.md); aqui nada passa sem crachá, exceto a entrada com e-mail e senha (limite de tentativas no cofre).
 // O crachá só lê, com DUAS exceções: devolver o PDF assinado da fila da assinatura digital (assinaturas.mjs, 21/11/2026) e a
-// resposta do governo da fila da NFS-e nacional (nfse.mjs, 06/12/2026). As outras
+// resposta do governo da fila da NFS-e nacional (nfse.mjs, 06/12/2026), e essas só com o papel que grava pelo site
+// (PAPEL_DO_CRACHA: um usuário Consulta não grava nas filas nem troca o certificado mostrado em Empresas). As outras
 // rotas continuam exigindo o login do Access mesmo que o Bypass fique largo demais por engano.
 // ---------------------------------------------------------------------------
 /** A versão PC que o GitHub gera a cada merge na main (repositório público): o Worker busca lá, o atualizador não passa pelo Access. */
 export const URL_PROGRAMA = 'https://raw.githubusercontent.com/juliocpfh/erp-boletos/main/docs/offline/administracao-imoveis.html';
 const ROTAS_DADOS_APARELHO = ['tudo', 'mudancas'];
-const crachasConferidos = new Map(); // hash do crachá → { email, ate }: 1 minuto, como o papel (desligar vale em até 1 min)
+const crachasConferidos = new Map(); // hash do crachá → { email, papel, ate }: 1 minuto, como o papel (desligar vale em até 1 min)
 export const esquecerCrachas = () => { crachasConferidos.clear(); crachasRecusados.clear(); };
 
-async function conferirCracha(request, env) {
+/**
+ * Papel mínimo do usuário que ligou o computador, por rota de /api/aparelho/ (a 1ª parte do caminho): o mesmo que o site pede
+ * para gravar. As filas gravam (até a consulta da lista grava a situação do PC, `_pc.json`, e o `pedido.xml` da NFS-e marca
+ * `enviando_em`), então pedem 'operador', como /api/assinaturas e /api/nfse no site; o resto só lê ('consulta'). Rota nova do
+ * crachá que grave entra aqui (a matriz de papéis de tests/nuvem.test.mjs confere).
+ */
+export const PAPEL_DO_CRACHA = Object.freeze({ assinaturas: 'operador', nfse: 'operador' });
+const NIVEL_DO_PAPEL = { consulta: 1, operador: 2, admin: 3 };
+export const nivelDoCracha = (rota) => { const raiz = String(rota).split('/')[0]; return Object.hasOwn(PAPEL_DO_CRACHA, raiz) ? PAPEL_DO_CRACHA[raiz] : 'consulta'; };
+const NOME_DO_PAPEL = { consulta: 'Consulta', operador: 'Operador', admin: 'Administrador' };
+function exigirPapelDoCracha(papel, nivel) {
+  if ((NIVEL_DO_PAPEL[papel] || 0) >= NIVEL_DO_PAPEL[nivel]) return;
+  throw new ErroHttp(403, `O usuário que ligou este computador (${NOME_DO_PAPEL[papel] || 'sem papel'}) não pode fazer isso. Ligue de novo com um usuário ${NOME_DO_PAPEL[nivel]} ou Administrador.`);
+}
+
+async function conferirCracha(request, env, nivel = 'consulta') {
   const m = /^Bearer (\S+)$/.exec(request.headers.get('Authorization') || '');
   if (!m || !crachaValido(m[1])) throw new ErroHttp(401, 'Este computador não está ligado ao sistema (falta o crachá do aparelho).');
   const hash = await hashDoCracha(m[1]);
   const guardado = crachasConferidos.get(hash);
-  if (guardado && guardado.ate > Date.now()) return guardado.email;
+  if (guardado && guardado.ate > Date.now()) { exigirPapelDoCracha(guardado.papel, nivel); return guardado.email; }
   if ((crachasRecusados.get(hash) || 0) > Date.now()) throw new ErroHttp(401, 'Este computador não está mais ligado ao sistema. Ligue de novo com o e-mail e a senha.');
   limitarIp(request, 'cracha');
   // a versão do programa do PC (atualizador-pc/se-atualizar.mjs): só o formato "AAAA-MM-DD commit"; outra coisa é ignorada
@@ -438,7 +454,8 @@ async function conferirCracha(request, env) {
   }
   if (!naListaDeEmails(env, d.email)) throw new ErroHttp(403, 'Este e-mail não tem acesso ao sistema.');
   if (crachasConferidos.size > 200) crachasConferidos.clear();
-  crachasConferidos.set(hash, { email: d.email, ate: Date.now() + VALIDADE_PAPEL });
+  crachasConferidos.set(hash, { email: d.email, papel: d.papel, ate: Date.now() + VALIDADE_PAPEL });
+  exigirPapelDoCracha(d.papel, nivel);
   return d.email;
 }
 
@@ -475,6 +492,7 @@ const crachasRecusados = new Map(); // hash do crachá → até quando (crachá 
 async function atenderAparelho(request, env, rota, url, buscar, ctx = null) {
   if (!env.COFRE) throw new ErroHttp(503, 'Worker sem o cofre ligado (binding COFRE).');
   const m = request.method;
+  const nivel = nivelDoCracha(rota); // o papel que esta rota pede, conferido em todo conferirCracha abaixo
   if (rota === 'entrar') {
     limitarIp(request, 'entrar');
     if (m !== 'POST') throw new ErroHttp(405, 'Método não aceito.');
@@ -488,7 +506,7 @@ async function atenderAparelho(request, env, rota, url, buscar, ctx = null) {
   }
   // fila da assinatura digital: o programa do PC busca os pendentes e devolve o PDF assinado (a única gravação do crachá)
   if (rota === 'assinaturas' || rota.startsWith('assinaturas/')) {
-    const email = await conferirCracha(request, env);
+    const email = await conferirCracha(request, env, nivel);
     let r;
     try { r = await atenderAparelhoAssinaturas(request, env, rota.slice('assinaturas/'.length), email); } catch (e) { r = respostaDoErro(e); }
     if (m !== 'GET' || rota !== 'assinaturas') await anotarAcesso(env, ctx, request, rota, email, r, 'pc');
@@ -496,14 +514,14 @@ async function atenderAparelho(request, env, rota, url, buscar, ctx = null) {
   }
   // fila da NFS-e nacional: o programa do PC busca os pedidos das empresas cujo certificado tem e devolve a resposta do governo
   if (rota === 'nfse' || rota.startsWith('nfse/')) {
-    const email = await conferirCracha(request, env);
+    const email = await conferirCracha(request, env, nivel);
     let r;
     try { r = await atenderAparelhoNfse(request, env, rota.slice('nfse/'.length), email); } catch (e) { r = respostaDoErro(e); }
     if (m !== 'GET' || rota !== 'nfse') await anotarAcesso(env, ctx, request, rota, email, r, 'pc');
     return r;
   }
   if (m !== 'GET' && m !== 'HEAD') throw new ErroHttp(405, 'O crachá do aparelho só lê: para gravar, use o site.');
-  const email = await conferirCracha(request, env);
+  const email = await conferirCracha(request, env, nivel);
   if (rota === 'programa') return versaoPc(request, env, buscar);
   if (m !== 'GET') throw new ErroHttp(405, 'Método não aceito.');
   if (rota === 'saude') return json(200, { ok: true, email });

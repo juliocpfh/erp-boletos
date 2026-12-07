@@ -15,12 +15,18 @@
 //   MAX_CODIGOS por link, um por minuto, texto fixo (quem tem o link não consegue usar o Gmail da empresa para escrever outra coisa).
 import { contaGuardada, emailValido, enviarEmail, estadoEmail } from './gmail.mjs';
 import { avisarAparelhos } from './push.mjs';
-import { HSTS, SO_SE_NOVO, hashDaChave } from './ficha-publica.mjs';
+import { HSTS, SO_SE_NOVO, hashDaChave, lerAteLimite } from './ficha-publica.mjs';
 
 /** Guarda do registro: a prova do aceite precisa durar (o sistema copia a resposta para o banco ao atualizar a lista). */
 export const DIAS_GUARDA_CONTATOS = 730;
 /** O link vale até o prazo do comunicado mais esta folga (quem responde atrasado ainda consegue). */
 export const DIAS_FOLGA = 60;
+/**
+ * Passado o prazo, a página mostra só a situação (sem e-mail, celular nem imóvel: um link encaminhado não expõe os dados, LGPD,
+ * como a ficha); passados mais DIAS_LEITURA_CONTATOS dias, o link deixa de abrir e a faxina apaga o ponteiro dele (o registro,
+ * com a prova do aceite, fica os DIAS_GUARDA_CONTATOS).
+ */
+export const DIAS_LEITURA_CONTATOS = 30;
 export const MAX_CODIGOS = 5;
 export const MAX_TENTATIVAS = 6;
 const MINUTOS_CODIGO = 30;
@@ -62,12 +68,11 @@ export const foneBr = (v) => {
   return String(v || '');
 };
 
+/** Corpo lido aos pedaços até o máximo (lerAteLimite, como a ficha): pedido grande demais para de ser lido na hora. */
 async function lerJson(request, maximo = MAX_PEDIDO) {
-  const tamanho = Number(request.headers.get('Content-Length') || 0);
-  if (tamanho > maximo) throw new ErroContatos(413, 'Pedido grande demais.');
-  const t = await request.text();
-  if (t.length > maximo) throw new ErroContatos(413, 'Pedido grande demais.');
-  try { return JSON.parse(t || '{}'); } catch { throw new ErroContatos(400, 'Pedido inválido.'); }
+  const corpo = await lerAteLimite(request, maximo);
+  if (!corpo) throw new ErroContatos(413, 'Pedido grande demais.');
+  try { return JSON.parse(new TextDecoder().decode(corpo) || '{}'); } catch { throw new ErroContatos(400, 'Pedido inválido.'); }
 }
 
 async function lerRegistro(env, com, dest) {
@@ -191,6 +196,7 @@ export async function faxinaDosContatos(env) {
       if (!obj) continue;
       let reg; try { reg = JSON.parse(await obj.text()); } catch { continue; }
       if (passou(reg.vence_em, DIAS_GUARDA_CONTATOS)) { await env.DADOS.delete([o.key, ...(reg.hash ? [chaveToken(reg.hash)] : [])]); apagados += 1; }
+      else if (reg.hash && passou(reg.vence_em, DIAS_LEITURA_CONTATOS)) await env.DADOS.delete(chaveToken(reg.hash)); // o link deixa de existir; a prova fica
     }
     cursor = r.truncated ? r.cursor : undefined;
   } while (cursor);
@@ -223,6 +229,7 @@ async function registroDaChave(request, env, { gravar = false } = {}) {
   const { comunicado_id: com, destino: dest } = JSON.parse(await ponteiro.text());
   const atual = await lerRegistro(env, com, dest);
   if (!atual || atual.registro.hash !== hash || atual.registro.encerrado_em) throw new ErroContatos(404, 'Este link não vale mais. Peça um novo para a administração.');
+  if (passou(atual.registro.vence_em, DIAS_LEITURA_CONTATOS)) throw new ErroContatos(410, 'Este link não vale mais. Peça um novo para a administração.');
   if (gravar && passou(atual.registro.vence_em)) throw new ErroContatos(410, 'O prazo deste link acabou. Peça um novo para a administração.');
   return { com, dest, registro: atual.registro };
 }
@@ -246,8 +253,16 @@ export async function lerContatosPublico(request, env) {
     } catch (e) { console.warn('abertura do link de contatos', e.message); }
   }
   const resp = r.resposta;
+  // passado o prazo, só a situação: a empresa, o primeiro nome e quando respondeu (sem e-mail, celular, imóvel nem o aviso)
+  if (passou(r.vence_em)) {
+    const c = r.contexto || {};
+    return json(200, {
+      contexto: { empresas: c.empresas || [], cnpjs: c.cnpjs || [], cidade: c.cidade || '', logo: c.logo || '', email_empresa: c.email_empresa || '', telefone_empresa: c.telefone_empresa || '', nome: String(c.nome || '').trim().split(/\s+/)[0] || '' },
+      vence_em: r.vence_em, vencido: true, resposta: resp ? { em: resp.em } : null, codigo_para: null,
+    });
+  }
   return json(200, {
-    contexto: r.contexto, vence_em: r.vence_em, vencido: passou(r.vence_em),
+    contexto: r.contexto, vence_em: r.vence_em, vencido: false,
     resposta: resp ? { em: resp.em, email: resp.email, telefone: resp.telefone, whatsapp: resp.whatsapp, melhor: resp.melhor, assinou: !!resp.assinatura, comprovante: !!resp.comprovante_em } : null,
     codigo_para: r.codigo && !passou(r.codigo.vence, 0) ? r.codigo.para : null,
   });
@@ -515,8 +530,8 @@ button.sec{background:transparent;color:var(--cor);border:1px solid var(--cor)}b
     if (!chave) { app.innerHTML = '<div class="cartao"><p class="erro">Link incompleto. Abra o endereço inteiro que você recebeu.</p></div>'; return; }
     try {
       D = await api('contatos');
-      if (D.resposta) feito(D.contexto, D.resposta, false);
-      else if (D.vencido) app.innerHTML = topo(D.contexto) + '<div class="cartao"><p class="aviso">O prazo deste link acabou. Fale com a administração para receber um novo.</p></div>' + rodape(D.contexto);
+      if (D.vencido) app.innerHTML = topo(D.contexto) + '<div class="cartao">' + (D.resposta ? '<div class="ok"><b>Você já confirmou seus contatos.</b><br>Em ' + esc(horaBr(D.resposta.em)) + '.</div>' : '') + '<p class="aviso">O prazo deste link acabou. Fale com a administração para receber um novo.</p></div>' + rodape(D.contexto);
+      else if (D.resposta) feito(D.contexto, D.resposta, false);
       else formulario(D.contexto, null);
     } catch (e) { app.innerHTML = '<div class="cartao"><p class="erro">' + esc(e.message) + '</p></div>'; }
   })();
