@@ -1214,6 +1214,19 @@ export function retirarNotaAplicacao(d, contratoId, indice, usuario) {
  */
 export const justificativasPendencias = (c) => (Array.isArray(c && c.justificativas_pendencias) ? c.justificativas_pendencias : []);
 export const pendenciaJustificada = (c, item) => justificativasPendencias(c).find((j) => (j.itens || []).includes(item)) || null;
+/**
+ * Contrato com multa ou juros gravados como 0 (decisão do dono de 07/12/2026): até essa data o campo em branco era gravado como 0,
+ * e não dá para saber se foi combinado sem multa ou se ficou em branco. Os gravados não mudam sozinhos: a lista vai a Pendências →
+ * Cadastros incompletos para conferir (preencher, ou Justificar se foi combinado sem). Em branco (vale o padrão, 2% e 1% ao mês)
+ * não entra. Ex.: multa 0 e juros 1 → 'multa em 0%'; multa 0 e juros 0 → 'multa e juros em 0%'; multa 2 e juros 1 → ''.
+ */
+export function multaJurosEmZero(c) {
+  const zero = (v) => v !== null && v !== undefined && v !== '' && Number(v) === 0;
+  const m = zero(c && c.multa_percentual);
+  const j = zero(c && c.juros_mensal_percentual);
+  return m && j ? 'multa e juros em 0%' : m ? 'multa em 0%' : j ? 'juros em 0%' : '';
+}
+export const AVISO_MULTA_JUROS_ZERO = 'Até 07/12/2026 o campo em branco era gravado como 0. Se o contrato prevê multa e juros, preencha; se foi combinado sem, use Justificar.';
 export function justificarPendencias(d, contratoId, { itens, texto, responsavel }, usuario, hoje = C.hojeBrasilia()) {
   const c = buscar(d, 'contratos', contratoId);
   if (!c) throw new C.ErroUsuario('Este contrato não existe mais. Atualize a página.');

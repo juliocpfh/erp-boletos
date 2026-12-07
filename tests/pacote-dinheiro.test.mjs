@@ -193,3 +193,19 @@ test('multa e juros em branco no contrato valem 2% e 1% ao mês em todo lugar; 0
   const cbz = R.boletoDoMes(z.d, z.c.id, '2026-11');
   assert.deepEqual([cbz.multa_percentual, cbz.juros_mensal_percentual, C.liquidar(cbz, '2026-12-20').valor_devido], [0, 0, 180000]);
 });
+
+test('contrato com multa ou juros gravados em 0% vai às Pendências para conferir; Justificar tira (dono, 07/12/2026)', () => {
+  assert.equal(R.multaJurosEmZero({ multa_percentual: 0, juros_mensal_percentual: 0 }), 'multa e juros em 0%');
+  assert.equal(R.multaJurosEmZero({ multa_percentual: 0, juros_mensal_percentual: 1 }), 'multa em 0%');
+  assert.equal(R.multaJurosEmZero({ multa_percentual: 2, juros_mensal_percentual: '0' }), 'juros em 0%');
+  // em branco vale o padrão (2% e 1% ao mês): não é pendência
+  assert.equal(R.multaJurosEmZero({ multa_percentual: null, juros_mensal_percentual: '' }), '');
+  assert.equal(R.multaJurosEmZero({ multa_percentual: 2, juros_mensal_percentual: 1 }), '');
+  assert.match(R.AVISO_MULTA_JUROS_ZERO, /Até 07\/12\/2026 o campo em branco era gravado como 0/);
+  // os gravados não mudam sozinhos: continuam 0 depois do normalizar
+  const { d, c } = base({ multa_percentual: 0, juros_mensal_percentual: 0 });
+  R.normalizar(d);
+  assert.deepEqual([c.multa_percentual, c.juros_mensal_percentual], [0, 0]);
+  R.justificarPendencias(d, c.id, { itens: ['multa e juros em 0%'], texto: 'Combinado sem multa com o proprietário', responsavel: 'Diretoria Teste' }, 'j', '2026-12-07');
+  assert.ok(R.pendenciaJustificada(c, R.multaJurosEmZero(c)));
+});
