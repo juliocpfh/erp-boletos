@@ -847,15 +847,20 @@ export class Cofre {
     const atual = linha ? JSON.parse(linha.valor) : undefined;
     const antes = semSegredos(op.antes); const depois = semSegredos(op.depois);
     if (igual(atual, depois)) return { ok: true };
-    const aberto = this.q("SELECT id FROM conflitos WHERE resolvido_em IS NULL AND tabela = '_raiz' AND campo = ?", campo)[0];
-    const junto = !aberto && !igual(atual, antes) ? juntarSubchaves(antes, depois, atual, { faltaNaNuvem: campo === 'listas' }) : undefined;
-    if (junto !== undefined) { this.gravarRaiz(campo, junto, email); return { ok: true }; }
+    // listas de opções (16/12/2026): cada lista é uma subchave e se junta sempre; um conflito antigo aberto nelas não segura as
+    // mudanças novas (a "Diarista" incluída era recusada por causa do conflito da 1ª inclusão) e é fechado quando a lista grava
+    const ehListas = campo === 'listas';
+    const aberto = ehListas ? null : this.q("SELECT id FROM conflitos WHERE resolvido_em IS NULL AND tabela = '_raiz' AND campo = ?", campo)[0];
+    const fecharListas = () => { if (ehListas) this.sql.exec("UPDATE conflitos SET resolvido_em = ?, escolha = 'atual', resolvido_por = 'sistema (listas se juntam)' WHERE resolvido_em IS NULL AND tabela = '_raiz' AND campo = 'listas'", this.agora()); };
+    const junto = !aberto && !igual(atual, antes) ? juntarSubchaves(antes, depois, atual, { faltaNaNuvem: ehListas }) : undefined;
+    if (junto !== undefined) { this.gravarRaiz(campo, junto, email); fecharListas(); return { ok: true }; }
     if (aberto || !igual(atual, antes)) {
       // fica o valor já gravado; o deste aparelho é a proposta (item 14)
       novosConflitos.push(this.abrirConflito('campo', '_raiz', 0, campo, atual, linha ? JSON.parse(linha.meta || '{}').por || null : null, depois, email));
       return { ok: false, conflito: true };
     }
     this.gravarRaiz(campo, depois, email);
+    fecharListas();
     return { ok: true };
   }
 

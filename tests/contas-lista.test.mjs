@@ -25,7 +25,9 @@ test('lista de contas: começa com as do sistema; incluir, trocar o nome (muda a
   R.removerDaLista(d, 'contas', 'Gás', 'j'); // em uso ou não, sai: o lançado fica como está
   R.removerDaLista(d, 'contas', 'Taxa de lixo', 'j');
   assert.equal(d.despesas.find((x) => x.valor === 4000).tipo, 'Taxa de lixo');
-  assert.throws(() => R.lancarDespesas(d, casa.id, '2026-12', [{ tipo: 'Gás', valor: 100, data_pagamento: '2026-12-10' }], 'j'), /Conta desconhecida/);
+  // fora da lista também lança (a lista só orienta a tela; 16/12/2026, "Diarista" recusada); nome em branco, não
+  assert.equal(R.lancarDespesas(d, casa.id, '2026-12', [{ tipo: 'Gás', valor: 100, data_pagamento: '2026-12-10' }], 'j')[0].tipo, 'Gás');
+  assert.throws(() => R.lancarDespesas(d, casa.id, '2026-12', [{ tipo: ' ', valor: 100, data_pagamento: '2026-12-10' }], 'j'), /Escolha a conta/);
   for (const t of R.tiposDespesa(d).slice(1)) R.removerDaLista(d, 'contas', t, 'j');
   assert.throws(() => R.removerDaLista(d, 'contas', 'Água', 'j'), /pelo menos um/);
   assert.throws(() => R.renomearNaLista(d, 'indices', 'IPCA', 'IPCA-15', 'j'), /não pode ser renomeada/);
