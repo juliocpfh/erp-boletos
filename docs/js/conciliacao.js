@@ -7,7 +7,7 @@ import * as M from './mapa-c6.js';
 import { regra } from './config-regras.js';
 import {
   buscar, inserir, atualizar, excluir, registrar, registrarPagamento, previstoNoPagamento, totais, marcarIptuPago, parcelasIptu,
-  lancarDespesas, lancarGanhoAirbnb, contasPermitidas, participacoesDo, TIPOS_DESPESA, contaBancaria, apelidoDaConta, pastaDoComprovante, pastaContador,
+  lancarDespesas, lancarGanhoAirbnb, contasPermitidas, participacoesDo, tiposDespesa, contaBancaria, apelidoDaConta, pastaDoComprovante, pastaContador,
   CONFIG_BANCO_FASE2, mesDoDinheiro, contaDeOrigem, extratoImportadoAte, contasDoExtrato, contaSoArquivo, conferirValorRecebido, ehComplementoCaucao, devidoDoPago, pagoAMaisDo, devolucaoPendente,
   cobertoPelaReserva,
 } from './regras.js';
@@ -1456,7 +1456,7 @@ export function vincularMovimentacao(d, movId, destino, usuario) {
     if (de && de.valor !== mov.valor) throw new C.ErroUsuario(`A conta escolhida (${de.tipo} de ${C.compBr(de.competencia)}) é de ${C.reais(de.valor)} e esta saída é de ${C.reais(mov.valor)}. Escolha a conta do mesmo valor, ou corrija o valor da conta em Contas pagas por nós antes de ligar.`);
     if (!de) {
       if (!destino.imovel_id) throw new C.ErroUsuario('Escolha o imóvel.');
-      if (!TIPOS_DESPESA.includes(destino.tipo_despesa)) throw new Error('Escolha a conta (água, luz, gás, condomínio, internet ou outra).');
+      if (!tiposDespesa(d).includes(destino.tipo_despesa)) throw new Error('Escolha a conta (água, luz, gás, condomínio, internet ou outra).');
       const comp = destino.competencia || String(mov.data).slice(0, 7);
       [de] = lancarDespesas(d, Number(destino.imovel_id), comp, [{ tipo: destino.tipo_despesa, valor: mov.valor, data_pagamento: mov.data, observacoes: obs }], usuario);
       criada = true;
@@ -1730,7 +1730,7 @@ function validarPagamento(d, dados) {
     if (!pc) throw new Error('Parcela do IPTU não encontrada.');
     if (pc.paga) throw new Error(`A ${pc.rotulo} parcela do IPTU ${p.ano} já está paga.`);
   }
-  if (dados.origem && dados.origem.tipo === 'avulso' && dados.imovel_id && TIPOS_DESPESA.includes(dados.tipo_conta)) {
+  if (dados.origem && dados.origem.tipo === 'avulso' && dados.imovel_id && tiposDespesa(d).includes(dados.tipo_conta)) {
     const { tipos } = contasPermitidas(d, Number(dados.imovel_id), dados.competencia || hoje().slice(0, 7));
     if (!tipos.includes(dados.tipo_conta)) throw new Error(`Em ${C.compBr(dados.competencia || hoje().slice(0, 7))} o inquilino paga ${dados.tipo_conta}, conforme o contrato. Só entram contas que são nossas.`);
   }
@@ -1809,7 +1809,7 @@ function efeitosDoPagamento(d, p, pagoEm, usuario) {
   if (o.tipo === 'despesa' && buscar(d, 'despesas', o.id)) {
     atualizar(d, 'despesas', o.id, { data_pagamento: pagoEm, pagamento_banco_id: p.id, comprovante: p.comprovante || buscar(d, 'despesas', o.id).comprovante || null }, usuario, `Conta paga pelo banco em ${C.dataBr(pagoEm)}`);
     atualizar(d, 'pagamentos_banco', p.id, { despesa_id: o.id }, usuario, 'Conta do imóvel ligada');
-  } else if (o.tipo === 'avulso' && p.imovel_id && TIPOS_DESPESA.includes(p.tipo_conta)) {
+  } else if (o.tipo === 'avulso' && p.imovel_id && tiposDespesa(d).includes(p.tipo_conta)) {
     const [de] = lancarDespesas(d, p.imovel_id, p.competencia, [{ tipo: p.tipo_conta, valor: p.valor, data_pagamento: pagoEm, observacoes: `Paga pelo banco (${apelidoDaConta(d, p.conta_id)})` }], usuario);
     atualizar(d, 'despesas', de.id, { pagamento_banco_id: p.id, comprovante: p.comprovante || null }, usuario, 'Conta paga pelo banco');
     atualizar(d, 'pagamentos_banco', p.id, { despesa_id: de.id }, usuario, 'Conta do imóvel criada');

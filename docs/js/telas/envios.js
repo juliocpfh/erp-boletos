@@ -207,10 +207,12 @@ export const FORMULARIOS = {
 
   async lancarContas(form) {
     const f = Object.fromEntries(new FormData(form));
-    const linhas = R.TIPOS_DESPESA.map((t, n) => {
+    const linhas = [];
+    // uma linha por conta da tela (a lista de contas pode ter mudado em outra aba: vale a que está na tela)
+    for (let n = 0; f[`tipo_${n}`] !== undefined; n++) {
       const texto = String(f[`valor_${n}`] || '').trim();
-      return { tipo: f[`tipo_${n}`], valor: texto ? C.centavos(texto) : null, data_pagamento: f[`data_${n}`], vencimento: f[`venc_${n}`] || null, observacoes: String(f[`obs_${n}`] || '').trim() };
-    });
+      linhas.push({ tipo: f[`tipo_${n}`], valor: texto ? C.centavos(texto) : null, data_pagamento: R.pagoEmDaConta(f[`data_${n}`], f[`venc_${n}`]), vencimento: f[`venc_${n}`] || null, observacoes: String(f[`obs_${n}`] || '').trim() });
+    }
     if (!f.competencia) throw new C.ErroUsuario('Informe o mês de referência da conta.');
     // data do pagamento no futuro tira a conta dos Resultados do mês (entra pela data do pagamento): pergunta antes
     await confirmarAvisos(linhas.filter((l) => l.valor !== null).map((l) => dataNoFuturo(l.data_pagamento, `${l.tipo}: a data do pagamento`)).filter(Boolean));
@@ -226,6 +228,7 @@ export const FORMULARIOS = {
     const texto = String(f.valor || '').trim();
     if (!texto) throw new C.ErroUsuario('Informe o valor pago.');
     if (!/^\d{4}-\d{2}$/.test(f.competencia || '')) throw new C.ErroUsuario('Informe o mês de referência.');
+    f.data_pagamento = R.pagoEmDaConta(f.data_pagamento, f.vencimento);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(f.data_pagamento || '')) throw new C.ErroUsuario('Informe a data do pagamento.');
     await confirmarAvisos([dataNoFuturo(f.data_pagamento, 'A data do pagamento')].filter(Boolean));
     await alterar((db) => R.lancarDespesas(db, Number(f.imovel), f.competencia, [{ tipo: f.tipo, valor: C.centavos(texto), data_pagamento: f.data_pagamento,

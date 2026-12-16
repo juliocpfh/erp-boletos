@@ -1765,6 +1765,21 @@ document.addEventListener('focusout', (ev) => {
   } catch { /* deixa como está: o formulário avisa o valor inválido */ }
 });
 
+// "Pago em" que copia o vencimento (contas pagas por nós, 16/12/2026): enquanto a pessoa não mexe nele, acompanha o vencimento
+// (vencimento depois de hoje: hoje). Mexeu (valor diferente do copiado), fica o dela.
+document.addEventListener('input', (ev) => {
+  const el = ev.target;
+  if (!el.matches || !el.form) return;
+  if (el.matches('input[data-copia-vencimento]')) { el.dataset.mexido = el.value && el.value !== el.dataset.copiado ? '1' : ''; return; }
+  for (const alvo of el.form.querySelectorAll(`input[data-copia-vencimento="${CSS.escape(el.name || '')}"]`)) {
+    if (alvo.dataset.mexido) continue;
+    const hoje = C.hojeIso();
+    const v = /^\d{4}-\d{2}-\d{2}$/.test(el.value) ? (el.value > hoje ? hoje : el.value) : '';
+    alvo.value = v;
+    alvo.dataset.copiado = v;
+  }
+});
+
 // Enter no campo "incluir na lista" clica no OK (sem enviar o formulário).
 document.addEventListener('keydown', (ev) => {
   const el = ev.target;

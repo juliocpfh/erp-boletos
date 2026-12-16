@@ -638,7 +638,7 @@ export function caixaPagarPeloBanco(i, comp) {
     ${!opera() || !config().permitir_pagamentos ? '' : `<form data-form="pagarPeloBanco"><input type="hidden" name="imovel" value="${i.id}"><input type="hidden" name="competencia" value="${comp}">
       <div class="acoes" style="margin-bottom:10px"><label style="margin:0">Conta que paga</label><select name="conta" style="width:auto">${lista.map((c) => `<option value="${esc(c.id)}" ${c.id === sugerida ? 'selected' : ''}>${esc(nomeConta(c.id))}</option>`).join('') || '<option value="">(nenhuma conta configurada)</option>'}</select>
         <span class="suave">Mês de referência: <b>${compBr(comp)}</b> (troque no formulário acima)</span></div>
-      ${permitidas.tipos.length ? `<div class="rolagem"><table><tr><th>Conta</th><th>Código de barras ou Pix</th><th>Valor</th><th>Pagar em</th></tr>${R.TIPOS_DESPESA.filter((t) => permitidas.tipos.includes(t)).map((t) => linha(t, R.TIPOS_DESPESA.indexOf(t))).join('')}</table></div>
+      ${permitidas.tipos.length ? `<div class="rolagem"><table><tr><th>Conta</th><th>Código de barras ou Pix</th><th>Valor</th><th>Pagar em</th></tr>${R.tiposDespesa(d()).filter((t) => permitidas.tipos.includes(t)).map((t) => linha(t, R.tiposDespesa(d()).indexOf(t))).join('')}</table></div>
       <p class="suave">Preencha só as contas que quer pagar. "Preparar pagamento" guarda o pagamento como rascunho e manda os códigos ao banco, que confere o beneficiário e o vencimento e mostra aqui. Nada é pago nesta etapa.${config().limite_pagamento > 0 ? ` Limite por pagamento: ${reais(config().limite_pagamento)}.` : ''}</p>
       <div class="acoes">${bancoAtivo() ? '<button>Preparar pagamento</button>' : botaoInativo('Preparar pagamento', R.motivoBancoInativo(d()) || TITULO_AGUARDANDO, '')}</div>`
     : `<p class="suave">Em ${compBr(comp)} o inquilino paga todas as contas, conforme o contrato: não há conta nossa para pagar neste mês.</p>`}</form>`}
@@ -766,7 +766,7 @@ async function janelaDestino(m, inicialDe = null) {
       const imovelId = Number(sel('imovel').value) || null;
       const comp = /^\d{4}-\d{2}$/.test(sel('competencia').value) ? sel('competencia').value : compInicial;
       // qualquer imóvel aceita conta nossa; a situação do mês só aparece como lembrete
-      const tipos = [...R.TIPOS_DESPESA];
+      const tipos = R.tiposDespesa(d());
       const p = imovelId ? R.contasPermitidas(d(), imovelId, comp) : null;
       sel('tipo_despesa').innerHTML = opcoes(tipos.map((t) => [t, `${t}${p && p.motivo === 'inquilino' ? ' (pelo contrato, o inquilino paga)' : p && p.motivo === 'incluso' && !p.tipos.includes(t) ? ' (pelo contrato, o inquilino paga)' : ''}`]), tipos.includes(s.tipo_despesa) ? s.tipo_despesa : tipos[0]);
     };
@@ -915,7 +915,7 @@ function destinoDaSugestao(s) {
     pago_a_mais: !!s.pago_a_mais, pagouEmDia: s.pagouEmDia ?? null, iptu_id: s.iptu ? s.iptu.id : null, iptu_parcela: s.iptu && s.iptu.n !== null && s.iptu.n !== undefined ? Number(s.iptu.n) : null, guia_imposto_id: null, par_movimentacao_id: s.par_movimentacao_id || null, observacoes: '' };
   if (['airbnb', 'reforma'].includes(s.classificacao)) return null; // a janela pede a divisão / o que foi feito
   if (['boleto', 'devolucao_inquilino'].includes(s.classificacao) && (!base.cobranca_id || !s.peloId)) return null;
-  if (s.classificacao === 'conta_imovel' && !base.despesa_id && (!base.imovel_id || !R.TIPOS_DESPESA.includes(base.tipo_despesa))) return null;
+  if (s.classificacao === 'conta_imovel' && !base.despesa_id && (!base.imovel_id || !R.tiposDespesa(d()).includes(base.tipo_despesa))) return null;
   if (s.classificacao === 'iptu' && (!base.iptu_id || base.iptu_parcela === null)) return null;
   return base;
 }
@@ -1410,7 +1410,7 @@ export const FORMULARIOS_BANCO = {
     const i = buscar('imoveis', Number(f.imovel));
     if (!i) throw new C.ErroUsuario('Este imóvel não existe mais (pode ter sido excluído por outra pessoa). Atualize a página.');
     if (!f.conta) throw new C.ErroUsuario('Escolha a conta do banco que vai pagar.');
-    const itens = R.TIPOS_DESPESA.map((t, n) => ({ tipo_conta: f[`tipo_${n}`] || t, codigo: String(f[`codigo_${n}`] || '').trim(), valor: String(f[`valor_${n}`] || '').trim() ? C.centavos(f[`valor_${n}`]) : 0, data_pagamento: f[`data_${n}`] || C.hojeIso() }))
+    const itens = R.tiposDespesa(d()).map((t, n) => ({ tipo_conta: f[`tipo_${n}`] || t, codigo: String(f[`codigo_${n}`] || '').trim(), valor: String(f[`valor_${n}`] || '').trim() ? C.centavos(f[`valor_${n}`]) : 0, data_pagamento: f[`data_${n}`] || C.hojeIso() }))
       .filter((x) => x.codigo || x.valor);
     if (!itens.length) throw new C.ErroUsuario('Preencha o código e o valor de pelo menos uma conta.');
     for (const x of itens) {

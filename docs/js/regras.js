@@ -49,6 +49,8 @@ export function concessionariasPadrao(d) {
 export const LISTAS = {
   concessionarias: { nome: 'concessionárias', padrao: CONCESSIONARIAS_POR_UF.PR, padraoDe: concessionariasPadrao },
   indices: { nome: 'índices de correção', padrao: ['IGP-M', 'IPCA', 'IGP-M/IPCA (o maior)', 'INPC', 'IVAR', 'IGP-DI', 'Poupança'] },
+  // contas pagas por nós (pedido do dono, 16/12/2026): incluir, renomear e apagar; apagar não mexe no que já foi lançado
+  contas: { nome: 'contas pagas por nós', padrao: ['Água', 'Luz', 'Gás', 'Condomínio', 'Internet', 'Outra'], renomear: true, apagaEmUso: true },
 };
 
 /**
@@ -334,6 +336,7 @@ export const lista = (d, nome) => d.listas[nome] || (LISTAS[nome].padraoDe ? LIS
 
 /** Onde um item da lista é usado (para não remover algo que está vinculado). */
 export function usoDoItem(d, nome, valor) {
+  if (LISTAS[nome].apagaEmUso) return [];
   const nomeImovel = (id) => (d.imoveis.find((i) => i.id === id) || {}).nome || 'imóvel excluído';
   if (nome === 'concessionarias') {
     return [...new Set(d.titularidades.filter((t) => t.concessionaria === valor).map((t) => nomeImovel(t.imovel_id)))];
@@ -356,10 +359,36 @@ export function incluirNaLista(d, nome, valor, usuario) {
   return v;
 }
 
+/**
+ * Troca o nome de um item da lista (só nas listas com ``renomear``). Nas contas pagas por nós, as contas já lançadas com o nome
+ * antigo passam ao novo (o "último valor" e os Resultados continuam juntos). Ex.: "Internet" → "Internet e TV".
+ */
+export function renomearNaLista(d, nome, velho, novo, usuario) {
+  if (!LISTAS[nome] || !LISTAS[nome].renomear) throw new Error('Esta lista não pode ser renomeada.');
+  const v = String(novo || '').trim().replace(/\s+/g, ' ');
+  if (!v) throw new C.ErroUsuario('Digite o nome novo.');
+  if (v.length > 40) throw new C.ErroUsuario('Nome comprido demais (até 40 letras).');
+  const atual = lista(d, nome);
+  if (!atual.includes(velho)) throw new C.ErroUsuario(`"${velho}" não está mais na lista. Atualize a página.`);
+  if (v === velho) return v;
+  if (atual.some((x) => x !== velho && x.toLocaleLowerCase('pt-BR') === v.toLocaleLowerCase('pt-BR'))) throw new C.ErroUsuario(`"${v}" já está na lista.`);
+  d.listas[nome] = atual.map((x) => (x === velho ? v : x));
+  if (nome === 'contas') {
+    for (const x of d.despesas.filter((y) => y.tipo === velho)) atualizar(d, 'despesas', x.id, { tipo: v }, usuario, `Conta "${velho}" renomeada para "${v}"`);
+    const ren = d.listas.contas_renomeadas || {};
+    const base = Object.keys(ren).find((k) => ren[k] === velho) || (TIPOS_DESPESA.includes(velho) ? velho : null);
+    if (base) d.listas.contas_renomeadas = { ...ren, [base]: v };
+  }
+  registrar(d, usuario, 'Alteração', 'listas', null, `"${velho}" renomeado para "${v}" na lista de ${LISTAS[nome].nome}`);
+  return v;
+}
+
 export function removerDaLista(d, nome, valor, usuario) {
   const usos = usoDoItem(d, nome, valor);
   if (usos.length) throw new Error(`"${valor}" não pode ser removido porque está vinculado a: ${usos.join('; ')}.`);
-  d.listas[nome] = lista(d, nome).filter((x) => x !== valor);
+  const resto = lista(d, nome).filter((x) => x !== valor);
+  if (!resto.length) throw new C.ErroUsuario('Deixe pelo menos um item na lista.');
+  d.listas[nome] = resto;
   registrar(d, usuario, 'Exclusão', 'listas', null, `"${valor}" removido da lista de ${LISTAS[nome].nome}`);
 }
 
@@ -8582,7 +8611,21 @@ export function resultadosFinanceiros(d, de, ate) {
 // --------------------------------------------------------------------------
 // Contas pagas por nós (imóvel vago, ou contas incluídas no aluguel): abatem do resultado
 // --------------------------------------------------------------------------
+/** Contas da lista do sistema (a da empresa é ``tiposDespesa``, editável em "Editar lista", ``LISTAS.contas``). */
 export const TIPOS_DESPESA = ['Água', 'Luz', 'Gás', 'Condomínio', 'Internet', 'Outra'];
+
+/**
+ * "Pago em" da conta paga por nós (16/12/2026): o digitado; em branco, o vencimento (depois de hoje ou sem vencimento: hoje).
+ * Ex.: vencimento 10/12/2026, hoje 16/12 → pago em 10/12; vencimento 20/12 → 16/12.
+ */
+export const pagoEmDaConta = (pago, venc) => {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(pago || '')) return pago;
+  const hoje = C.hojeIso();
+  return /^\d{4}-\d{2}-\d{2}$/.test(venc || '') && venc < hoje ? venc : hoje;
+};
+
+/** Lista de contas pagas por nós da empresa, na ordem da tela. Ex.: ['Água', 'Luz', 'Condomínio', 'Taxa de lixo']. */
+export const tiposDespesa = (d) => [...lista(d, 'contas')];
 
 export const despesasDo = (d, imovelId) => d.despesas.filter((x) => x.imovel_id === imovelId)
   .sort((a, b) => String(b.competencia).localeCompare(String(a.competencia)) || String(b.data_pagamento).localeCompare(String(a.data_pagamento)) || b.id - a.id);
@@ -8661,13 +8704,16 @@ const NOMES_CONTAS = { conta_agua: 'Água', conta_energia: 'Luz', conta_gas: 'G�
  */
 export function contasPermitidas(d, imovelId, comp) {
   const [ini, fim] = C.limitesCompetencia(comp);
-  if (vagoNoPeriodo(d, imovelId, ini, fim)) return { tipos: [...TIPOS_DESPESA], motivo: 'vago' };
+  if (vagoNoPeriodo(d, imovelId, ini, fim)) return { tipos: tiposDespesa(d), motivo: 'vago' };
   const limite = C.limitesCompetencia(C.somarMeses(comp, -CR.regra('meses_depois_de_alugar')))[0];
   const recente = d.contratos.find((c) => c.imovel_id === imovelId && c.data_entrada && c.data_entrada >= limite && c.data_entrada <= fim
     && !ocupadoEm(d, imovelId, C.somarDias(c.data_entrada, -1)));
-  if (recente) return { tipos: [...TIPOS_DESPESA], motivo: 'alugou', contrato: recente };
+  if (recente) return { tipos: tiposDespesa(d), motivo: 'alugou', contrato: recente };
   const atuais = d.contratos.filter((c) => c.imovel_id === imovelId && c.data_entrada && c.data_entrada <= fim && (c.data_saida ? c.data_saida >= ini : c.ativo !== false));
-  const tipos = [...new Set(atuais.flatMap((c) => Object.entries(NOMES_CONTAS).filter(([k]) => c[k] === SITUACOES[1]).map(([, t]) => t)))];
+    // conta do sistema renomeada (ex.: "Internet" → "Internet e TV") continua ligada ao campo do contrato; apagada da lista, sai
+  const ren = (d.listas && d.listas.contas_renomeadas) || {};
+  const daLista = new Set(tiposDespesa(d));
+  const tipos = [...new Set(atuais.flatMap((c) => Object.entries(NOMES_CONTAS).filter(([k]) => c[k] === SITUACOES[1]).map(([, t]) => ren[t] || t)))].filter((t) => daLista.has(t));
   return { tipos, motivo: tipos.length ? 'incluso' : 'inquilino' };
 }
 
@@ -8689,7 +8735,8 @@ export function lancarDespesas(d, imovelId, competencia, linhas, usuario) {
   const novas = linhas.filter((l) => l.valor > 0 || (l.valor === 0 && obs(l)));
   if (!novas.length) throw new C.ErroUsuario('Informe o valor de pelo menos uma conta (0,00 com observação para registrar que não há conta).');
   // qualquer imóvel aceita conta nossa (ex.: troca de titular, débito antigo); contasPermitidas só orienta a tela e o fechamento
-  const ruim = novas.find((l) => !TIPOS_DESPESA.includes(l.tipo));
+  const daLista = tiposDespesa(d);
+  const ruim = novas.find((l) => !daLista.includes(l.tipo));
   if (ruim) throw new C.ErroUsuario(`Conta desconhecida: ${ruim.tipo}.`);
   const venc = novas.find((l) => l.vencimento && !/^\d{4}-\d{2}-\d{2}$/.test(l.vencimento));
   if (venc) throw new C.ErroUsuario(`${venc.tipo}: vencimento inválido.`);

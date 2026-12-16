@@ -340,7 +340,7 @@ const TABELAS_EXCLUSAO = {
  * opções do campo e os itens da caixa "Editar lista"), sem desenhar a página de novo: o que já foi digitado ou escolhido
  * (inclusive o arquivo do comprovante) continua. ``incluido`` passa a ficar escolhido no campo da caixa usada (``el``).
  */
-function acertarListaNaTela(el, lista, { incluido = null, removido = null }) {
+function acertarListaNaTela(el, lista, { incluido = null, removido = null, renomeado = null }) {
   const usada = el.closest('[data-editor]');
   for (const editor of document.querySelectorAll('[data-editor]')) {
     if (editor.dataset.editor !== lista) continue;
@@ -353,6 +353,10 @@ function acertarListaNaTela(el, lista, { incluido = null, removido = null }) {
         sel.value = incluido;
         sel.dispatchEvent(new Event('change', { bubbles: true })); // campos que aparecem conforme a escolha
       }
+    }
+    if (renomeado) {
+      for (const b of chips.querySelectorAll('[data-acao=removerDaLista]')) if (b.dataset.valor === renomeado.de) b.closest('.chip').outerHTML = chipDaLista(lista, renomeado.para);
+      if (sel) for (const o of [...sel.options]) if (o.value === renomeado.de) { o.value = renomeado.para; o.textContent = renomeado.para; }
     }
     if (removido !== null) {
       for (const b of chips.querySelectorAll('[data-acao=removerDaLista]')) if (b.dataset.valor === removido) b.closest('.chip').remove();
@@ -2122,6 +2126,17 @@ export const ACOES = {
     acertarListaNaTela(el, lista, { incluido: valor });
     campoNovo.value = '';
     aviso(`"${valor}" incluído na lista.`);
+  },
+
+  /** Troca o nome de um item da lista (contas pagas por nós, 16/12/2026). Nas contas, as já lançadas passam ao nome novo. */
+  async renomearNaLista({ lista, valor }, el) {
+    const r = await janela({ titulo: `Trocar o nome de "${valor}"`, sim: 'Trocar',
+      html: `<label>Nome novo<input name="novo" value="${esc(valor)}" maxlength="40" required></label>${lista === 'contas' ? '<p class="suave">As contas já lançadas com o nome antigo passam ao nome novo.</p>' : ''}`,
+      ligar: (dlg) => { const i = dlg.querySelector('input[name=novo]'); i.focus(); i.select(); } });
+    if (!r) return;
+    const novo = await alterar((db) => R.renomearNaLista(db, lista, valor, r.novo[0], login()));
+    if (novo !== valor) acertarListaNaTela(el, lista, { renomeado: { de: valor, para: novo } });
+    aviso(`"${valor}" agora se chama "${novo}".`);
   },
 
   async removerDaLista({ lista, valor }, el) {
