@@ -118,7 +118,7 @@ export function telaContas(rota) {
     return `<tr><td><b>${esc(tipo)}</b><input type="hidden" name="tipo_${n}" value="${esc(tipo)}">${doInquilino ? '<br><span class="suave">pelo contrato, do inquilino</span>' : ''}</td>
       <td><input name="valor_${n}" data-dinheiro inputmode="decimal" placeholder="0,00"${u ? ` data-ultimo="${F.dinheiroTexto(u.valor)}"` : ''} style="width:130px"></td>
       <td><input type="date" name="venc_${n}" style="width:auto"></td>
-      <td class="nw"><input type="date" name="data_${n}" value="${hoje}" style="width:auto">${F.atalhosData()}</td>
+      <td class="nw"><input type="date" name="data_${n}" data-copia-vencimento="venc_${n}" tabindex="-1" style="width:auto" title="Copia o vencimento; clique para mudar se pagou em outro dia" aria-label="Pago em"></td>
       <td><input name="obs_${n}" placeholder="${tipo === 'Outra' ? 'qual conta? (ex.: taxa de lixo)' : 'opcional'}"></td>
       <td class="suave nw">${u ? `último: ${reais(u.valor)} (${compBr(u.competencia)})${u.valor ? ` ${botao('usarValorConta', `usar ${reais(u.valor)}`, { n }, 'secundario mini')}` : ''}` : ''}${ja ? `<br><b>já lançado neste mês: ${reais(ja)}</b>` : ''}</td></tr>`;
   };
@@ -137,8 +137,8 @@ export function telaContas(rota) {
         <input type="month" id="contas-mes" value="${esc(comp)}" style="width:auto" class="campo-mes" data-sem-aviso>${botao('irMesContas', 'Ir', { imovel: i.id }, 'secundario pequeno')}
         <button type="button" class="secundario pequeno" data-acao="repetirContas">Repetir os últimos valores</button></div>
       <div class="rolagem"><table class="responsiva"><tr><th>Conta</th><th>Valor pago</th><th>Vencimento</th><th>Pago em</th><th>Observação</th><th></th></tr>
-        ${R.TIPOS_DESPESA.map(linha).join('')}</table></div>
-      <p class="suave">Preencha só as contas pagas. Verificou e não há conta no mês? Informe 0,00 e escreva na observação (ex.: "verificado, sem conta em aberto"): fica registrado e conta como lançado no fechamento. Entram nos Resultados pela data do pagamento. "Repetir os últimos valores" copia o último valor de cada conta (bom para condomínio e valores fixos).</p>
+        ${R.tiposDespesa(d()).map(linha).join('')}</table></div>
+      <p class="suave">Preencha só as contas pagas. Verificou e não há conta no mês? Informe 0,00 e escreva na observação (ex.: "verificado, sem conta em aberto"): fica registrado e conta como lançado no fechamento. Entram nos Resultados pela data do pagamento. "Pago em" copia o vencimento (vencimento depois de hoje: hoje); clique nele para mudar se pagou em outro dia. "Repetir os últimos valores" copia o último valor de cada conta (bom para condomínio e valores fixos).</p>
       <div class="acoes"><button>Lançar</button></div></form>
     ${caixaPagarPeloBanco(i, comp)}
     <div class="cartao"><h2>Lançamentos</h2><div class="rolagem"><table class="responsiva"><tr><th>Mês</th><th>Conta</th><th class="n">Valor</th><th>Vencimento</th><th>Pago em</th><th>Observação</th><th>Banco</th><th></th></tr>
@@ -246,11 +246,11 @@ function painelCusto(i, voltar) {
   return `<div class="cartao" id="lancar"><div class="cabecalho"><h2>Conta paga por nós · ${esc(i.nome)}</h2>${link(voltar, 'Fechar')}</div>
     ${s.rotulo ? `<p>${etiqueta(s.rotulo, s.classe)}</p>` : '<p class="suave">Pelo contrato, o inquilino paga as contas: lance aqui só o que for nosso (ex.: débito antigo, troca de titular).</p>'}
     ${opera() ? `<form data-form="lancarCusto" class="grade-lancar"><input type="hidden" name="imovel" value="${i.id}">
-      <label>Conta<select name="tipo">${R.TIPOS_DESPESA.map((t) => `<option>${esc(t)}</option>`).join('')}</select></label>
+      <div><label>Conta<select name="tipo">${R.tiposDespesa(d()).map((t) => `<option>${esc(t)}</option>`).join('')}</select></label>${F.editorLista({ lista: 'contas', opcoes: R.tiposDespesa(d()) }, { semTab: true, ajuda: 'Inclua, troque o nome (✎) ou tire (×) uma conta. Tirar não apaga o que já foi lançado; trocar o nome muda também as já lançadas.' })}</div>
       <label>Mês de referência<input type="month" name="competencia" value="${C.competenciaDe(hoje)}"></label>
       <label>Valor pago<input name="valor" data-dinheiro inputmode="decimal" placeholder="0,00"></label>
       <label>Vencimento<input type="date" name="vencimento"></label>
-      <label>Pago em<input type="date" name="data_pagamento" value="${hoje}">${F.atalhosData()}</label>
+      <label>Pago em<input type="date" name="data_pagamento" data-copia-vencimento="vencimento" tabindex="-1" title="Copia o vencimento; clique para mudar se pagou em outro dia"></label>
       <label>Observação<input name="observacoes" placeholder="opcional"></label>
       <div><button>Lançar</button></div></form>` : ''}
     <div class="rolagem"><table class="responsiva compacta"><tr><th>Mês</th><th>Conta</th><th class="n">Valor</th><th>Vencimento</th><th>Pago em</th><th>Observação</th><th></th></tr>
@@ -258,7 +258,7 @@ function painelCusto(i, voltar) {
         <td class="n">${excluirDespesa(x)}</td></tr>`).join('')
       || '<tr><td colspan="7" class="suave">Nenhuma conta lançada.</td></tr>'}</table></div>
     ${maisAntigos(todas.length, lista.length, `#/contas/${i.id}?todos=1`)}
-    <p class="suave">Entra nos resultados pela data do pagamento. Vindo do extrato do banco, o custo já chega lançado (Financeiro → Visão geral → destino "Conta do imóvel"). <a href="#/contas/${i.id}">Lançar o mês inteiro de uma vez</a>.</p></div>`;
+    <p class="suave">Entra nos resultados pela data do pagamento. "Pago em" copia o vencimento (vencimento depois de hoje: hoje; sem vencimento: hoje): clique nele só quando pagou em outro dia. O Tab vai do vencimento direto para a observação. Vindo do extrato do banco, o custo já chega lançado (Financeiro → Visão geral → destino "Conta do imóvel"). <a href="#/contas/${i.id}">Lançar o mês inteiro de uma vez</a>.</p></div>`;
 }
 
 /**
