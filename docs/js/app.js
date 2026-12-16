@@ -1780,6 +1780,13 @@ document.addEventListener('input', (ev) => {
   }
 });
 
+// "+ custo": escolher "Reforma / investimento" na caixa Conta mostra o aviso e o campo da nota fiscal (16/12/2026).
+document.addEventListener('change', (ev) => {
+  const el = ev.target;
+  if (!el.matches || !el.matches('select[data-escolhe-reforma]') || !el.form) return;
+  for (const x of el.form.querySelectorAll('[data-so-reforma]')) x.hidden = el.value !== R.REFORMA_NO_CUSTO;
+});
+
 // Enter no campo "incluir na lista" clica no OK (sem enviar o formulário).
 document.addEventListener('keydown', (ev) => {
   const el = ev.target;

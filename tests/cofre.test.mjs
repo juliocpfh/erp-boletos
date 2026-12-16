@@ -343,9 +343,10 @@ test('B11: só o administrador substitui os dados; a cópia "antes-da-substituic
   assert.equal((await chamar('/importar', { dados: bancoExemplo(), substituir: true })).status, 200);
   assert.equal(antes().length, 1);
   // faxina: dessas cópias ficam só as MANTER_SUBSTITUICOES mais recentes
-  for (let d = 1; d <= 7; d += 1) await backupDoDia(dobj.cofre, env.DADOS, new Date(`2026-12-${String(d).padStart(2, '0')}T12:00:00-03:00`), 'antes-da-substituicao');
+  // datas depois de hoje: a cópia feita acima (com a data de hoje) é a mais velha (com 2026 o teste quebrou ao passar o 07/12/2026)
+  for (let d = 1; d <= 7; d += 1) await backupDoDia(dobj.cofre, env.DADOS, new Date(`2099-12-${String(d).padStart(2, '0')}T12:00:00-03:00`), 'antes-da-substituicao');
   assert.equal(antes().length, MANTER_SUBSTITUICOES);
-  assert.ok(antes().every((k) => /2026-12-0[3-7]/.test(k)), 'ficaram as mais recentes');
+  assert.ok(antes().every((k) => /2099-12-0[3-7]/.test(k)), 'ficaram as mais recentes');
 });
 
 test('duas substituições no mesmo dia guardam duas cópias "antes" (com a hora de Brasília no nome): a 2ª não apaga a 1ª', async () => {

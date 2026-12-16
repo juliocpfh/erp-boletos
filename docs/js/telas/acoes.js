@@ -2115,8 +2115,10 @@ export const ACOES = {
   },
 
   // listas editáveis (concessionárias, índices) dentro dos formulários
-  abrirLista({ lista }) {
-    const el = document.querySelector(`[data-editor="${lista}"]`);
+  abrirLista({ lista }, botaoEl) {
+    // a caixa deste botão (dentro dela: o "Fechar"; ao lado: o "Editar lista"), senão a primeira da página
+    const el = (botaoEl && (botaoEl.closest('[data-editor]') || (botaoEl.nextElementSibling && botaoEl.nextElementSibling.matches('[data-editor]') ? botaoEl.nextElementSibling : null)))
+      || document.querySelector(`[data-editor="${lista}"]`);
     if (el) el.hidden = !el.hidden;
   },
 
@@ -2125,6 +2127,9 @@ export const ACOES = {
     const valor = await alterar((db) => R.incluirNaLista(db, lista, campoNovo.value, login()));
     acertarListaNaTela(el, lista, { incluido: valor });
     campoNovo.value = '';
+    // incluído e já escolhido na caixa: a lista fecha (16/12/2026: ficava aberta e era preciso clicar de novo em "Editar lista")
+    const editor = el.closest('[data-editor]');
+    if (editor) editor.hidden = true;
     aviso(`"${valor}" incluído na lista.`);
   },
 

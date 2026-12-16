@@ -196,13 +196,16 @@ const objetoSimples = (v) => v !== null && typeof v === 'object' && !Array.isArr
  * diferentes: junta as duas mudanças em vez de abrir conflito (itens 12 e 13). Mesma subchave com valores diferentes: undefined
  * (aí é conflito de verdade).
  */
-export function juntarSubchaves(antes, depois, atual) {
+export function juntarSubchaves(antes, depois, atual, { faltaNaNuvem = false } = {}) {
   const a = antes === undefined || antes === null ? {} : antes;
   if (![a, depois, atual].every(objetoSimples)) return undefined;
   const r = { ...atual };
   for (const k of new Set([...Object.keys(a), ...Object.keys(depois)])) {
     if (igual(a[k], depois[k])) continue; // este aparelho não mexeu nesta subchave
-    if (!igual(a[k], atual[k]) && !igual(atual[k], depois[k])) return undefined; // os dois mexeram nela
+    // subchave que a nuvem nunca teve e o aparelho preencheu sozinho (lista padrão do normalizar, ex.: listas.contas, 16/12/2026):
+    // não é mexida de outro aparelho
+    const soNoAparelho = faltaNaNuvem && atual[k] === undefined && a[k] !== undefined;
+    if (!soNoAparelho && !igual(a[k], atual[k]) && !igual(atual[k], depois[k])) return undefined; // os dois mexeram nela
     if (depois[k] === undefined) delete r[k]; else r[k] = depois[k];
   }
   return r;
@@ -845,7 +848,7 @@ export class Cofre {
     const antes = semSegredos(op.antes); const depois = semSegredos(op.depois);
     if (igual(atual, depois)) return { ok: true };
     const aberto = this.q("SELECT id FROM conflitos WHERE resolvido_em IS NULL AND tabela = '_raiz' AND campo = ?", campo)[0];
-    const junto = !aberto && !igual(atual, antes) ? juntarSubchaves(antes, depois, atual) : undefined;
+    const junto = !aberto && !igual(atual, antes) ? juntarSubchaves(antes, depois, atual, { faltaNaNuvem: campo === 'listas' }) : undefined;
     if (junto !== undefined) { this.gravarRaiz(campo, junto, email); return { ok: true }; }
     if (aberto || !igual(atual, antes)) {
       // fica o valor já gravado; o deste aparelho é a proposta (item 14)

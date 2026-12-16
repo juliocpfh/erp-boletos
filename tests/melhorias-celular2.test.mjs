@@ -3,7 +3,7 @@
 // celular, apagados ao Sair) e 40 (rascunho dos formulários longos). Dados fictícios (CPF de teste 529.982.247-25).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import * as S from '../docs/js/armazenamento.js';
 import * as CP from '../docs/js/compartilhado.js';
 import * as H from '../docs/js/hoje.js';
@@ -216,7 +216,11 @@ test('31, 33 e 40 nas telas: Compartilhar PDF só no aparelho que manda arquivo;
     assert.match(tela, /data-acao="compartilharPdfTela"/);
     assert.match(tela, /Boleto do aluguel de 12\/2026 \(Apto 604\), vencimento 07\/12\/2026: R\$\s1\.350,00 até o vencimento/);
   } finally { if (antes) Object.defineProperty(globalThis, 'navigator', antes); else delete globalThis.navigator; }
-  const h = String(await T.TELAS.hoje({ partes: ['hoje'], q: {} })).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  // a tela Hoje usa o relógio: fica parado em 07/12/2026, dia do cenário (o teste quebrou quando o dia passou)
+  mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-07T12:00:00-03:00') });
+  let telaHoje;
+  try { telaHoje = await T.TELAS.hoje({ partes: ['hoje'], q: {} }); } finally { mock.timers.reset(); }
+  const h = String(telaHoje).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   assert.match(h, /Vence hoje: 1 boleto/);
   assert.match(h, /Maria Exemplo/);
   assert.match(h, /Em atraso: 1 boleto/);

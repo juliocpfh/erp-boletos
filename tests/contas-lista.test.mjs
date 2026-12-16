@@ -49,3 +49,12 @@ test('"Pago em" em branco: o vencimento; vencimento depois de hoje ou sem vencim
   assert.match(hoje, /^\d{4}-\d{2}-\d{2}$/);
   assert.equal(R.pagoEmDaConta('', '2999-01-10'), hoje);
 });
+
+test('"Reforma / investimento" no + custo: vai para as reformas do imóvel; sem o que foi feito, não passa', () => {
+  const { d, casa } = base();
+  assert.throws(() => R.lancarReformaPeloCusto(d, casa.id, { valor: 180000, data: '2026-12-10', descricao: '' }, 'j'), /o que foi feito/);
+  const r = R.lancarReformaPeloCusto(d, casa.id, { valor: 180000, data: '2026-12-10', descricao: 'pintura da sala' }, 'j');
+  assert.deepEqual([r.imovel_id, r.valor, r.data, r.descricao], [casa.id, 180000, '2026-12-10', 'pintura da sala']);
+  assert.equal(d.despesas.length, 0);
+  assert.ok(!R.tiposDespesa(d).includes(R.REFORMA_NO_CUSTO));
+});

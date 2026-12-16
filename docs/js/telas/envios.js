@@ -21,7 +21,7 @@ import { FORMULARIOS_COMUNICACOES } from './comunicacoes.js';
 import { FORMULARIOS_MENSAGENS } from './mensagens.js';
 import { CADASTROS, nomeComprovante } from './cadastros.js';
 import { apagarRascunhoVistoria } from './campos.js';
-import { acertarNomesDosComprovantes, adiados, alterarApagandoAnexos, buscar, cienciaDaTroca, d, memoria, pastaDoEscopo, registrarCiencia, salvarAssinado, SO_ADMIN_NUMERACAO, trazerHerancaAssinada } from './comum.js';
+import { acertarNomesDosComprovantes, adiados, alterarApagandoAnexos, buscar, cienciaDaTroca, d, extensao, memoria, pastaDoEscopo, semAcentoArquivo, registrarCiencia, salvarAssinado, SO_ADMIN_NUMERACAO, trazerHerancaAssinada } from './comum.js';
 import { fimParaDocumento, guardarCamposDoDocumento, modeloDocumento, modelosNoBanco, reduzirFoto } from './documentos.js';
 import { documentoAtivo, TIPOS_DOCUMENTO } from '../modelos-documentos.js';
 
@@ -229,6 +229,23 @@ export const FORMULARIOS = {
     if (!texto) throw new C.ErroUsuario('Informe o valor pago.');
     if (!/^\d{4}-\d{2}$/.test(f.competencia || '')) throw new C.ErroUsuario('Informe o mês de referência.');
     f.data_pagamento = R.pagoEmDaConta(f.data_pagamento, f.vencimento);
+    if (f.tipo === R.REFORMA_NO_CUSTO) {
+      await confirmarAvisos([dataNoFuturo(f.data_pagamento, 'A data do pagamento')].filter(Boolean));
+      const oque = String(f.observacoes || '').trim();
+      if (!oque) throw new C.ErroUsuario('Reforma: escreva na observação o que foi feito (ex.: pintura da sala).');
+      // nota fiscal ou recibo (16/12/2026): gravada antes, na pasta "Reformas" do imóvel, com a data e o que foi feito no nome
+      const arq = form.querySelector('input[name=nota_reforma]') && form.querySelector('input[name=nota_reforma]').files[0];
+      let nota = null;
+      if (arq) {
+        if (!S.nomeAnexavel(arq.name)) throw new C.ErroUsuario(`${arq.name}: ${S.ERRO_TIPO_ARQUIVO}`);
+        const nome = `reforma-${f.data_pagamento}-${semAcentoArquivo(oque).slice(0, 40)}-nf${extensao(arq.name)}`;
+        nota = await S.salvarArquivo(await pastaDoEscopo('reformas', Number(f.imovel)), new File([arq], nome, { type: arq.type }));
+      }
+      await alterar((db) => R.lancarReformaPeloCusto(db, Number(f.imovel), { valor: C.centavos(texto), data: f.data_pagamento, descricao: oque, nota }, login()));
+      aviso(`Reforma lançada (${reais(C.centavos(texto))})${nota ? ' com a nota fiscal' : ''}: está nas reformas do imóvel.`);
+      await mostrar();
+      return;
+    }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(f.data_pagamento || '')) throw new C.ErroUsuario('Informe a data do pagamento.');
     await confirmarAvisos([dataNoFuturo(f.data_pagamento, 'A data do pagamento')].filter(Boolean));
     await alterar((db) => R.lancarDespesas(db, Number(f.imovel), f.competencia, [{ tipo: f.tipo, valor: C.centavos(texto), data_pagamento: f.data_pagamento,

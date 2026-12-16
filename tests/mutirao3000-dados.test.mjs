@@ -364,3 +364,18 @@ test('item 40: fila, contador e faixas gravados juntos: falha no meio não deixa
   assert.equal(new Set(ids).size, ids.length);
   assert.deepEqual(a.sinc.atual().despesas.map((x) => x.descricao), ['primeira', 'terceira']);
 });
+
+test('16/12/2026: lista de contas padrão preenchida só no aparelho não faz a nuvem recusar a 1ª conta incluída', () => {
+  const c = novoCofre();
+  c.importar({ formato: 'imoveis-v1', usuarios: [{ id: 1, login: DONO, papel: 'admin', ativo: true }], listas: { indices: ['IPCA'] } }, DONO);
+  const padrao = ['Água', 'Luz', 'Gás', 'Condomínio', 'Internet', 'Outra'];
+  const r = c.aplicar({ id: 'cccccccc-1', ops: [{ op: 'raiz', campo: 'listas', antes: { indices: ['IPCA'], contas: padrao }, depois: { indices: ['IPCA'], contas: [...padrao, 'Arista'] } }] }, DONO);
+  assert.equal(r.conflitos.length, 0);
+  assert.deepEqual(c.tudo().listas.contas, [...padrao, 'Arista']);
+  // o normalizar não grava mais a lista padrão das contas (só a mudada)
+  const d = R.normalizar(R.bancoVazio());
+  assert.equal(d.listas.contas, undefined);
+  assert.deepEqual(R.tiposDespesa(d), padrao);
+  // fora das listas continua conflito
+  assert.equal(K.juntarSubchaves({ a: 1 }, { a: 2 }, {}), undefined);
+});
