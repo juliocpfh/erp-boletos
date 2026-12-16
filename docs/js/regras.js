@@ -50,7 +50,9 @@ export const LISTAS = {
   concessionarias: { nome: 'concessionárias', padrao: CONCESSIONARIAS_POR_UF.PR, padraoDe: concessionariasPadrao },
   indices: { nome: 'índices de correção', padrao: ['IGP-M', 'IPCA', 'IGP-M/IPCA (o maior)', 'INPC', 'IVAR', 'IGP-DI', 'Poupança'] },
   // contas pagas por nós (pedido do dono, 16/12/2026): incluir, renomear e apagar; apagar não mexe no que já foi lançado
-  contas: { nome: 'contas pagas por nós', padrao: ['Água', 'Luz', 'Gás', 'Condomínio', 'Internet', 'Outra'], renomear: true, apagaEmUso: true },
+  // ``semGravarPadrao``: o normalizar não grava a lista padrão (só a mudada vai à nuvem; a padrão preenchida em cada aparelho
+  // fazia a nuvem recusar a 1ª inclusão como conflito, 16/12/2026)
+  contas: { nome: 'contas pagas por nós', padrao: ['Água', 'Luz', 'Gás', 'Condomínio', 'Internet', 'Outra'], renomear: true, apagaEmUso: true, semGravarPadrao: true },
 };
 
 /**
@@ -98,7 +100,7 @@ export function normalizar(d) {
   // lista que depende da empresa (concessionárias): num banco novo só é gravada depois de cadastrada a primeira empresa
   // (até lá, ``lista`` devolve a do Paraná sem gravar); banco que já tem a lista fica como está
   for (const [k, l] of Object.entries(LISTAS)) {
-    if (!Array.isArray(d.listas[k]) && (!l.padraoDe || d.emitentes.length)) d.listas[k] = [...(l.padraoDe ? l.padraoDe(d) : l.padrao)];
+    if (!Array.isArray(d.listas[k]) && !l.semGravarPadrao && (!l.padraoDe || d.emitentes.length)) d.listas[k] = [...(l.padraoDe ? l.padraoDe(d) : l.padrao)];
   }
   // integração com o banco (C6, boleto com Pix): configuração com todos os campos e cada boleto com o campo ``banco`` (nulo = não emitido)
   d.config_banco = { ...CONFIG_BANCO_PADRAO, ...(d.config_banco && typeof d.config_banco === 'object' ? d.config_banco : {}) };
@@ -8623,6 +8625,24 @@ export const pagoEmDaConta = (pago, venc) => {
   const hoje = C.hojeIso();
   return /^\d{4}-\d{2}-\d{2}$/.test(venc || '') && venc < hoje ? venc : hoje;
 };
+
+/** Escolha "Reforma / investimento" na caixa Conta do "+ custo" (16/12/2026): vai para ``reformas``, não para as contas. */
+export const REFORMA_NO_CUSTO = '__reforma';
+
+/**
+ * Reforma lançada pelo "+ custo" do Resultado bruto (pedido do dono, 16/12/2026): a observação é "o que foi feito" (obrigatória)
+ * e o "Pago em" é a data. Ex.: Casa 9, R$ 1.800,00, pago em 10/12/2026, "pintura da sala".
+ */
+export function lancarReformaPeloCusto(d, imovelId, { valor, data, descricao, nota = null }, usuario) {
+  const i = buscar(d, 'imoveis', imovelId);
+  if (!i) throw new Error('Imóvel não encontrado.');
+  const oque = String(descricao || '').trim();
+  if (!oque) throw new C.ErroUsuario('Reforma: escreva na observação o que foi feito (ex.: pintura da sala).');
+  if (!Number.isInteger(valor) || valor <= 0) throw new C.ErroUsuario('Reforma: informe o valor pago.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data || '')) throw new C.ErroUsuario('Reforma: informe a data do pagamento.');
+  return inserir(d, 'reformas', { imovel_id: i.id, data, descricao: oque, valor, fornecedor: '', documento: '', observacoes: nota ? `Nota fiscal: ${nota} (pasta Reformas do imóvel)` : '' }, usuario,
+    `${i.nome}: reforma "${oque}" (${C.reais(valor)})${nota ? ` com a nota ${nota}` : ''}`);
+}
 
 /** Lista de contas pagas por nós da empresa, na ordem da tela. Ex.: ['Água', 'Luz', 'Condomínio', 'Taxa de lixo']. */
 export const tiposDespesa = (d) => [...lista(d, 'contas')];

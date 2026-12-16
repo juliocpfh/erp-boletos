@@ -863,7 +863,7 @@ export function editorLista(c, { semTab = false, ajuda = 'Só dá para remover o
   return `<button type="button" class="link-botao" data-acao="abrirLista" data-lista="${c.lista}"${semTab ? ' tabindex="-1"' : ''}>Editar lista</button>
     <div class="editor-lista" data-editor="${c.lista}" hidden>
       <div class="chips">${itens.map((v) => chipDaLista(c.lista, v)).join('')}</div>
-      <div class="acoes"><input data-lista-novo="${c.lista}" placeholder="Nome para incluir" style="max-width:240px"><button type="button" class="pequeno" data-acao="incluirNaLista" data-lista="${c.lista}">OK</button></div>
+      <div class="acoes"><input data-lista-novo="${c.lista}" placeholder="Nome para incluir" style="max-width:240px"><button type="button" class="pequeno" data-acao="incluirNaLista" data-lista="${c.lista}">OK</button><button type="button" class="secundario pequeno" data-acao="abrirLista" data-lista="${c.lista}">Fechar</button></div>
       <div class="ajuda">${ajuda}</div></div>`;
 }
 

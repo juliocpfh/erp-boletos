@@ -246,19 +246,23 @@ function painelCusto(i, voltar) {
   return `<div class="cartao" id="lancar"><div class="cabecalho"><h2>Conta paga por nós · ${esc(i.nome)}</h2>${link(voltar, 'Fechar')}</div>
     ${s.rotulo ? `<p>${etiqueta(s.rotulo, s.classe)}</p>` : '<p class="suave">Pelo contrato, o inquilino paga as contas: lance aqui só o que for nosso (ex.: débito antigo, troca de titular).</p>'}
     ${opera() ? `<form data-form="lancarCusto" class="grade-lancar"><input type="hidden" name="imovel" value="${i.id}">
-      <div><label>Conta<select name="tipo">${R.tiposDespesa(d()).map((t) => `<option>${esc(t)}</option>`).join('')}</select></label>${F.editorLista({ lista: 'contas', opcoes: R.tiposDespesa(d()) }, { semTab: true, ajuda: 'Inclua, troque o nome (✎) ou tire (×) uma conta. Tirar não apaga o que já foi lançado; trocar o nome muda também as já lançadas.' })}</div>
+      <div><label>Conta<select name="tipo" data-escolhe-reforma>${R.tiposDespesa(d()).map((t) => `<option>${esc(t)}</option>`).join('')}<option value="${R.REFORMA_NO_CUSTO}">Reforma / investimento</option></select></label>${F.editorLista({ lista: 'contas', opcoes: R.tiposDespesa(d()) }, { semTab: true, ajuda: 'Inclua, troque o nome (✎) ou tire (×) uma conta. Tirar não apaga o que já foi lançado; trocar o nome muda também as já lançadas.' })}</div>
       <label>Mês de referência<input type="month" name="competencia" value="${C.competenciaDe(hoje)}"></label>
       <label>Valor pago<input name="valor" data-dinheiro inputmode="decimal" placeholder="0,00"></label>
       <label>Vencimento<input type="date" name="vencimento"></label>
       <label>Pago em<input type="date" name="data_pagamento" data-copia-vencimento="vencimento" tabindex="-1" title="Copia o vencimento; clique para mudar se pagou em outro dia"></label>
-      <label>Observação<input name="observacoes" placeholder="opcional"></label>
+      <label>Observação<input name="observacoes" placeholder="opcional (reforma: o que foi feito)"></label>
+      <div class="alerta info" data-so-reforma hidden style="grid-column:1/-1;margin:0"><b>Custo de reforma / investimento:</b> vai para as Reformas do imóvel (abate do lucro, não das contas do mês). Escreva na observação o que foi feito (ex.: pintura da sala).
+        <label style="margin-top:6px">Nota fiscal ou recibo (opcional)<input type="file" name="nota_reforma" accept="${F.ACEITA_DOCUMENTOS}"></label>
+        <span class="suave">Fica na pasta "Reformas" do imóvel (caixa "Notas e recibos das reformas"), com a data e o que foi feito no nome.</span></div>
       <div><button>Lançar</button></div></form>` : ''}
     <div class="rolagem"><table class="responsiva compacta"><tr><th>Mês</th><th>Conta</th><th class="n">Valor</th><th>Vencimento</th><th>Pago em</th><th>Observação</th><th></th></tr>
       ${lista.map((x) => `<tr><td>${compBr(x.competencia)}</td><td>${esc(x.tipo)}</td><td class="n">${reais(x.valor)}</td><td>${x.vencimento ? dataBr(x.vencimento) : '<span class="suave">-</span>'}</td><td>${dataBr(x.data_pagamento)}</td><td>${esc(x.observacoes || '')}</td>
         <td class="n">${excluirDespesa(x)}</td></tr>`).join('')
       || '<tr><td colspan="7" class="suave">Nenhuma conta lançada.</td></tr>'}</table></div>
     ${maisAntigos(todas.length, lista.length, `#/contas/${i.id}?todos=1`)}
-    <p class="suave">Entra nos resultados pela data do pagamento. "Pago em" copia o vencimento (vencimento depois de hoje: hoje; sem vencimento: hoje): clique nele só quando pagou em outro dia. O Tab vai do vencimento direto para a observação. Vindo do extrato do banco, o custo já chega lançado (Financeiro → Visão geral → destino "Conta do imóvel"). <a href="#/contas/${i.id}">Lançar o mês inteiro de uma vez</a>.</p></div>`;
+    <p class="suave">Entra nos resultados pela data do pagamento. "Pago em" copia o vencimento (vencimento depois de hoje: hoje; sem vencimento: hoje): clique nele só quando pagou em outro dia. O Tab vai do vencimento direto para a observação. Vindo do extrato do banco, o custo já chega lançado (Financeiro → Visão geral → destino "Conta do imóvel"). <a href="#/contas/${i.id}">Lançar o mês inteiro de uma vez</a>.
+      "Reforma / investimento" (no fim da caixa Conta) vai para as reformas do imóvel, com a observação como "o que foi feito" e a data do "Pago em"; fornecedor e nota, em ${link(`#/imovel/${i.id}?ir=reformas`, 'Reformas do imóvel')}.</p></div>`;
 }
 
 /**
