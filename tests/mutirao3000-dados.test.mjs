@@ -379,3 +379,14 @@ test('16/12/2026: lista de contas padrão preenchida só no aparelho não faz a 
   // fora das listas continua conflito
   assert.equal(K.juntarSubchaves({ a: 1 }, { a: 2 }, {}), undefined);
 });
+
+test('16/12/2026: conflito antigo aberto na lista de opções não segura a conta nova (Diarista) e é fechado', () => {
+  const c = novoCofre();
+  c.importar({ formato: 'imoveis-v1', usuarios: [{ id: 1, login: DONO, papel: 'admin', ativo: true }], listas: { indices: ['IPCA'] } }, DONO);
+  // conflito aberto como o da 1ª inclusão, antes da correção
+  c.abrirConflito('campo', '_raiz', 0, 'listas', { indices: ['IPCA'] }, DONO, { indices: ['IPCA'], contas: ['Água', 'Arista'] }, DONO);
+  const r = c.aplicar({ id: 'dddddddd-1', ops: [{ op: 'raiz', campo: 'listas', antes: { indices: ['IPCA'] }, depois: { indices: ['IPCA'], contas: ['Água', 'Diarista'] } }] }, DONO);
+  assert.equal(r.conflitos.length, 0);
+  assert.deepEqual(c.tudo().listas.contas, ['Água', 'Diarista']);
+  assert.equal(c.q("SELECT id FROM conflitos WHERE resolvido_em IS NULL AND campo = 'listas'").length, 0, 'conflito antigo fechado');
+});

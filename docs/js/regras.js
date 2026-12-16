@@ -8755,9 +8755,10 @@ export function lancarDespesas(d, imovelId, competencia, linhas, usuario) {
   const novas = linhas.filter((l) => l.valor > 0 || (l.valor === 0 && obs(l)));
   if (!novas.length) throw new C.ErroUsuario('Informe o valor de pelo menos uma conta (0,00 com observação para registrar que não há conta).');
   // qualquer imóvel aceita conta nossa (ex.: troca de titular, débito antigo); contasPermitidas só orienta a tela e o fechamento
-  const daLista = tiposDespesa(d);
-  const ruim = novas.find((l) => !daLista.includes(l.tipo));
-  if (ruim) throw new C.ErroUsuario(`Conta desconhecida: ${ruim.tipo}.`);
+  // conta fora da lista (ex.: incluída num aparelho e ainda não chegada à nuvem, 16/12/2026) também é aceita: a lista só
+  // orienta a tela; só o nome em branco ou comprido demais é recusado
+  const ruim = novas.find((l) => !String(l.tipo || '').trim() || String(l.tipo).length > 60);
+  if (ruim) throw new C.ErroUsuario(`Escolha a conta${ruim.tipo ? ` (nome comprido demais: ${String(ruim.tipo).slice(0, 60)}…)` : ''}.`);
   const venc = novas.find((l) => l.vencimento && !/^\d{4}-\d{2}-\d{2}$/.test(l.vencimento));
   if (venc) throw new C.ErroUsuario(`${venc.tipo}: vencimento inválido.`);
   return novas.map((l) => inserir(d, 'despesas', { imovel_id: i.id, competencia, tipo: l.tipo, valor: l.valor, data_pagamento: l.data_pagamento || C.hojeIso(),
