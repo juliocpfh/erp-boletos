@@ -66,10 +66,7 @@ export function telaEscreverMensagem(q = {}) {
         <p class="suave">Ex.: "Olá, {nome}." vira "Olá, Ana." para a Ana e "Olá, Bruno." para o Bruno. Texto entre colchetes, como [data], é para você completar: a mensagem não sai com ele.</p></div>
       <p><label>Assunto do e-mail</label><input name="assunto" value="${esc(m.assunto || '')}" style="width:100%"></p>
       <p><label>Texto do e-mail</label><textarea name="texto" rows="12" style="width:100%">${esc(m.texto || '')}</textarea><span class="suave">Deixe em branco para mandar só pelo WhatsApp. O parágrafo que começa com "Atenção" sai em destaque.</span></p>
-      <div data-imagem-mensagem><p><label>Imagem no e-mail (opcional)</label><input type="file" accept=".jpg,.jpeg,.png,.webp" data-imagem-arquivo>
-        <input type="hidden" name="imagem" value="${esc(m.imagem || '')}"> <button type="button" class="secundario pequeno" data-imagem-tirar${m.imagem ? '' : ' hidden'}>Tirar a imagem</button>
-        <br><span class="suave">Ex.: um cartão de Natal. Vai dentro do e-mail, depois do texto, igual para todos. No WhatsApp não vai sozinha: anexe à mão na conversa.</span></p>
-        <p><img data-imagem-previa alt="Imagem do e-mail" src="${esc(m.imagem || '')}" style="max-width:240px;max-height:240px;border:1px solid var(--borda);border-radius:6px"${m.imagem ? '' : ' hidden'}></p></div>
+      ${caixaImagemEmail(m.imagem)}
       <p><label>Mensagem do WhatsApp</label><textarea name="whatsapp" rows="4" style="width:100%">${esc(m.whatsapp || '')}</textarea><span class="suave">Deixe em branco para mandar só por e-mail.</span></p>
       <div class="grade">
         <p><label>E-mail da empresa ({email_empresa})</label><input type="email" name="email_empresa" value="${esc(email)}"></p>
@@ -374,7 +371,37 @@ export const FORMULARIOS_MENSAGENS = {
 };
 
 /** Liga a tela "Nova mensagem": campos que entram no cursor, modelo, escolha das pessoas, prévia e "Salvar como modelo". */
+/**
+ * Caixa "Imagem no e-mail (opcional)" (Nova mensagem e Novo comunicado): campo escondido `imagem` com o data:… já reduzido.
+ * Ligada por `ligarImagemEmail`.
+ */
+export function caixaImagemEmail(imagem = '') {
+  return `<div data-imagem-mensagem><p><label>Imagem no e-mail (opcional)</label><input type="file" accept=".jpg,.jpeg,.png,.webp" data-imagem-arquivo>
+        <input type="hidden" name="imagem" value="${esc(imagem || '')}"> <button type="button" class="secundario pequeno" data-imagem-tirar${imagem ? '' : ' hidden'}>Tirar a imagem</button>
+        <br><span class="suave">Ex.: um cartão de Natal. Vai dentro do e-mail, depois do texto, igual para todos. No WhatsApp não vai sozinha: anexe à mão na conversa.</span></p>
+        <p><img data-imagem-previa alt="Imagem do e-mail" src="${esc(imagem || '')}" style="max-width:240px;max-height:240px;border:1px solid var(--borda);border-radius:6px"${imagem ? '' : ' hidden'}></p></div>
+`;
+}
+
+/** Liga as caixas de imagem do e-mail da tela: escolher reduz a imagem (`reduzirImagem`) e mostra; "Tirar a imagem" limpa. */
+export function ligarImagemEmail(raiz) {
+  for (const caixaImagem of raiz.querySelectorAll('[data-imagem-mensagem]')) {
+    const arq = caixaImagem.querySelector('[data-imagem-arquivo]');
+    const campo = caixaImagem.querySelector('[name=imagem]');
+    const previa = caixaImagem.querySelector('[data-imagem-previa]');
+    const tirar = caixaImagem.querySelector('[data-imagem-tirar]');
+    const mostrarImagem = (url) => { campo.value = url; previa.src = url; previa.hidden = !url; tirar.hidden = !url; };
+    arq.addEventListener('change', async () => {
+      const f = arq.files && arq.files[0];
+      if (!f) return;
+      try { mostrarImagem(await reduzirImagem(f)); } catch (e) { aviso(e.message, e instanceof C.ErroUsuario ? 'aviso' : 'erro'); } finally { arq.value = ''; }
+    });
+    tirar.addEventListener('click', () => mostrarImagem(''));
+  }
+}
+
 export function ligarMensagem(raiz) {
+  ligarImagemEmail(raiz);
   const form = raiz.querySelector('[data-mensagem-form]');
   if (!form) return;
   let alvo = form.querySelector('[name=texto]');
@@ -389,20 +416,6 @@ export function ligarMensagem(raiz) {
       alvo.setSelectionRange(pos, t.includes('…') ? pos + 1 : pos);
       alvo.dispatchEvent(new Event('input', { bubbles: true }));
     });
-  }
-  const caixaImagem = form.querySelector('[data-imagem-mensagem]');
-  if (caixaImagem) {
-    const arq = caixaImagem.querySelector('[data-imagem-arquivo]');
-    const campo = caixaImagem.querySelector('[name=imagem]');
-    const previa = caixaImagem.querySelector('[data-imagem-previa]');
-    const tirar = caixaImagem.querySelector('[data-imagem-tirar]');
-    const mostrarImagem = (url) => { campo.value = url; previa.src = url; previa.hidden = !url; tirar.hidden = !url; };
-    arq.addEventListener('change', async () => {
-      const f = arq.files && arq.files[0];
-      if (!f) return;
-      try { mostrarImagem(await reduzirImagem(f)); } catch (e) { aviso(e.message, e instanceof C.ErroUsuario ? 'aviso' : 'erro'); } finally { arq.value = ''; }
-    });
-    tirar.addEventListener('click', () => mostrarImagem(''));
   }
   const sel = form.querySelector('[data-modelo-mensagem]');
   const modelos = sel ? JSON.parse(sel.dataset.modelos || '[]') : [];

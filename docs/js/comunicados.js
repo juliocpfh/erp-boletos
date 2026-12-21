@@ -2,7 +2,7 @@
 // ativos), textos do e-mail (com a versão com a logo) e do WhatsApp, situação de cada pessoa e o que muda no cadastro quando
 // ela confirma os contatos. Puro (sem tela nem nuvem): a tela é telas/comunicacoes.js; o link público, nuvem/contatos-publico.mjs.
 //
-// Tabela `comunicados`: { id, modelo, titulo, assunto, texto, whatsapp, aviso, ciencia, prazo, email_empresa, telefone_empresa,
+// Tabela `comunicados`: { id, modelo, imagem (cartão no e-mail, data:…; opcional, 21/12/2026), titulo, assunto, texto, whatsapp, aviso, ciencia, prazo, email_empresa, telefone_empresa,
 //   criado_em, criado_por, destinos: [{ chave ('c<contrato>' | 'f<fiador>'), tipo, contrato_id, fiador_id, nome, url, link_em,
 //   email_em, whats_em, lembrete_em, aberto_em, confirmado_em, resposta, aplicado_em }] }.
 import * as C from './calculos.js';
@@ -41,7 +41,49 @@ Pelo contrato, as mensagens enviadas ao e-mail e ao telefone do cadastro valem c
 A conta e o Pix de pagamento não mudam. Nunca pedimos pagamento em outra conta. Na dúvida, ligue para {telefone_empresa} antes de pagar.`,
     ciencia: 'Li o aviso acima e concordo: o e-mail e o celular acima são os meus contatos; as mensagens enviadas a eles valem como recebidas; aviso se mudarem.',
   },
+  // Boas festas com os contatos novos (pedido do dono, 21/12/2026): uma mensagem só (Natal + cartão no e-mail + e-mail e
+  // WhatsApp novos + link para confirmar). O "telefone da empresa" aqui é o WhatsApp novo; o resto funciona como o de contatos.
+  natal: {
+    nome: 'Boas festas e novos contatos da empresa (e-mail e WhatsApp)',
+    rotulo_telefone: 'WhatsApp novo da empresa',
+    ajuda_telefone: 'Aparece como o WhatsApp novo e no aviso contra golpe: "na dúvida, fale conosco pelo …".',
+    titulo: 'Boas festas, novos contatos da administração e confirmação dos seus',
+    assunto: 'Boas festas e nossos novos contatos ({imovel_curto})',
+    texto: `Olá, {nome}.[se fiador] Você é fiador(a) da locação de {locatario} ({imovel_curto}).[fim]
+
+Desejamos a você e à sua família um feliz Natal e um ótimo ano novo! Obrigado pela confiança.
+
+Temos contatos novos. Salve na sua agenda:
+E-mail: {email_empresa} (boletos e avisos saem dele; olhe também o spam)
+WhatsApp: {telefone_empresa}
+
+Confirme que recebeu e confira os seus contatos até {prazo} (leva 2 minutos):
+
+{link}
+
+Se não confirmar, seguimos usando os contatos do cadastro, que valem como recebidos pelo contrato.
+
+Atenção: a conta e o Pix de pagamento não mudam. Nunca pedimos pagamento em outra conta. Na dúvida, fale conosco pelo {telefone_empresa}.
+
+{empresas}`,
+    whatsapp: `Olá, {nome}! A {empresas} deseja a você e à sua família um feliz Natal e um ótimo ano novo![se fiador] (Locação de {locatario}.)[fim]
+Nossos contatos novos: WhatsApp {telefone_empresa} e e-mail {email_empresa}. Salve na sua agenda e confirme que recebeu até {prazo}: {link}
+A conta e o Pix de pagamento não mudam.`,
+    lembrete: `Olá, {nome}! Falta confirmar que recebeu os nossos contatos novos (WhatsApp {telefone_empresa} e e-mail {email_empresa})[se fiador], locação de {locatario}[fim], até {prazo}: {link}
+A conta e o Pix de pagamento não mudam.`,
+    aviso: `Nossos contatos novos: e-mail {email_empresa} e WhatsApp {telefone_empresa}. Salve na sua agenda. Desconfie de mensagem de outro endereço ou número em nosso nome.
+
+Pelo contrato, as mensagens enviadas ao e-mail e ao telefone do cadastro valem como recebidas, e você deve nos avisar se eles mudarem. Confirme ou corrija abaixo.
+
+A conta e o Pix de pagamento não mudam. Nunca pedimos pagamento em outra conta. Na dúvida, fale conosco pelo {telefone_empresa} antes de pagar.`,
+    ciencia: 'Recebi os contatos novos da administração (e-mail {email_empresa} e WhatsApp {telefone_empresa}). Li o aviso acima e concordo: o e-mail e o celular acima são os meus contatos; as mensagens enviadas a eles valem como recebidas; aviso se mudarem.',
+  },
 };
+
+/** Tamanho máximo da imagem do e-mail já reduzida (texto data:…; o registro inteiro na nuvem vai até 1 MB). */
+export const MAX_IMAGEM_EMAIL = 600000;
+/** Imagem do e-mail aceita: data:image/png|jpeg;base64,… até MAX_IMAGEM_EMAIL. Ex.: cartão de Natal reduzido pela tela. */
+export const imagemValida = (url) => typeof url === 'string' && url.length <= MAX_IMAGEM_EMAIL && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(url);
 
 /** Telefone para mostrar. Ex.: "41999990000" → "(41) 99999-0000". */
 export function telefoneBr(t) {
@@ -267,10 +309,12 @@ export function juntarRespostas(db, comId, links, usuario) {
 }
 
 /** Novo comunicado a partir de um modelo, com todos os destinatários de hoje. */
-export function novoComunicado(d, modelo, { prazo, email_empresa, telefone_empresa }, hoje = C.hojeIso()) {
+export function novoComunicado(d, modelo, { prazo, email_empresa, telefone_empresa, imagem = '' }, hoje = C.hojeIso()) {
   const m = MODELOS[modelo];
   if (!m) throw new C.ErroUsuario('Modelo de comunicado não encontrado.');
+  if (imagem && !imagemValida(imagem)) throw new C.ErroUsuario('A imagem do e-mail não pôde ser usada (só JPG ou PNG, reduzida pela tela). Escolha a imagem de novo.');
   return {
+    ...(imagem ? { imagem } : {}),
     modelo, titulo: m.titulo, assunto: m.assunto, texto: m.texto, whatsapp: m.whatsapp, lembrete: m.lembrete, aviso: m.aviso, ciencia: m.ciencia,
     prazo, email_empresa, telefone_empresa, criado_em: new Date().toISOString(),
     destinos: destinatarios(d, hoje).map((p) => ({ chave: p.chave, tipo: p.tipo, contrato_id: p.contrato_id, fiador_id: p.fiador_id, nome: p.nome })),

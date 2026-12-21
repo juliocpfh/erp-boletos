@@ -174,10 +174,8 @@ export const faltando = (texto) => [...new Set([...String(texto || '').matchAll(
  * Nova mensagem para as pessoas escolhidas (`chaves`, de `pessoas`). Sem nome nos destinos (vem do cadastro). Ex.:
  * chaves ['c12', 'f5'] → destinos [{ chave: 'c12', tipo: 'inquilino', contrato_id: 12 }, { chave: 'f5', tipo: 'fiador', … }].
  */
-/** Tamanho máximo da imagem do e-mail já reduzida (texto data:…; o registro inteiro na nuvem vai até 1 MB). */
-export const MAX_IMAGEM_EMAIL = 600000;
-/** Imagem do e-mail aceita: data:image/png|jpeg;base64,… até MAX_IMAGEM_EMAIL. Ex.: cartão de Natal reduzido pela tela. */
-export const imagemValida = (url) => typeof url === 'string' && url.length <= MAX_IMAGEM_EMAIL && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(url);
+// a imagem do e-mail é a mesma do comunicado (21/12/2026): as duas ficam em comunicados.js
+export const { MAX_IMAGEM_EMAIL, imagemValida } = CM;
 
 export function novaMensagem(d, { titulo, assunto, texto, whatsapp, email_empresa, telefone_empresa, chaves, imagem = '' }, hoje = C.hojeIso()) {
   const escolhidas = new Set(chaves || []);

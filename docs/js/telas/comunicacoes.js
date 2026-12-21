@@ -15,7 +15,7 @@ import * as R from '../regras.js';
 import { botao, buscar, d, etiqueta, link, naoEncontrado, opera } from './comum.js';
 import { avisoForaDoHorario, linkWhatsapp, perguntarQuando } from './horario.js';
 import { quandoBr } from '../agendados.js';
-import { cartoesMensagens, cartoesModelosMensagem, telaEscreverMensagem, telaMensagem } from './mensagens.js';
+import { caixaImagemEmail, cartoesMensagens, cartoesModelosMensagem, telaEscreverMensagem, telaMensagem } from './mensagens.js';
 
 const SO_CONSULTA = 'Seu usuário só consulta: não pode enviar comunicados.';
 const SO_NUVEM = 'O comunicado com link só funciona no sistema pela internet (nuvem).';
@@ -98,7 +98,7 @@ export async function logoReduzida() {
   logoGuardada = { origem, url };
   return url;
 }
-const imagemDaLogo = (url) => { const m = /^data:(image\/(?:png|jpeg));base64,(.+)$/.exec(url || ''); return m ? [{ cid: 'logo', tipo: m[1], base64: m[2] }] : []; };
+const imagemDaLogo = (url, cid = 'logo') => { const m = /^data:(image\/(?:png|jpeg));base64,(.+)$/.exec(url || ''); return m ? [{ cid, tipo: m[1], base64: m[2] }] : []; };
 
 // ---------------------------------------------------------------------------
 // Telas
@@ -145,7 +145,7 @@ function telaNovoComunicado(q, editarId = null) {
   if (editarId && !editado) return naoEncontrado('Comunicado não encontrado', '#/comunicacoes', 'Ver as comunicações');
   if (editado && !nadaEnviado(editado)) return `${voltar}<h1>${esc(editado.titulo)}</h1><div class="alerta aviso">Este comunicado já foi enviado (ou alguém já abriu o link): não dá mais para mudar. Crie um novo, se precisar.</div>`;
   const chave = editado ? editado.modelo : CM.MODELOS[q.tema] ? q.tema : 'contatos';
-  const m = { ...(CM.MODELOS[chave] || CM.MODELOS.contatos), ...(editado ? Object.fromEntries(['titulo', 'assunto', 'texto', 'whatsapp', 'lembrete', 'aviso', 'ciencia'].map((k) => [k, editado[k] || ''])) : {}) };
+  const m = { ...(CM.MODELOS[chave] || CM.MODELOS.contatos), ...(editado ? Object.fromEntries(['titulo', 'assunto', 'texto', 'whatsapp', 'lembrete', 'aviso', 'ciencia', 'imagem'].map((k) => [k, editado[k] || ''])) : {}) };
   const pessoas = editado ? editado.destinos : CM.destinatarios(d());
   if (!pessoas.length) return `${voltar}<h1>Novo comunicado a todos</h1><div class="alerta aviso">Não há inquilino com contrato ativo hoje: o comunicado não teria para quem ir.</div>`;
   const prazo = editado ? editado.prazo : C.somarDias(C.inicioDoPrazoAgora(), DIAS_PRAZO); // ex.: 18/11 às 10h → 28/11; às 21h → 29/11 (regra fim_expediente_hora)
@@ -165,8 +165,9 @@ function telaNovoComunicado(q, editarId = null) {
       <div class="grade">
         <p><label>Prazo para confirmar</label><input type="date" name="prazo" value="${esc(prazo)}" required></p>
         <p><label>E-mail da empresa (o novo)</label><input type="email" name="email_empresa" value="${esc(email)}" required></p>
-        <p><label>Telefone da empresa para dúvidas</label><input type="tel" name="telefone_empresa" value="${esc(telefone)}" placeholder="(41) 0000-0000" required><span class="suave">O mesmo para as duas empresas. Aparece no aviso contra golpe: "na dúvida, ligue para …".</span></p>
+        <p><label>${esc(m.rotulo_telefone || 'Telefone da empresa para dúvidas')}</label><input type="tel" name="telefone_empresa" value="${esc(telefone)}" placeholder="(41) 0000-0000" required><span class="suave">O mesmo para as duas empresas. ${esc(m.ajuda_telefone || 'Aparece no aviso contra golpe: "na dúvida, ligue para …".')}</span></p>
       </div>
+      ${caixaImagemEmail(m.imagem)}
       <details><summary>Textos (pode mudar antes de criar)</summary>
         <p class="suave">Campos que o sistema preenche: {nome}, {imovel}, {imovel_curto}, {locatario}, {prazo}, {link}, {email_empresa}, {telefone_empresa}, {empresas}; [se fiador]…[senão]…[fim] muda o texto do fiador.</p>
         <p><label>Título (aparece na página)</label><input name="titulo" value="${esc(m.titulo)}" style="width:100%"></p>
@@ -222,11 +223,12 @@ async function telaComunicado(id) {
     <div class="cabecalho"><h1>${esc(com.titulo)}</h1>${etiqueta(`prazo ${dataBr(com.prazo)}`, com.prazo < C.hojeIso() ? 'neutra' : 'aviso')}</div>
     ${!E.nuvem ? `<div class="alerta aviso">${SO_NUVEM}</div>` : ''}${erroNuvem ? `<div class="alerta aviso">Situação de agora não veio da nuvem: ${esc(erroNuvem)}</div>` : ''}
     ${gmailDesligado ? `<div class="alerta perigo"><b>O envio pelo Gmail está desligado.</b> Para confirmar, a pessoa recebe um código por e-mail: sem o Gmail ligado ninguém consegue confirmar, nem quem recebeu o link pelo WhatsApp. Ligue em Sistema → Comunicação E-mail → Conectar o Gmail.</div>` : ''}
-    ${opera() && E.nuvem && nadaEnviado(com) ? `<p class="acoes">${link(`#/comunicacoes?ver=editar&id=${com.id}`, 'Corrigir prazo, telefone e textos', 'botao secundario pequeno')} ${botao('excluirComunicado', 'Excluir comunicado', { id: com.id }, 'perigo pequeno', `Excluir o comunicado "${com.titulo}"? Nada foi enviado ainda.`)}</p>` : ''}
+    ${opera() && E.nuvem && nadaEnviado(com) ? `<p class="acoes">${link(`#/comunicacoes?ver=editar&id=${com.id}`, 'Corrigir prazo, telefone, imagem e textos', 'botao secundario pequeno')} ${botao('excluirComunicado', 'Excluir comunicado', { id: com.id }, 'perigo pequeno', `Excluir o comunicado "${com.titulo}"? Nada foi enviado ainda.`)}</p>` : ''}
     <div class="cartao"><div class="numeros-cartao">${quadro('Confirmaram', r.confirmaram, 'ok')}${quadro('Abriram', r.abriram)}${quadro('Não abriram', r.naoAbriram, r.naoAbriram ? 'perigo' : '')}${quadro('Não enviados', r.naoEnviados)}${quadro('Mudaram o contato', r.mudaram)}</div>
       ${opera() ? `<p class="acoes">${botao('emailTodosComunicado', '✉ Enviar e-mail a todos', { id: com.id }, 'pequeno')} ${botao('whatsTodosComunicado', 'WhatsApp a todos', { id: com.id })}
         ${pendentes && com.destinos.some((x) => !x.confirmado_em && (x.email_em || x.whats_em)) ? botao('lembrarComunicado', 'Lembrar quem falta', { id: com.id }) : ''} ${botao('previaComunicado', 'Ver como o inquilino vê', { id: com.id })} ${botao('atualizarComunicado', 'Atualizar situação', { id: com.id })}</p>` : ''}
-      <p class="suave">"Enviar e-mail a todos" manda só para quem ainda não recebeu por e-mail. O WhatsApp abre a conversa de cada pessoa com a mensagem copiada: é só colar e enviar. Quem confirma tem o e-mail e o celular atualizados no cadastro (o anterior fica no Histórico).</p></div>
+      <p class="suave">"Enviar e-mail a todos" manda só para quem ainda não recebeu por e-mail. O WhatsApp abre a conversa de cada pessoa com a mensagem copiada: é só colar e enviar. Quem confirma tem o e-mail e o celular atualizados no cadastro (o anterior fica no Histórico).</p>
+      ${CM.imagemValida(com.imagem) ? `<p data-imagem-do-comunicado><span class="suave">Imagem no e-mail (no WhatsApp, anexe à mão na conversa):</span><br><img src="${esc(com.imagem)}" alt="Imagem do e-mail" style="max-width:200px;max-height:200px;border:1px solid var(--borda);border-radius:6px"></p>` : ''}</div>
     <div class="cartao rolagem"><table><tr><th>Pessoa</th><th>Imóvel</th><th>Contatos no cadastro</th><th>Situação</th><th>Enviado</th><th></th></tr>${ordem.map(linha).join('')}</table></div>`;
 }
 
@@ -298,8 +300,10 @@ async function emailDe(com, x, { lembrete = false } = {}) {
   const logo = await logoReduzida();
   const texto = lembrete ? `${CM.preencher(com.lembrete, dados)}\n\n${CM.preencher('Atenciosamente,\n{empresas}', dados)}` : CM.preencher(com.texto, dados);
   const assunto = `${lembrete ? 'Lembrete: ' : ''}${CM.preencher(com.assunto, dados)}`;
-  const html = CM.htmlDoEmail(lembrete ? texto.replace(url, `\n\n${url}\n\n`) : texto, { empresas: e.nomes, cnpjs: e.cnpjs, cidade: e.cidade, link: url, logo: !!logo });
-  return { para: p.email, assunto, texto, html, imagens: imagemDaLogo(logo) };
+  // o cartão (imagem do comunicado) vai só no e-mail do comunicado, não no lembrete
+  const imagem = !lembrete && CM.imagemValida(com.imagem) ? com.imagem : '';
+  const html = CM.htmlDoEmail(lembrete ? texto.replace(url, `\n\n${url}\n\n`) : texto, { empresas: e.nomes, cnpjs: e.cnpjs, cidade: e.cidade, link: url, logo: !!logo, imagem: !!imagem });
+  return { para: p.email, assunto, texto, html, imagens: [...imagemDaLogo(logo), ...imagemDaLogo(imagem, 'imagem')] };
 }
 
 async function enviarEmails(com, alvos, { lembrete = false } = {}) {
@@ -503,12 +507,13 @@ export const ACOES_COMUNICACOES = {
     const dados = CM.camposDe(d(), com, p, exemplo);
     const e = CM.empresasDoTopo(d());
     const logo = await logoReduzida();
-    const html = CM.htmlDoEmail(CM.preencher(com.texto, dados), { empresas: e.nomes, cnpjs: e.cnpjs, cidade: e.cidade, link: exemplo, logo: !!logo }).replace('cid:logo', logo);
+    const imagem = CM.imagemValida(com.imagem) ? com.imagem : '';
+    const html = CM.htmlDoEmail(CM.preencher(com.texto, dados), { empresas: e.nomes, cnpjs: e.cnpjs, cidade: e.cidade, link: exemplo, logo: !!logo, imagem: !!imagem }).replace('cid:logo', logo).replace('cid:imagem', imagem);
     const ctx = CM.contextoDoLink(d(), com, p, logo);
     await janela({
       titulo: `Prévia (com os dados de ${x.nome})`, sim: 'Fechar', nao: null,
       html: `<p><b>Assunto:</b> ${esc(CM.preencher(com.assunto, dados))}</p>
-        <iframe sandbox title="Prévia do e-mail" style="width:100%;height:420px;border:1px solid var(--borda);border-radius:8px;background:#fff" srcdoc="${esc(html)}"></iframe>
+        <div data-previa-email style="max-height:420px;overflow:auto;border:1px solid var(--borda);border-radius:8px;background:#fff">${html.replace(/^[\s\S]*?<body[^>]*>/, '').replace(/<\/body>[\s\S]*$/, '')}</div>
         <h3>WhatsApp</h3><pre class="texto-modelo">${esc(CM.preencher(com.whatsapp, dados))}</pre>
         <h3>Página do link</h3><div class="cartao" style="margin:0">${logo ? `<p style="text-align:center"><img src="${esc(logo)}" alt="Logo" style="max-height:70px"></p>` : ''}
           <p style="text-align:center"><b>${esc(ctx.empresas.join(' e '))}</b><br><span class="suave">CNPJ ${esc(ctx.cnpjs.join(' · '))}${ctx.cidade ? ` · ${esc(ctx.cidade)}` : ''}</span></p>
@@ -530,6 +535,8 @@ export const FORMULARIOS_COMUNICACOES = {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new C.ErroUsuario('Confira o e-mail da empresa.');
     const tel = String(f.get('telefone_empresa') || '').trim();
     if (String(tel).replace(/\D/g, '').length < 10) throw new C.ErroUsuario('Informe o telefone da empresa com DDD.');
+    const imagem = String(f.get('imagem') || '');
+    if (imagem && !CM.imagemValida(imagem)) throw new C.ErroUsuario('A imagem do e-mail não pôde ser usada (só JPG ou PNG, reduzida pela tela). Escolha a imagem de novo.');
     const editarId = Number(f.get('id') || 0);
     if (editarId) {
       // correção enquanto nada foi enviado: prazo, telefone, e-mail e textos; os links já gerados saem (são feitos de novo no envio)
@@ -540,14 +547,14 @@ export const FORMULARIOS_COMUNICACOES = {
       for (const x of antes.destinos.filter((y) => y.url)) await pedir('encerrar', { method: 'POST', body: JSON.stringify({ comunicado_id: antes.id, destino: x.chave }) }).catch(() => {});
       await alterar((db) => {
         const c = R.buscar(db, 'comunicados', editarId);
-        R.atualizar(db, 'comunicados', c.id, { ...textos, prazo, email_empresa: email, telefone_empresa: CM.telefoneBr(tel), destinos: c.destinos.map(({ url, link_em, ...y }) => y) }, login(), `Comunicado "${textos.titulo}" corrigido antes do envio`); // eslint-disable-line no-unused-vars
+        R.atualizar(db, 'comunicados', c.id, { ...textos, imagem, prazo, email_empresa: email, telefone_empresa: CM.telefoneBr(tel), destinos: c.destinos.map(({ url, link_em, ...y }) => y) }, login(), `Comunicado "${textos.titulo}" corrigido antes do envio`); // eslint-disable-line no-unused-vars
       });
       guardadas.delete(editarId);
       aviso('Comunicado corrigido. Confira a prévia e envie.');
       ir(`#/comunicacoes?id=${editarId}`);
       return;
     }
-    const base = CM.novoComunicado(d(), String(f.get('modelo') || 'contatos'), { prazo, email_empresa: email, telefone_empresa: CM.telefoneBr(tel) });
+    const base = CM.novoComunicado(d(), String(f.get('modelo') || 'contatos'), { prazo, email_empresa: email, telefone_empresa: CM.telefoneBr(tel), imagem });
     if (!base.destinos.length) throw new C.ErroUsuario('Não há inquilino com contrato ativo hoje.');
     for (const k of ['titulo', 'assunto', 'texto', 'whatsapp', 'lembrete', 'aviso', 'ciencia']) { const v = String(f.get(k) || '').trim(); if (v) base[k] = v; }
     const com = await alterar((db) => R.inserir(db, 'comunicados', { ...base, criado_por: login() }, login(), `Comunicado "${base.titulo}" para ${base.destinos.length} pessoa(s)`));
