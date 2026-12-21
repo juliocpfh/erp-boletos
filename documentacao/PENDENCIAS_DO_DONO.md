@@ -2,10 +2,10 @@
 
 ## ONDE PARAMOS (21/12/2026)
 
-**PR "CBS 10,4% e imagem no e-mail"** (branch `claude/cbs-10-4`): Financeiro → Impostos com a CBS/IBS (3,15%) desde 01/2027, regra da CBS em 10,4% (Resolução do Senado 61/2026) e "Imagem no e-mail" na Nova mensagem. Pesquisa de 11/12 e 21/12 em `CBS_2027.md` (seção 0).
+**#489 na `main`** (CBS 10,4% desde 01/2027 e imagem no e-mail das mensagens). **PR "Boas festas com os contatos novos"** (branch `claude/natal-contatos`): comunicado novo com o Natal, o cartão no e-mail, o e-mail e o WhatsApp novos e o link para confirmar que recebeu.
 
 **O que espera o dono:**
-- [ ] **Aceitar a PR** e, depois de o site atualizar, **mandar a mensagem de Natal**: Inquilinos → Comunicações → Nova mensagem → modelo "Boas festas" → "Imagem no e-mail" (escolher o cartão) → Todos os inquilinos → Ver como fica → Continuar para o envio → "✉ Enviar e-mail a todos" e "WhatsApp a todos" (no WhatsApp, anexar o cartão à mão em cada conversa).
+- [ ] **Aceitar a PR** e, depois de o site atualizar, **mandar o comunicado**: Inquilinos → Comunicações → Modelos → "Boas festas e novos contatos da empresa (e-mail e WhatsApp)" → Usar este modelo → prazo, e-mail novo, WhatsApp novo, cartão em "Imagem no e-mail" → Criar → "Ver como o inquilino vê" → "✉ Enviar e-mail a todos" e "WhatsApp a todos" (no WhatsApp, anexar o cartão à mão). Depois, "Lembrar quem falta".
 - [ ] **Certificado digital da ANK vence em 02/01/2027:** renovar já (sem ele, nenhuma NFS-e em janeiro). Pôr o da JCK no programa do PC.
 - [ ] **Contador (a conversa de 16/12 não aconteceu):** quando emitir a NFS-e (mês do aluguel ou dia do pagamento); IPTU e condomínio entram na nota?; aluguel "+ CBS" ou com o imposto dentro; de quem é o imóvel dos 3 sobrados; a tese dos 90 dias da CBS (cobrança só a partir de março); guia da CBS (Ato Conjunto RFB/CGIBS 15/2026); a lista de `NFSE_NACIONAL.md`.
 - [ ] **Ligar a NFS-e nacional:** Empresas → Nota fiscal nacional; 2 ou 3 notas no teste do governo; depois, notas de verdade (regra `nfse_nacional`).

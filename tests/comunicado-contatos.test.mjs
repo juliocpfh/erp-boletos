@@ -247,3 +247,18 @@ test('pacote 100mil (68): e-mail trocado pelo link avisa o e-mail antigo; a troc
   assert.ok(trocas[0].aviso_antigo_em);
   assert.deepEqual(CM.trocasDeContatoPeloLink(d, 12, '2027-03-08'), [], 'depois de 90 dias some');
 });
+
+test('comunicado de boas festas: modelo com WhatsApp novo e cartão no e-mail (21/12/2026)', () => {
+  const m = CM.MODELOS.natal;
+  assert.ok(m && /feliz Natal/.test(m.texto) && /\{telefone_empresa\}/.test(m.texto) && /\{link\}/.test(m.texto));
+  assert.ok(/\{email_empresa\}/.test(m.ciencia) && /\{telefone_empresa\}/.test(m.ciencia));
+  const d = { contratos: [], imoveis: [], fiadores: [], emitentes: [] };
+  const png = 'data:image/jpeg;base64,AAAA';
+  const com = CM.novoComunicado(d, 'natal', { prazo: '2027-01-08', email_empresa: 'a@exemplo.com.br', telefone_empresa: '(41) 99999-0000', imagem: png }, '2026-12-21');
+  assert.equal(com.imagem, png);
+  assert.equal(com.modelo, 'natal');
+  assert.equal(CM.novoComunicado(d, 'natal', { prazo: '2027-01-08', email_empresa: 'a@exemplo.com.br', telefone_empresa: '(41) 99999-0000' }, '2026-12-21').imagem, undefined);
+  assert.throws(() => CM.novoComunicado(d, 'natal', { prazo: '2027-01-08', email_empresa: 'a@exemplo.com.br', telefone_empresa: '1', imagem: 'data:text/html;base64,AAAA' }, '2026-12-21'), /imagem/);
+  const html = CM.htmlDoEmail('Olá.', { imagem: true });
+  assert.ok(html.includes('cid:imagem'));
+});
