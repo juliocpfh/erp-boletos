@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-O2N1YkyMGVbaXxEFgAns96c+a6Sl2hTKxF/m4Q3Vqok=' 'sha256-sGx/h8DbMyvEk0q/eFzBcWTgqX4IAfR6GvfpVkfXFgc='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-O2N1YkyMGVbaXxEFgAns96c+a6Sl2hTKxF/m4Q3Vqok=' 'sha256-HK4NSY0kwsBr3uJ5/Cd5lZrE76G9rL/347vOJZL5Ndw='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="referrer" content="no-referrer">
-<meta name="fontes" content="e955c7bb85bc48bd">
+<meta name="fontes" content="8979c79d148c30d2">
 <title>Administração de Imóveis</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>">
 <style>:root {
@@ -30161,6 +30161,34 @@ Confirma o envio?`, { titulo: "Enviar os e-mails da régua", sim: `${agendar ? "
   });
 
   // docs/js/comunicados.js
+  var comunicados_exports = {};
+  __export(comunicados_exports, {
+    DIAS_AVISO_TROCA: () => DIAS_AVISO_TROCA,
+    MAX_IMAGEM_EMAIL: () => MAX_IMAGEM_EMAIL,
+    MODELOS: () => MODELOS,
+    PAPEIS: () => PAPEIS2,
+    camposDe: () => camposDe,
+    contextoDoLink: () => contextoDoLink,
+    destinatarios: () => destinatarios,
+    destinoAtivo: () => destinoAtivo,
+    empresasDoTopo: () => empresasDoTopo,
+    enderecoDoImovel: () => enderecoDoImovel,
+    filaDoEnvio: () => filaDoEnvio,
+    htmlDoEmail: () => htmlDoEmail,
+    imagemValida: () => imagemValida,
+    juntarRespostas: () => juntarRespostas,
+    linkDoCanal: () => linkDoCanal,
+    mesmaPessoaEmOutrosContratos: () => mesmaPessoaEmOutrosContratos,
+    mudancaNoCadastro: () => mudancaNoCadastro,
+    novoComunicado: () => novoComunicado,
+    pessoaDoDestino: () => pessoaDoDestino,
+    preencher: () => preencher,
+    resumo: () => resumo3,
+    situacaoDe: () => situacaoDe,
+    telefoneBr: () => telefoneBr,
+    telefoneWhats: () => telefoneWhats,
+    trocasDeContatoPeloLink: () => trocasDeContatoPeloLink
+  });
   function telefoneBr(t) {
     const n = String(t || "").replace(/\D/g, "").replace(/^55(?=\d{10,11}$)/, "");
     if (n.length === 11) return `(${n.slice(0, 2)}) ${n.slice(2, 7)}-${n.slice(7)}`;
@@ -30352,10 +30380,12 @@ Confirma o envio?`, { titulo: "Enviar os e-mails da régua", sim: `${agendar ? "
     if (JSON.stringify(destinos) !== JSON.stringify(com.destinos)) atualizar(db, "comunicados", com.id, { destinos }, usuario, `Comunicado "${com.titulo}": respostas atualizadas`);
     return mudaram;
   }
-  function novoComunicado(d2, modelo, { prazo, email_empresa, telefone_empresa }, hoje3 = hojeIso()) {
+  function novoComunicado(d2, modelo, { prazo, email_empresa, telefone_empresa, imagem = "" }, hoje3 = hojeIso()) {
     const m = MODELOS[modelo];
     if (!m) throw new ErroUsuario("Modelo de comunicado não encontrado.");
+    if (imagem && !imagemValida(imagem)) throw new ErroUsuario("A imagem do e-mail não pôde ser usada (só JPG ou PNG, reduzida pela tela). Escolha a imagem de novo.");
     return {
+      ...imagem ? { imagem } : {},
       modelo,
       titulo: m.titulo,
       assunto: m.assunto,
@@ -30435,7 +30465,7 @@ Confirma o envio?`, { titulo: "Enviar os e-mails da régua", sim: `${agendar ? "
     }
     return out.sort((a, b) => String(b.em).localeCompare(String(a.em)));
   }
-  var MODELOS, PAPEIS2, preencher, soNumeros2, escH, DIAS_AVISO_TROCA;
+  var MODELOS, MAX_IMAGEM_EMAIL, imagemValida, PAPEIS2, preencher, soNumeros2, escH, DIAS_AVISO_TROCA;
   var init_comunicados = __esm({
     "docs/js/comunicados.js"() {
       init_calculos();
@@ -30471,8 +30501,47 @@ Pelo contrato, as mensagens enviadas ao e-mail e ao telefone do cadastro valem c
 
 A conta e o Pix de pagamento não mudam. Nunca pedimos pagamento em outra conta. Na dúvida, ligue para {telefone_empresa} antes de pagar.`,
           ciencia: "Li o aviso acima e concordo: o e-mail e o celular acima são os meus contatos; as mensagens enviadas a eles valem como recebidas; aviso se mudarem."
+        },
+        // Boas festas com os contatos novos (pedido do dono, 21/12/2026): uma mensagem só (Natal + cartão no e-mail + e-mail e
+        // WhatsApp novos + link para confirmar). O "telefone da empresa" aqui é o WhatsApp novo; o resto funciona como o de contatos.
+        natal: {
+          nome: "Boas festas e novos contatos da empresa (e-mail e WhatsApp)",
+          rotulo_telefone: "WhatsApp novo da empresa",
+          ajuda_telefone: 'Aparece como o WhatsApp novo e no aviso contra golpe: "na dúvida, fale conosco pelo …".',
+          titulo: "Boas festas, novos contatos da administração e confirmação dos seus",
+          assunto: "Boas festas e nossos novos contatos ({imovel_curto})",
+          texto: `Olá, {nome}.[se fiador] Você é fiador(a) da locação de {locatario} ({imovel_curto}).[fim]
+
+Desejamos a você e à sua família um feliz Natal e um ótimo ano novo! Obrigado pela confiança.
+
+Temos contatos novos. Salve na sua agenda:
+E-mail: {email_empresa} (boletos e avisos saem dele; olhe também o spam)
+WhatsApp: {telefone_empresa}
+
+Confirme que recebeu e confira os seus contatos até {prazo} (leva 2 minutos):
+
+{link}
+
+Se não confirmar, seguimos usando os contatos do cadastro, que valem como recebidos pelo contrato.
+
+Atenção: a conta e o Pix de pagamento não mudam. Nunca pedimos pagamento em outra conta. Na dúvida, fale conosco pelo {telefone_empresa}.
+
+{empresas}`,
+          whatsapp: `Olá, {nome}! A {empresas} deseja a você e à sua família um feliz Natal e um ótimo ano novo![se fiador] (Locação de {locatario}.)[fim]
+Nossos contatos novos: WhatsApp {telefone_empresa} e e-mail {email_empresa}. Salve na sua agenda e confirme que recebeu até {prazo}: {link}
+A conta e o Pix de pagamento não mudam.`,
+          lembrete: `Olá, {nome}! Falta confirmar que recebeu os nossos contatos novos (WhatsApp {telefone_empresa} e e-mail {email_empresa})[se fiador], locação de {locatario}[fim], até {prazo}: {link}
+A conta e o Pix de pagamento não mudam.`,
+          aviso: `Nossos contatos novos: e-mail {email_empresa} e WhatsApp {telefone_empresa}. Salve na sua agenda. Desconfie de mensagem de outro endereço ou número em nosso nome.
+
+Pelo contrato, as mensagens enviadas ao e-mail e ao telefone do cadastro valem como recebidas, e você deve nos avisar se eles mudarem. Confirme ou corrija abaixo.
+
+A conta e o Pix de pagamento não mudam. Nunca pedimos pagamento em outra conta. Na dúvida, fale conosco pelo {telefone_empresa} antes de pagar.`,
+          ciencia: "Recebi os contatos novos da administração (e-mail {email_empresa} e WhatsApp {telefone_empresa}). Li o aviso acima e concordo: o e-mail e o celular acima são os meus contatos; as mensagens enviadas a eles valem como recebidas; aviso se mudarem."
         }
       };
+      MAX_IMAGEM_EMAIL = 6e5;
+      imagemValida = (url) => typeof url === "string" && url.length <= MAX_IMAGEM_EMAIL && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(url);
       PAPEIS2 = { fiador: "fiador", solidario: "inquilino solidário", representante: "representante da empresa" };
       preencher = (texto3, dados) => preencherEmail(texto3, dados);
       soNumeros2 = (v) => String(v || "").replace(/\D/g, "");
@@ -30661,7 +30730,7 @@ A conta e o Pix de pagamento não mudam. Nunca pedimos pagamento em outra conta.
     if (!destinos.length) throw new ErroUsuario("Escolha pelo menos uma pessoa para receber a mensagem.");
     if (!String(texto3 || "").trim() && !String(whatsapp || "").trim()) throw new ErroUsuario("Escreva o texto do e-mail ou a mensagem do WhatsApp.");
     if (String(texto3 || "").trim() && !String(assunto || "").trim()) throw new ErroUsuario("Escreva o assunto do e-mail.");
-    if (imagem && !imagemValida(imagem)) throw new ErroUsuario("A imagem do e-mail não pôde ser usada (só JPG ou PNG, reduzida pela tela). Escolha a imagem de novo.");
+    if (imagem && !imagemValida2(imagem)) throw new ErroUsuario("A imagem do e-mail não pôde ser usada (só JPG ou PNG, reduzida pela tela). Escolha a imagem de novo.");
     if (imagem && !String(texto3 || "").trim()) throw new ErroUsuario("A imagem vai dentro do e-mail: escreva também o texto do e-mail (no WhatsApp, anexe a imagem à mão na conversa).");
     for (const t of [assunto, texto3, whatsapp]) {
       const x = camposDesconhecidos(t);
@@ -30729,7 +30798,7 @@ ${whatsapp || ""}`;
     }) }, usuario, `Mensagem "${m.titulo}": ${campo2 === "email_em" ? "e-mail" : "WhatsApp"} enviado`);
     return true;
   }
-  var CAMPOS3, CONDICOES2, FECHO2, MODELOS2, DA_MENSAGEM, nomeDoCampo, pessoas, pessoaDoDestino2, preencher2, faltando, MAX_IMAGEM_EMAIL, imagemValida;
+  var CAMPOS3, CONDICOES2, FECHO2, MODELOS2, DA_MENSAGEM, nomeDoCampo, pessoas, pessoaDoDestino2, preencher2, faltando, MAX_IMAGEM_EMAIL2, imagemValida2;
   var init_mensagens = __esm({
     "docs/js/mensagens.js"() {
       init_calculos();
@@ -30819,8 +30888,7 @@ ${FECHO2}`,
       pessoaDoDestino2 = (d2, x) => pessoaDoDestino(d2, x);
       preencher2 = (texto3, dados) => preencherEmail(texto3, dados);
       faltando = (texto3) => [...new Set([...String(texto3 || "").matchAll(/\[preencher: ([a-z_]+)\]/g)].map((m) => m[1]))];
-      MAX_IMAGEM_EMAIL = 6e5;
-      imagemValida = (url) => typeof url === "string" && url.length <= MAX_IMAGEM_EMAIL && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(url);
+      ({ MAX_IMAGEM_EMAIL: MAX_IMAGEM_EMAIL2, imagemValida: imagemValida2 } = comunicados_exports);
     }
   });
 
@@ -30871,10 +30939,7 @@ ${FECHO2}`,
         <p class="suave">Ex.: "Olá, {nome}." vira "Olá, Ana." para a Ana e "Olá, Bruno." para o Bruno. Texto entre colchetes, como [data], é para você completar: a mensagem não sai com ele.</p></div>
       <p><label>Assunto do e-mail</label><input name="assunto" value="${esc(m.assunto || "")}" style="width:100%"></p>
       <p><label>Texto do e-mail</label><textarea name="texto" rows="12" style="width:100%">${esc(m.texto || "")}</textarea><span class="suave">Deixe em branco para mandar só pelo WhatsApp. O parágrafo que começa com "Atenção" sai em destaque.</span></p>
-      <div data-imagem-mensagem><p><label>Imagem no e-mail (opcional)</label><input type="file" accept=".jpg,.jpeg,.png,.webp" data-imagem-arquivo>
-        <input type="hidden" name="imagem" value="${esc(m.imagem || "")}"> <button type="button" class="secundario pequeno" data-imagem-tirar${m.imagem ? "" : " hidden"}>Tirar a imagem</button>
-        <br><span class="suave">Ex.: um cartão de Natal. Vai dentro do e-mail, depois do texto, igual para todos. No WhatsApp não vai sozinha: anexe à mão na conversa.</span></p>
-        <p><img data-imagem-previa alt="Imagem do e-mail" src="${esc(m.imagem || "")}" style="max-width:240px;max-height:240px;border:1px solid var(--borda);border-radius:6px"${m.imagem ? "" : " hidden"}></p></div>
+      ${caixaImagemEmail(m.imagem)}
       <p><label>Mensagem do WhatsApp</label><textarea name="whatsapp" rows="4" style="width:100%">${esc(m.whatsapp || "")}</textarea><span class="suave">Deixe em branco para mandar só por e-mail.</span></p>
       <div class="grade">
         <p><label>E-mail da empresa ({email_empresa})</label><input type="email" name="email_empresa" value="${esc(email)}"></p>
@@ -30937,7 +31002,7 @@ ${FECHO2}`,
     return `${voltar}<div class="cabecalho"><h1>${esc(msg.titulo)}</h1><div class="acoes">${opera() ? link(`#/comunicacoes?ver=escrever&id=${msg.id}`, "Usar o texto numa nova", "botao secundario pequeno") : ""}
       ${opera() && nada2 ? botao("excluirMensagem", "Excluir", { id: msg.id }, "perigo pequeno", `Excluir a mensagem "${msg.titulo}"? Nada foi enviado ainda.`) : ""}</div></div>
     <p class="suave">Criada em ${dataHoraBr(msg.criado_em)}${msg.texto ? ` · assunto: ${esc(msg.assunto)}` : ""}</p>
-    ${imagemValida(msg.imagem) ? `<p data-imagem-da-mensagem><span class="suave">Imagem no e-mail (no WhatsApp, anexe à mão):</span><br><img src="${esc(msg.imagem)}" alt="Imagem do e-mail" style="max-width:200px;max-height:200px;border:1px solid var(--borda);border-radius:6px"></p>` : ""}
+    ${imagemValida2(msg.imagem) ? `<p data-imagem-da-mensagem><span class="suave">Imagem no e-mail (no WhatsApp, anexe à mão):</span><br><img src="${esc(msg.imagem)}" alt="Imagem do e-mail" style="max-width:200px;max-height:200px;border:1px solid var(--borda);border-radius:6px"></p>` : ""}
     ${msg.texto && !E.nuvem ? `<div class="alerta aviso">${SO_NUVEM_EMAIL}</div>` : ""}
     <div class="cartao"><div class="numeros-cartao">${quadro("Pessoas", r.total)}${quadro("Por e-mail", r.email, "ok")}${quadro("Pelo WhatsApp", r.whats, "ok")}${r.agendados ? quadro("Agendados", r.agendados) : ""}${quadro("Não enviados", r.nada)}</div>
       ${opera() ? `<p class="acoes">${msg.texto ? botao("emailTodosMensagem", "✉ Enviar e-mail a todos", { id: msg.id }, "pequeno") : ""} ${msg.whatsapp ? botao("whatsTodosMensagem", "WhatsApp a todos", { id: msg.id }) : ""} ${botao("previaMensagem", "Ver como fica", { id: msg.id })}</p>` : ""}
@@ -30977,7 +31042,7 @@ ${whatsapp}`) };
       ctx.drawImage(img, 0, 0, cv.width, cv.height);
       for (const q of [0.85, 0.75, 0.65, 0.55, 0.45]) {
         const r = cv.toDataURL("image/jpeg", q);
-        if (r.length <= MAX_IMAGEM_EMAIL) return r;
+        if (r.length <= MAX_IMAGEM_EMAIL2) return r;
       }
       throw new ErroUsuario("A imagem é grande demais para o e-mail, mesmo reduzida. Use uma imagem menor.");
     } finally {
@@ -30987,7 +31052,7 @@ ${whatsapp}`) };
   async function htmlDe(texto3, msg = {}) {
     const e = empresasDoTopo(d());
     const lg = await logoDoEmail();
-    return { html: htmlDoEmail(texto3, { empresas: e.nomes, cnpjs: e.cnpjs, cidade: e.cidade, logo: !!lg, imagem: imagemValida(msg.imagem) }), logo: lg };
+    return { html: htmlDoEmail(texto3, { empresas: e.nomes, cnpjs: e.cnpjs, cidade: e.cidade, logo: !!lg, imagem: imagemValida2(msg.imagem) }), logo: lg };
   }
   async function mostrarPrevia(msg, lista3) {
     if (!lista3.length) throw new ErroUsuario("Escolha pelo menos uma pessoa para ver como fica.");
@@ -31106,27 +31171,15 @@ ${whatsapp}`) };
     const v = (k) => String(f.get(k) || "");
     return { titulo: v("titulo"), assunto: v("assunto"), texto: v("texto"), whatsapp: v("whatsapp"), imagem: v("imagem"), email_empresa: v("email_empresa").trim().toLowerCase(), telefone_empresa: telefoneBr(v("telefone_empresa").trim()), chaves: f.getAll("pessoa").map(String) };
   }
-  function ligarMensagem(raiz) {
-    const form = raiz.querySelector("[data-mensagem-form]");
-    if (!form) return;
-    let alvo = form.querySelector("[name=texto]");
-    for (const el of form.querySelectorAll("[name=assunto], [name=texto], [name=whatsapp]")) el.addEventListener("focus", () => {
-      alvo = el;
-    });
-    for (const b of form.querySelectorAll("[data-inserir]")) {
-      b.addEventListener("click", () => {
-        const t = b.dataset.inserir;
-        const ini = alvo.selectionStart ?? alvo.value.length;
-        const fim = alvo.selectionEnd ?? ini;
-        alvo.value = alvo.value.slice(0, ini) + t + alvo.value.slice(fim);
-        alvo.focus();
-        const pos = t.includes("…") ? ini + t.indexOf("…") : ini + t.length;
-        alvo.setSelectionRange(pos, t.includes("…") ? pos + 1 : pos);
-        alvo.dispatchEvent(new Event("input", { bubbles: true }));
-      });
-    }
-    const caixaImagem = form.querySelector("[data-imagem-mensagem]");
-    if (caixaImagem) {
+  function caixaImagemEmail(imagem = "") {
+    return `<div data-imagem-mensagem><p><label>Imagem no e-mail (opcional)</label><input type="file" accept=".jpg,.jpeg,.png,.webp" data-imagem-arquivo>
+        <input type="hidden" name="imagem" value="${esc(imagem || "")}"> <button type="button" class="secundario pequeno" data-imagem-tirar${imagem ? "" : " hidden"}>Tirar a imagem</button>
+        <br><span class="suave">Ex.: um cartão de Natal. Vai dentro do e-mail, depois do texto, igual para todos. No WhatsApp não vai sozinha: anexe à mão na conversa.</span></p>
+        <p><img data-imagem-previa alt="Imagem do e-mail" src="${esc(imagem || "")}" style="max-width:240px;max-height:240px;border:1px solid var(--borda);border-radius:6px"${imagem ? "" : " hidden"}></p></div>
+`;
+  }
+  function ligarImagemEmail(raiz) {
+    for (const caixaImagem of raiz.querySelectorAll("[data-imagem-mensagem]")) {
       const arq = caixaImagem.querySelector("[data-imagem-arquivo]");
       const campo2 = caixaImagem.querySelector("[name=imagem]");
       const previa = caixaImagem.querySelector("[data-imagem-previa]");
@@ -31149,6 +31202,27 @@ ${whatsapp}`) };
         }
       });
       tirar.addEventListener("click", () => mostrarImagem(""));
+    }
+  }
+  function ligarMensagem(raiz) {
+    ligarImagemEmail(raiz);
+    const form = raiz.querySelector("[data-mensagem-form]");
+    if (!form) return;
+    let alvo = form.querySelector("[name=texto]");
+    for (const el of form.querySelectorAll("[name=assunto], [name=texto], [name=whatsapp]")) el.addEventListener("focus", () => {
+      alvo = el;
+    });
+    for (const b of form.querySelectorAll("[data-inserir]")) {
+      b.addEventListener("click", () => {
+        const t = b.dataset.inserir;
+        const ini = alvo.selectionStart ?? alvo.value.length;
+        const fim = alvo.selectionEnd ?? ini;
+        alvo.value = alvo.value.slice(0, ini) + t + alvo.value.slice(fim);
+        alvo.focus();
+        const pos = t.includes("…") ? ini + t.indexOf("…") : ini + t.length;
+        alvo.setSelectionRange(pos, t.includes("…") ? pos + 1 : pos);
+        alvo.dispatchEvent(new Event("input", { bubbles: true }));
+      });
     }
     const sel = form.querySelector("[data-modelo-mensagem]");
     const modelos = sel ? JSON.parse(sel.dataset.modelos || "[]") : [];
@@ -31255,7 +31329,7 @@ ${whatsapp}`) };
         const m = /^data:(image\/(?:png|jpeg));base64,(.+)$/.exec(url || "");
         return m ? [{ cid, tipo: m[1], base64: m[2] }] : [];
       };
-      imagensDoEmail = (lg, msg) => [...imagemDaLogo(lg), ...imagemValida(msg.imagem) ? imagemDaLogo(msg.imagem, "imagem") : []];
+      imagensDoEmail = (lg, msg) => [...imagemDaLogo(lg), ...imagemValida2(msg.imagem) ? imagemDaLogo(msg.imagem, "imagem") : []];
       corpoDoEmail = (html, lg, imagem = "") => html.replace(/^[\s\S]*?<body[^>]*>/, "").replace(/<\/body>[\s\S]*$/, "").replace("cid:logo", esc(lg || "")).replace("cid:imagem", esc(imagem || ""));
       resultado = async ({ ok, falhas, agendado, cancelado }) => {
         if (cancelado) return;
@@ -31461,7 +31535,7 @@ ${whatsapp}`) };
     if (editarId && !editado) return naoEncontrado("Comunicado não encontrado", "#/comunicacoes", "Ver as comunicações");
     if (editado && !nadaEnviado(editado)) return `${voltar2}<h1>${esc(editado.titulo)}</h1><div class="alerta aviso">Este comunicado já foi enviado (ou alguém já abriu o link): não dá mais para mudar. Crie um novo, se precisar.</div>`;
     const chave = editado ? editado.modelo : MODELOS[q.tema] ? q.tema : "contatos";
-    const m = { ...MODELOS[chave] || MODELOS.contatos, ...editado ? Object.fromEntries(["titulo", "assunto", "texto", "whatsapp", "lembrete", "aviso", "ciencia"].map((k) => [k, editado[k] || ""])) : {} };
+    const m = { ...MODELOS[chave] || MODELOS.contatos, ...editado ? Object.fromEntries(["titulo", "assunto", "texto", "whatsapp", "lembrete", "aviso", "ciencia", "imagem"].map((k) => [k, editado[k] || ""])) : {} };
     const pessoas2 = editado ? editado.destinos : destinatarios(d());
     if (!pessoas2.length) return `${voltar2}<h1>Novo comunicado a todos</h1><div class="alerta aviso">Não há inquilino com contrato ativo hoje: o comunicado não teria para quem ir.</div>`;
     const prazo = editado ? editado.prazo : somarDias(inicioDoPrazoAgora(), DIAS_PRAZO);
@@ -31480,8 +31554,9 @@ ${whatsapp}`) };
       <div class="grade">
         <p><label>Prazo para confirmar</label><input type="date" name="prazo" value="${esc(prazo)}" required></p>
         <p><label>E-mail da empresa (o novo)</label><input type="email" name="email_empresa" value="${esc(email)}" required></p>
-        <p><label>Telefone da empresa para dúvidas</label><input type="tel" name="telefone_empresa" value="${esc(telefone)}" placeholder="(41) 0000-0000" required><span class="suave">O mesmo para as duas empresas. Aparece no aviso contra golpe: "na dúvida, ligue para …".</span></p>
+        <p><label>${esc(m.rotulo_telefone || "Telefone da empresa para dúvidas")}</label><input type="tel" name="telefone_empresa" value="${esc(telefone)}" placeholder="(41) 0000-0000" required><span class="suave">O mesmo para as duas empresas. ${esc(m.ajuda_telefone || 'Aparece no aviso contra golpe: "na dúvida, ligue para …".')}</span></p>
       </div>
+      ${caixaImagemEmail(m.imagem)}
       <details><summary>Textos (pode mudar antes de criar)</summary>
         <p class="suave">Campos que o sistema preenche: {nome}, {imovel}, {imovel_curto}, {locatario}, {prazo}, {link}, {email_empresa}, {telefone_empresa}, {empresas}; [se fiador]…[senão]…[fim] muda o texto do fiador.</p>
         <p><label>Título (aparece na página)</label><input name="titulo" value="${esc(m.titulo)}" style="width:100%"></p>
@@ -31541,11 +31616,12 @@ ${esc(m.lembrete)}</pre></details></div>`).join("")}
     <div class="cabecalho"><h1>${esc(com.titulo)}</h1>${etiqueta(`prazo ${dataBr(com.prazo)}`, com.prazo < hojeIso() ? "neutra" : "aviso")}</div>
     ${!E.nuvem ? `<div class="alerta aviso">${SO_NUVEM}</div>` : ""}${erroNuvem ? `<div class="alerta aviso">Situação de agora não veio da nuvem: ${esc(erroNuvem)}</div>` : ""}
     ${gmailDesligado ? `<div class="alerta perigo"><b>O envio pelo Gmail está desligado.</b> Para confirmar, a pessoa recebe um código por e-mail: sem o Gmail ligado ninguém consegue confirmar, nem quem recebeu o link pelo WhatsApp. Ligue em Sistema → Comunicação E-mail → Conectar o Gmail.</div>` : ""}
-    ${opera() && E.nuvem && nadaEnviado(com) ? `<p class="acoes">${link(`#/comunicacoes?ver=editar&id=${com.id}`, "Corrigir prazo, telefone e textos", "botao secundario pequeno")} ${botao("excluirComunicado", "Excluir comunicado", { id: com.id }, "perigo pequeno", `Excluir o comunicado "${com.titulo}"? Nada foi enviado ainda.`)}</p>` : ""}
+    ${opera() && E.nuvem && nadaEnviado(com) ? `<p class="acoes">${link(`#/comunicacoes?ver=editar&id=${com.id}`, "Corrigir prazo, telefone, imagem e textos", "botao secundario pequeno")} ${botao("excluirComunicado", "Excluir comunicado", { id: com.id }, "perigo pequeno", `Excluir o comunicado "${com.titulo}"? Nada foi enviado ainda.`)}</p>` : ""}
     <div class="cartao"><div class="numeros-cartao">${quadro2("Confirmaram", r.confirmaram, "ok")}${quadro2("Abriram", r.abriram)}${quadro2("Não abriram", r.naoAbriram, r.naoAbriram ? "perigo" : "")}${quadro2("Não enviados", r.naoEnviados)}${quadro2("Mudaram o contato", r.mudaram)}</div>
       ${opera() ? `<p class="acoes">${botao("emailTodosComunicado", "✉ Enviar e-mail a todos", { id: com.id }, "pequeno")} ${botao("whatsTodosComunicado", "WhatsApp a todos", { id: com.id })}
         ${pendentes && com.destinos.some((x) => !x.confirmado_em && (x.email_em || x.whats_em)) ? botao("lembrarComunicado", "Lembrar quem falta", { id: com.id }) : ""} ${botao("previaComunicado", "Ver como o inquilino vê", { id: com.id })} ${botao("atualizarComunicado", "Atualizar situação", { id: com.id })}</p>` : ""}
-      <p class="suave">"Enviar e-mail a todos" manda só para quem ainda não recebeu por e-mail. O WhatsApp abre a conversa de cada pessoa com a mensagem copiada: é só colar e enviar. Quem confirma tem o e-mail e o celular atualizados no cadastro (o anterior fica no Histórico).</p></div>
+      <p class="suave">"Enviar e-mail a todos" manda só para quem ainda não recebeu por e-mail. O WhatsApp abre a conversa de cada pessoa com a mensagem copiada: é só colar e enviar. Quem confirma tem o e-mail e o celular atualizados no cadastro (o anterior fica no Histórico).</p>
+      ${imagemValida(com.imagem) ? `<p data-imagem-do-comunicado><span class="suave">Imagem no e-mail (no WhatsApp, anexe à mão na conversa):</span><br><img src="${esc(com.imagem)}" alt="Imagem do e-mail" style="max-width:200px;max-height:200px;border:1px solid var(--borda);border-radius:6px"></p>` : ""}</div>
     <div class="cartao rolagem"><table><tr><th>Pessoa</th><th>Imóvel</th><th>Contatos no cadastro</th><th>Situação</th><th>Enviado</th><th></th></tr>${ordem.map(linha2).join("")}</table></div>`;
   }
   function telaAceiteContatos(q = {}) {
@@ -31616,12 +31692,13 @@ ${esc(m.lembrete)}</pre></details></div>`).join("")}
 
 ${preencher("Atenciosamente,\n{empresas}", dados)}` : preencher(com.texto, dados);
     const assunto = `${lembrete ? "Lembrete: " : ""}${preencher(com.assunto, dados)}`;
+    const imagem = !lembrete && imagemValida(com.imagem) ? com.imagem : "";
     const html = htmlDoEmail(lembrete ? texto3.replace(url, `
 
 ${url}
 
-`) : texto3, { empresas: e.nomes, cnpjs: e.cnpjs, cidade: e.cidade, link: url, logo: !!logo2 });
-    return { para: p2.email, assunto, texto: texto3, html, imagens: imagemDaLogo2(logo2) };
+`) : texto3, { empresas: e.nomes, cnpjs: e.cnpjs, cidade: e.cidade, link: url, logo: !!logo2, imagem: !!imagem });
+    return { para: p2.email, assunto, texto: texto3, html, imagens: [...imagemDaLogo2(logo2), ...imagemDaLogo2(imagem, "imagem")] };
   }
   async function enviarEmails2(com, alvos, { lembrete = false } = {}) {
     if (!await emailLigado()) throw new ErroUsuario("O envio pelo Gmail não está ligado (Sistema → Comunicação E-mail → Conectar o Gmail).");
@@ -31737,9 +31814,9 @@ ${m.texto}`);
       guardadas = /* @__PURE__ */ new Map();
       VALIDADE = 9e4;
       logoGuardada = null;
-      imagemDaLogo2 = (url) => {
+      imagemDaLogo2 = (url, cid = "logo") => {
         const m = /^data:(image\/(?:png|jpeg));base64,(.+)$/.exec(url || "");
-        return m ? [{ cid: "logo", tipo: m[1], base64: m[2] }] : [];
+        return m ? [{ cid, tipo: m[1], base64: m[2] }] : [];
       };
       quadro2 = (rotulo3, n, cor = "") => `<div class="numero-cartao"><div class="suave">${rotulo3}</div><div class="numero${cor ? ` ${cor}` : ""}">${n}</div></div>`;
       nadaEnviado = (com) => !(com.destinos || []).some((x) => x.email_em || x.whats_em || x.lembrete_em || x.aberto_em || x.confirmado_em);
@@ -31896,14 +31973,15 @@ ${m.texto}`);
           const dados = camposDe(d(), com, p2, exemplo);
           const e = empresasDoTopo(d());
           const logo2 = await logoReduzida();
-          const html = htmlDoEmail(preencher(com.texto, dados), { empresas: e.nomes, cnpjs: e.cnpjs, cidade: e.cidade, link: exemplo, logo: !!logo2 }).replace("cid:logo", logo2);
+          const imagem = imagemValida(com.imagem) ? com.imagem : "";
+          const html = htmlDoEmail(preencher(com.texto, dados), { empresas: e.nomes, cnpjs: e.cnpjs, cidade: e.cidade, link: exemplo, logo: !!logo2, imagem: !!imagem }).replace("cid:logo", logo2).replace("cid:imagem", imagem);
           const ctx = contextoDoLink(d(), com, p2, logo2);
           await janela({
             titulo: `Prévia (com os dados de ${x.nome})`,
             sim: "Fechar",
             nao: null,
             html: `<p><b>Assunto:</b> ${esc(preencher(com.assunto, dados))}</p>
-        <iframe sandbox title="Prévia do e-mail" style="width:100%;height:420px;border:1px solid var(--borda);border-radius:8px;background:#fff" srcdoc="${esc(html)}"></iframe>
+        <div data-previa-email style="max-height:420px;overflow:auto;border:1px solid var(--borda);border-radius:8px;background:#fff">${html.replace(/^[\s\S]*?<body[^>]*>/, "").replace(/<\/body>[\s\S]*$/, "")}</div>
         <h3>WhatsApp</h3><pre class="texto-modelo">${esc(preencher(com.whatsapp, dados))}</pre>
         <h3>Página do link</h3><div class="cartao" style="margin:0">${logo2 ? `<p style="text-align:center"><img src="${esc(logo2)}" alt="Logo" style="max-height:70px"></p>` : ""}
           <p style="text-align:center"><b>${esc(ctx.empresas.join(" e "))}</b><br><span class="suave">CNPJ ${esc(ctx.cnpjs.join(" · "))}${ctx.cidade ? ` · ${esc(ctx.cidade)}` : ""}</span></p>
@@ -31924,6 +32002,8 @@ ${m.texto}`);
           if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new ErroUsuario("Confira o e-mail da empresa.");
           const tel = String(f.get("telefone_empresa") || "").trim();
           if (String(tel).replace(/\D/g, "").length < 10) throw new ErroUsuario("Informe o telefone da empresa com DDD.");
+          const imagem = String(f.get("imagem") || "");
+          if (imagem && !imagemValida(imagem)) throw new ErroUsuario("A imagem do e-mail não pôde ser usada (só JPG ou PNG, reduzida pela tela). Escolha a imagem de novo.");
           const editarId = Number(f.get("id") || 0);
           if (editarId) {
             const antes = buscar2("comunicados", editarId);
@@ -31934,14 +32014,14 @@ ${m.texto}`);
             });
             await alterar((db) => {
               const c = buscar(db, "comunicados", editarId);
-              atualizar(db, "comunicados", c.id, { ...textos, prazo, email_empresa: email, telefone_empresa: telefoneBr(tel), destinos: c.destinos.map(({ url, link_em, ...y }) => y) }, login(), `Comunicado "${textos.titulo}" corrigido antes do envio`);
+              atualizar(db, "comunicados", c.id, { ...textos, imagem, prazo, email_empresa: email, telefone_empresa: telefoneBr(tel), destinos: c.destinos.map(({ url, link_em, ...y }) => y) }, login(), `Comunicado "${textos.titulo}" corrigido antes do envio`);
             });
             guardadas.delete(editarId);
             aviso("Comunicado corrigido. Confira a prévia e envie.");
             ir(`#/comunicacoes?id=${editarId}`);
             return;
           }
-          const base = novoComunicado(d(), String(f.get("modelo") || "contatos"), { prazo, email_empresa: email, telefone_empresa: telefoneBr(tel) });
+          const base = novoComunicado(d(), String(f.get("modelo") || "contatos"), { prazo, email_empresa: email, telefone_empresa: telefoneBr(tel), imagem });
           if (!base.destinos.length) throw new ErroUsuario("Não há inquilino com contrato ativo hoje.");
           for (const k of ["titulo", "assunto", "texto", "whatsapp", "lembrete", "aviso", "ciencia"]) {
             const v = String(f.get(k) || "").trim();
