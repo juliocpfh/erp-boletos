@@ -25,7 +25,7 @@ const papel = (tipo) => (CM.PAPEIS[tipo] ? ` <span class="suave">(${CM.PAPEIS[ti
 /** Texto de partida: modelo pronto (`tema`), modelo salvo (`modelo`), mensagem antiga (`id`) ou o aviso geral. */
 function textoDePartida(q) {
   if (q.modelo) { const m = buscar('modelos_mensagem', Number(q.modelo)); if (m) return { ...m, valor: `s:${m.id}`, origem: `modelo "${m.nome}"` }; }
-  if (q.id) { const m = buscar('mensagens', Number(q.id)); if (m) return { nome: '', assunto: m.assunto, texto: m.texto, whatsapp: m.whatsapp, titulo: m.titulo, origem: `texto da mensagem "${m.titulo}"`, valor: '' }; }
+  if (q.id) { const m = buscar('mensagens', Number(q.id)); if (m) return { nome: '', assunto: m.assunto, texto: m.texto, whatsapp: m.whatsapp, imagem: m.imagem || '', titulo: m.titulo, origem: `texto da mensagem "${m.titulo}"`, valor: '' }; }
   const chave = MS.MODELOS[q.tema] ? q.tema : 'aviso';
   return { ...MS.MODELOS[chave], valor: `p:${chave}`, origem: `modelo "${MS.MODELOS[chave].nome}"` };
 }
@@ -66,6 +66,10 @@ export function telaEscreverMensagem(q = {}) {
         <p class="suave">Ex.: "Olá, {nome}." vira "Olá, Ana." para a Ana e "Olá, Bruno." para o Bruno. Texto entre colchetes, como [data], é para você completar: a mensagem não sai com ele.</p></div>
       <p><label>Assunto do e-mail</label><input name="assunto" value="${esc(m.assunto || '')}" style="width:100%"></p>
       <p><label>Texto do e-mail</label><textarea name="texto" rows="12" style="width:100%">${esc(m.texto || '')}</textarea><span class="suave">Deixe em branco para mandar só pelo WhatsApp. O parágrafo que começa com "Atenção" sai em destaque.</span></p>
+      <div data-imagem-mensagem><p><label>Imagem no e-mail (opcional)</label><input type="file" accept=".jpg,.jpeg,.png,.webp" data-imagem-arquivo>
+        <input type="hidden" name="imagem" value="${esc(m.imagem || '')}"> <button type="button" class="secundario pequeno" data-imagem-tirar${m.imagem ? '' : ' hidden'}>Tirar a imagem</button>
+        <br><span class="suave">Ex.: um cartão de Natal. Vai dentro do e-mail, depois do texto, igual para todos. No WhatsApp não vai sozinha: anexe à mão na conversa.</span></p>
+        <p><img data-imagem-previa alt="Imagem do e-mail" src="${esc(m.imagem || '')}" style="max-width:240px;max-height:240px;border:1px solid var(--borda);border-radius:6px"${m.imagem ? '' : ' hidden'}></p></div>
       <p><label>Mensagem do WhatsApp</label><textarea name="whatsapp" rows="4" style="width:100%">${esc(m.whatsapp || '')}</textarea><span class="suave">Deixe em branco para mandar só por e-mail.</span></p>
       <div class="grade">
         <p><label>E-mail da empresa ({email_empresa})</label><input type="email" name="email_empresa" value="${esc(email)}"></p>
@@ -131,6 +135,7 @@ export function telaMensagem(id) {
   return `${voltar}<div class="cabecalho"><h1>${esc(msg.titulo)}</h1><div class="acoes">${opera() ? link(`#/comunicacoes?ver=escrever&id=${msg.id}`, 'Usar o texto numa nova', 'botao secundario pequeno') : ''}
       ${opera() && nada ? botao('excluirMensagem', 'Excluir', { id: msg.id }, 'perigo pequeno', `Excluir a mensagem "${msg.titulo}"? Nada foi enviado ainda.`) : ''}</div></div>
     <p class="suave">Criada em ${C.dataHoraBr(msg.criado_em)}${msg.texto ? ` · assunto: ${esc(msg.assunto)}` : ''}</p>
+    ${MS.imagemValida(msg.imagem) ? `<p data-imagem-da-mensagem><span class="suave">Imagem no e-mail (no WhatsApp, anexe à mão):</span><br><img src="${esc(msg.imagem)}" alt="Imagem do e-mail" style="max-width:200px;max-height:200px;border:1px solid var(--borda);border-radius:6px"></p>` : ''}
     ${msg.texto && !E.nuvem ? `<div class="alerta aviso">${SO_NUVEM_EMAIL}</div>` : ''}
     <div class="cartao"><div class="numeros-cartao">${quadro('Pessoas', r.total)}${quadro('Por e-mail', r.email, 'ok')}${quadro('Pelo WhatsApp', r.whats, 'ok')}${r.agendados ? quadro('Agendados', r.agendados) : ''}${quadro('Não enviados', r.nada)}</div>
       ${opera() ? `<p class="acoes">${msg.texto ? botao('emailTodosMensagem', '✉ Enviar e-mail a todos', { id: msg.id }, 'pequeno') : ''} ${msg.whatsapp ? botao('whatsTodosMensagem', 'WhatsApp a todos', { id: msg.id }) : ''} ${botao('previaMensagem', 'Ver como fica', { id: msg.id })}</p>` : ''}
@@ -155,15 +160,40 @@ async function logoDoEmail() {
   if (logo === null) logo = await logoReduzida().catch(() => '');
   return logo;
 }
-const imagemDaLogo = (url) => { const m = /^data:(image\/(?:png|jpeg));base64,(.+)$/.exec(url || ''); return m ? [{ cid: 'logo', tipo: m[1], base64: m[2] }] : []; };
+const imagemDaLogo = (url, cid = 'logo') => { const m = /^data:(image\/(?:png|jpeg));base64,(.+)$/.exec(url || ''); return m ? [{ cid, tipo: m[1], base64: m[2] }] : []; };
+/** As imagens do e-mail: a logo e, se a mensagem tiver, a imagem dela (cid:imagem). */
+const imagensDoEmail = (lg, msg) => [...imagemDaLogo(lg), ...(MS.imagemValida(msg.imagem) ? imagemDaLogo(msg.imagem, 'imagem') : [])];
+
+/**
+ * Reduz a imagem escolhida para ir no e-mail: até 900 pontos de largura, em JPEG (PNG se for pequena e couber), e abaixa a
+ * qualidade até caber em MS.MAX_IMAGEM_EMAIL. Devolve o texto data:… (ou lança ErroUsuario).
+ */
+async function reduzirImagem(arquivo) {
+  if (!/^image\/(png|jpeg|webp)$/.test(arquivo.type)) throw new C.ErroUsuario('Escolha uma imagem JPG ou PNG.');
+  const url = URL.createObjectURL(arquivo);
+  try {
+    const img = await new Promise((ok, erro) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => erro(new C.ErroUsuario('Não deu para abrir esta imagem.')); i.src = url; });
+    const escala = Math.min(1, 900 / img.naturalWidth);
+    const cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(img.naturalWidth * escala)); cv.height = Math.max(1, Math.round(img.naturalHeight * escala));
+    const ctx = cv.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.drawImage(img, 0, 0, cv.width, cv.height);
+    for (const q of [0.85, 0.75, 0.65, 0.55, 0.45]) {
+      const r = cv.toDataURL('image/jpeg', q);
+      if (r.length <= MS.MAX_IMAGEM_EMAIL) return r;
+    }
+    throw new C.ErroUsuario('A imagem é grande demais para o e-mail, mesmo reduzida. Use uma imagem menor.');
+  } finally { URL.revokeObjectURL(url); }
+}
 
 /** O miolo do e-mail (sem <html> e <body>) para a prévia na própria janela (o texto já vem escapado por htmlDoEmail). */
-const corpoDoEmail = (html, lg) => html.replace(/^[\s\S]*?<body[^>]*>/, '').replace(/<\/body>[\s\S]*$/, '').replace('cid:logo', esc(lg || ''));
+const corpoDoEmail = (html, lg, imagem = '') => html.replace(/^[\s\S]*?<body[^>]*>/, '').replace(/<\/body>[\s\S]*$/, '').replace('cid:logo', esc(lg || '')).replace('cid:imagem', esc(imagem || ''));
 
-async function htmlDe(texto) {
+async function htmlDe(texto, msg = {}) {
   const e = CM.empresasDoTopo(d());
   const lg = await logoDoEmail();
-  return { html: CM.htmlDoEmail(texto, { empresas: e.nomes, cnpjs: e.cnpjs, cidade: e.cidade, logo: !!lg }), logo: lg };
+  return { html: CM.htmlDoEmail(texto, { empresas: e.nomes, cnpjs: e.cnpjs, cidade: e.cidade, logo: !!lg, imagem: MS.imagemValida(msg.imagem) }), logo: lg };
 }
 
 /** Janela da prévia: o e-mail e o WhatsApp da 1ª pessoa e quem tem problema (dado faltando, sem e-mail, sem celular). */
@@ -171,7 +201,7 @@ async function mostrarPrevia(msg, lista) {
   if (!lista.length) throw new C.ErroUsuario('Escolha pelo menos uma pessoa para ver como fica.');
   const p = lista[0];
   const t = textosDe(msg, p);
-  const { html, logo: lg } = await htmlDe(t.texto);
+  const { html, logo: lg } = await htmlDe(t.texto, msg);
   const problemas = lista.map((x) => {
     const y = textosDe(msg, x);
     const avisos = [y.falta.length && MS.textoDaFalta(y.falta), msg.texto && !x.email && 'sem e-mail', msg.whatsapp && !CM.telefoneWhats(x.telefone) && 'sem celular'].filter(Boolean);
@@ -181,7 +211,7 @@ async function mostrarPrevia(msg, lista) {
     titulo: `Como fica (com os dados de ${p.nome})`, sim: 'Fechar', nao: null,
     html: `${problemas ? `<div class="alerta aviso" data-problemas-mensagem><b>Atenção:</b><ul>${problemas}</ul><span class="suave">Quem tem dado faltando não recebe até o dado ser completado (no cadastro da pessoa, ou nesta mensagem se for da empresa) ou o campo sair do texto.</span></div>` : ''}
       ${msg.texto ? `<p><b>Assunto:</b> <span data-previa-assunto>${esc(t.assunto)}</span></p>
-      <div data-previa-email style="max-height:380px;overflow:auto;border:1px solid var(--borda);border-radius:8px">${corpoDoEmail(html, lg)}</div>` :'<p class="suave">Sem e-mail (só WhatsApp).</p>'}
+      <div data-previa-email style="max-height:380px;overflow:auto;border:1px solid var(--borda);border-radius:8px">${corpoDoEmail(html, lg, msg.imagem)}</div>` :'<p class="suave">Sem e-mail (só WhatsApp).</p>'}
       ${msg.whatsapp ? `<h3>WhatsApp</h3><pre class="texto-modelo" data-previa-whats>${esc(t.whatsapp)}</pre>` : ''}
       <p class="suave">${C.plural(lista.length, 'pessoa escolhida', 'pessoas escolhidas')}.</p>`,
   });
@@ -206,8 +236,8 @@ async function enviarEmails(msg, alvos) {
       if (!p.email) throw new C.ErroUsuario('sem e-mail no cadastro');
       const t = textosDe(msg, p);
       if (t.falta.length) throw new C.ErroUsuario(`${MS.textoDaFalta(t.falta)}: o e-mail não foi enviado`);
-      const { html, logo: lg } = await htmlDe(t.texto);
-      const m = { para: p.email, assunto: t.assunto, texto: t.texto, html, imagens: imagemDaLogo(lg) };
+      const { html, logo: lg } = await htmlDe(t.texto, msg);
+      const m = { para: p.email, assunto: t.assunto, texto: t.texto, html, imagens: imagensDoEmail(lg, msg) };
       const registro = { chave: 'mensagem', contrato_id: x.contrato_id || null, ficha_id: null, aditivo_id: null, mensagem_id: msg.id, para: m.para, assunto: m.assunto };
       if (agendado) {
         const r = await GM.agendarEmail({ ...m, quando: quando.quando, registro: { ...registro, usuario: login(), efeito: { tipo: 'mensagem', mensagem_id: msg.id, destino: x.chave } }, descricao: `Mensagem "${msg.titulo}" · ${p.nome}` });
@@ -329,7 +359,7 @@ export const ACOES_MENSAGENS = {
 function lerFormulario(form) {
   const f = new FormData(form);
   const v = (k) => String(f.get(k) || '');
-  return { titulo: v('titulo'), assunto: v('assunto'), texto: v('texto'), whatsapp: v('whatsapp'), email_empresa: v('email_empresa').trim().toLowerCase(), telefone_empresa: CM.telefoneBr(v('telefone_empresa').trim()), chaves: f.getAll('pessoa').map(String) };
+  return { titulo: v('titulo'), assunto: v('assunto'), texto: v('texto'), whatsapp: v('whatsapp'), imagem: v('imagem'), email_empresa: v('email_empresa').trim().toLowerCase(), telefone_empresa: CM.telefoneBr(v('telefone_empresa').trim()), chaves: f.getAll('pessoa').map(String) };
 }
 
 export const FORMULARIOS_MENSAGENS = {
@@ -359,6 +389,20 @@ export function ligarMensagem(raiz) {
       alvo.setSelectionRange(pos, t.includes('…') ? pos + 1 : pos);
       alvo.dispatchEvent(new Event('input', { bubbles: true }));
     });
+  }
+  const caixaImagem = form.querySelector('[data-imagem-mensagem]');
+  if (caixaImagem) {
+    const arq = caixaImagem.querySelector('[data-imagem-arquivo]');
+    const campo = caixaImagem.querySelector('[name=imagem]');
+    const previa = caixaImagem.querySelector('[data-imagem-previa]');
+    const tirar = caixaImagem.querySelector('[data-imagem-tirar]');
+    const mostrarImagem = (url) => { campo.value = url; previa.src = url; previa.hidden = !url; tirar.hidden = !url; };
+    arq.addEventListener('change', async () => {
+      const f = arq.files && arq.files[0];
+      if (!f) return;
+      try { mostrarImagem(await reduzirImagem(f)); } catch (e) { aviso(e.message, e instanceof C.ErroUsuario ? 'aviso' : 'erro'); } finally { arq.value = ''; }
+    });
+    tirar.addEventListener('click', () => mostrarImagem(''));
   }
   const sel = form.querySelector('[data-modelo-mensagem]');
   const modelos = sel ? JSON.parse(sel.dataset.modelos || '[]') : [];

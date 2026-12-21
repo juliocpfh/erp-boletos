@@ -8459,9 +8459,11 @@ export function situacaoCustos(d, imovelId, hoje = C.hojeIso()) {
 
 // --------------------------------------------------------------------------
 // Impostos por imóvel: a NF de cada recebimento × a alíquota efetiva da empresa no mês da emissão
-// (guia do contador, quando informada; senão a esperada). Sem NF ainda: 11,33% (PIS/COFINS + IRPJ + CSLL) estimado.
+// (guia do contador, quando informada; senão a esperada). Sem NF ainda: estimado pela soma das alíquotas do mês
+// (até 12/2026: 11,33% = PIS/COFINS + IRPJ + CSLL; desde 01/2027: 10,83% = CBS/IBS 3,15% + IRPJ + CSLL).
 // --------------------------------------------------------------------------
-export const aliquotaImpostos = () => Math.round(IMPOSTOS.reduce((t, x) => t + x.aliquota, 0) * 100) / 100;
+/** Soma das alíquotas dos impostos de um mês (%). Ex.: '2026-12' → 11,33; '2027-01' → 10,83. Sem mês: o mês de hoje. */
+export const aliquotaImpostos = (comp = C.hojeBrasilia().slice(0, 7)) => Math.round(impostosDoPeriodo(comp).reduce((t, x) => t + x.aliquota, 0) * 100) / 100;
 
 /**
  * Fração do faturamento da empresa que vai para impostos no mês: { taxa, confirmado } (confirmado = as 3 guias do contador informadas).
@@ -8472,15 +8474,17 @@ function taxaImpostos(d, emitenteId, mes, cache) {
   if (cache.taxas.has(chave)) return cache.taxas.get(chave);
   const e = buscar(d, 'emitentes', emitenteId);
   const fatMes = e ? faturamentoNf(d, e.id, mes, cache.faturamento).valor : 0;
-  let r = { taxa: aliquotaImpostos() / 100, confirmado: false };
+  let r = { taxa: aliquotaImpostos(mes) / 100, confirmado: false };
   if (fatMes) {
     const tri = guiasDaEmpresa(d, e, mesesDoTrimestre(mes)[2], cache.faturamento);
     let taxa = 0;
     let confirmado = true;
-    for (const x of IMPOSTOS) {
+    const doMes = guiasDaEmpresa(d, e, mes, cache.faturamento).guias;
+    for (const x of impostosDoPeriodo(mes)) {
       const contador = guiaDo(d, e.id, x.imposto, x.mensal ? mes : trimestreDe(mes));
       if (!contador) confirmado = false;
-      if (x.mensal) taxa += contador ? contador.valor / fatMes : x.aliquota / 100;
+      // mensal sem o contador: a guia esperada (a CBS/IBS já tira o redutor social dos aluguéis residenciais)
+      if (x.mensal) taxa += (contador ? contador.valor : doMes.find((g) => g.imposto === x.imposto).esperado) / fatMes;
       else {
         const total = contador ? contador.valor : tri.guias.find((g) => g.imposto === x.imposto).esperado;
         taxa += tri.trimestre ? total / tri.trimestre : x.aliquota / 100;
@@ -8492,10 +8496,13 @@ function taxaImpostos(d, emitenteId, mes, cache) {
   return r;
 }
 
-/** Imposto das NFs de uma origem (boleto ou avulsa): { valor, confirmado }. Sem NF ainda: estimado sobre ``valorSemNf``. */
-function impostoDaOrigem(d, tipo, id, valorSemNf, cache) {
+/**
+ * Imposto das NFs de uma origem (boleto ou avulsa): { valor, confirmado }. Sem NF ainda: estimado sobre ``valorSemNf``
+ * pelas alíquotas do mês ``comp`` (o do pagamento: a NF sai depois dele).
+ */
+function impostoDaOrigem(d, tipo, id, valorSemNf, cache, comp) {
   const fs = cache.nfs.nfs(tipo, id);
-  if (!fs.length) return { valor: Math.round((valorSemNf * aliquotaImpostos()) / 100), confirmado: false };
+  if (!fs.length) return { valor: Math.round((valorSemNf * aliquotaImpostos(comp || undefined)) / 100), confirmado: false };
   let v = 0;
   let ok = true;
   for (const f of fs) {
@@ -8571,11 +8578,11 @@ export function resultadosFinanceiros(d, de, ate) {
     let impostos = 0;
     let impostosEstimados = 0;
     const somar = (r) => { impostos += r.valor; if (!r.confirmado) impostosEstimados += r.valor; };
-    for (const cb of pagas) if (cb.valor_nf > 0) somar(impostoDaOrigem(d, 'cobranca', cb.id, cb.valor_nf, cache));
-    for (const a of listaAvulsas) somar(impostoDaOrigem(d, 'avulsa', a.id, a.valor, cache));
+    for (const cb of pagas) if (cb.valor_nf > 0) somar(impostoDaOrigem(d, 'cobranca', cb.id, cb.valor_nf, cache, String(cb.data_pagamento).slice(0, 7)));
+    for (const a of listaAvulsas) somar(impostoDaOrigem(d, 'avulsa', a.id, a.valor, cache, String(a.data_pagamento).slice(0, 7)));
     for (const g of ganhos) {
       const nf = nfAirbnbDe(d, g.competencia);
-      if (nf && nf.valor > 0) { const r = impostoDaOrigem(d, 'avulsa', nf.id, nf.valor, cache); somar({ valor: Math.round((r.valor * g.valor) / nf.valor), confirmado: r.confirmado }); } else somar({ valor: Math.round((g.valor * aliquotaImpostos()) / 100), confirmado: false });
+      if (nf && nf.valor > 0) { const r = impostoDaOrigem(d, 'avulsa', nf.id, nf.valor, cache); somar({ valor: Math.round((r.valor * g.valor) / nf.valor), confirmado: r.confirmado }); } else somar({ valor: Math.round((g.valor * aliquotaImpostos(String(g.data_recebimento).slice(0, 7))) / 100), confirmado: false });
     }
     let iptu = 0;
     // a parte do proprietário em cada guia paga no período (a do inquilino volta nos boletos), como em totaisIptu
@@ -10033,7 +10040,7 @@ export function desfazerAcordo(d, acordoId, usuario, hoje = C.hojeIso()) {
 // --------------------------------------------------------------------------
 /**
  * Lucro presumido de locação de imóveis próprios, sobre o faturamento de NF:
- * - PIS/COFINS 3,65% (0,65% + 3%), guia mensal;
+ * - até 12/2026: PIS/COFINS 3,65% (0,65% + 3%), guia mensal; desde 01/2027: CBS/IBS (``impostosDoPeriodo``);
  * - IRPJ 15% e CSLL 9% sobre o lucro presumido (32% do faturamento) = 4,80% e 2,88%, guias trimestrais;
  * - adicional do IRPJ: 10% do lucro presumido que passar de R$ 60.000,00 no trimestre (Lei 9.249/95, art. 3º, § 1º);
  * - LC 224/2025: presunção 10% maior (32% → 35,2%) na parte da receita do ano acima de R$ 5 milhões, controlada
@@ -10045,6 +10052,22 @@ export const IMPOSTOS = [
   { imposto: 'IRPJ', aliquota: 4.8, mensal: false },
   { imposto: 'CSLL', aliquota: 2.88, mensal: false },
 ];
+/**
+ * Reforma tributária (LC 214/2025): desde a competência 01/2027 a CBS e o IBS substituem o PIS/COFINS. Na locação a
+ * alíquota é 30% da cheia (desconto de 70%), e o aluguel residencial tira da base o redutor social, uma vez por imóvel
+ * por mês. As alíquotas, o desconto e o redutor vêm das regras da nota nacional (``nfse_*``, Sistema → Regras), as
+ * mesmas da NFS-e: em 2027, (CBS 10,4% + IBS 0,05% + 0,05%) × 30% = 3,15% (Resolução do Senado 61/2026).
+ * Guia: o saldo pago inteiro até o último dia útil do mês seguinte dispensa o recolhimento por estimativa (Ato
+ * Conjunto RFB/CGIBS 15/2026); o contador confirma.
+ */
+export const INICIO_CBS = '2027-01';
+export const CBS_IBS = 'CBS/IBS';
+/** Alíquota da CBS + IBS sobre o aluguel (%), pelas regras: (10,4 + 0,05 + 0,05) × 30% = 3,15. */
+export const aliquotaCbsIbs = () => Math.round((Number(CR.regra('nfse_cbs_aliquota')) + Number(CR.regra('nfse_ibs_uf_aliquota')) + Number(CR.regra('nfse_ibs_mun_aliquota'))) * (100 - Number(CR.regra('nfse_reducao_locacao')))) / 100;
+/** Impostos de um mês: até 12/2026 os de ``IMPOSTOS``; desde 01/2027 a CBS/IBS no lugar do PIS/COFINS. */
+export const impostosDoPeriodo = (comp) => (String(comp).slice(0, 7) >= INICIO_CBS
+  ? [{ imposto: CBS_IBS, aliquota: aliquotaCbsIbs(), mensal: true, cbs: true }, ...IMPOSTOS.filter((x) => !x.mensal)]
+  : IMPOSTOS);
 export const PRESUNCAO = 32;
 export const LIMITE_ADICIONAL_IRPJ = 6000000; // R$ 60.000,00 por trimestre
 export const LIMITE_LC224_TRIMESTRE = 125000000; // R$ 1.250.000,00 por trimestre (R$ 5 milhões no ano)
@@ -10073,29 +10096,54 @@ export function indiceFaturamento(d) {
     let e = porEmpresa.get(f.emitente_id);
     if (!e) porEmpresa.set(f.emitente_id, (e = new Map()));
     let x = e.get(comp);
-    if (!x) e.set(comp, (x = { valor: 0, numeros: new Set() }));
+    if (!x) e.set(comp, (x = { valor: 0, numeros: new Set(), redutor: 0, imoveis: new Set() }));
     x.valor += f.valor;
     x.numeros.add(f.numero);
+    if (comp >= INICIO_CBS) x.redutor += redutorDaNf(d, f, x.imoveis);
   }
   return porEmpresa;
 }
 
-/** Faturamento de NFs emitidas (não canceladas) de uma empresa num mês, pela data de emissão. ``indice``: ``indiceFaturamento(d)``. */
+/**
+ * Redutor social da CBS/IBS que a NF tira da base (centavos): só aluguel residencial (NF de boleto de contrato que não é
+ * "Não residencial"), uma vez por imóvel no mês (``vistos``), na parte da empresa (``percentual`` da NF) e nunca mais que
+ * o valor da NF. Ex.: redutor R$ 600,00, NF de 50% → R$ 300,00.
+ */
+function redutorDaNf(d, f, vistos) {
+  if (f.origem_tipo !== 'cobranca') return 0;
+  const cb = buscar(d, 'cobrancas', f.origem_id);
+  const c = cb && buscar(d, 'contratos', cb.contrato_id);
+  if (!c || c.finalidade === 'Não residencial' || vistos.has(c.imovel_id)) return 0;
+  vistos.add(c.imovel_id);
+  const pct = Number(f.percentual || 100);
+  return Math.min(f.valor, Math.round((Number(CR.regra('nfse_redutor_social')) || 0) * pct / 100));
+}
+
+/**
+ * Faturamento de NFs emitidas (não canceladas) de uma empresa num mês, pela data de emissão: { valor, notas, redutor }
+ * (``redutor``: o que sai da base da CBS/IBS, desde 01/2027). ``indice``: ``indiceFaturamento(d)``.
+ */
 export function faturamentoNf(d, emitenteId, comp, indice = null) {
   if (indice) {
     const x = (indice.get(emitenteId) || new Map()).get(comp);
-    return x ? { valor: x.valor, notas: x.numeros.size } : { valor: 0, notas: 0 };
+    return x ? { valor: x.valor, notas: x.numeros.size, redutor: x.redutor } : { valor: 0, notas: 0, redutor: 0 };
   }
   const fs = d.faturas.filter((f) => f.emitente_id === emitenteId && f.situacao !== 'Cancelada' && String(f.emissao || '').slice(0, 7) === comp);
-  return { valor: fs.reduce((t, f) => t + f.valor, 0), notas: new Set(fs.map((f) => f.numero)).size };
+  const vistos = new Set();
+  const redutor = comp >= INICIO_CBS ? fs.reduce((t, f) => t + redutorDaNf(d, f, vistos), 0) : 0;
+  return { valor: fs.reduce((t, f) => t + f.valor, 0), notas: new Set(fs.map((f) => f.numero)).size, redutor };
 }
 
 const guiaDo = (d, emitenteId, imposto, periodo) => d.guias_impostos.find((g) => g.emitente_id === emitenteId && g.imposto === imposto && g.periodo === periodo) || null;
 
 /** Dia útil igual ou anterior à data (vencimento de tributo federal que cai em dia sem expediente bancário); feriados em calculos.js. */
 export const diaUtilAteh = C.diaUtilAteh;
-/** Vencimento da guia: PIS/COFINS até o dia 25 do mês seguinte; IRPJ/CSLL até o último dia útil do mês seguinte ao trimestre. */
+/**
+ * Vencimento da guia: PIS/COFINS até o dia 25 do mês seguinte; CBS/IBS (desde 01/2027) e IRPJ/CSLL até o último dia útil
+ * do mês seguinte (ao mês ou ao trimestre). Ex.: CBS/IBS de 01/2027 → 26/02/2027.
+ */
 export function vencimentoGuia(mensal, periodo) {
+  if (mensal && periodo >= INICIO_CBS) return diaUtilAteh(C.somarDias(`${C.somarMeses(periodo, 2)}-01`, -1));
   if (mensal) return diaUtilAteh(`${C.somarMeses(periodo, 1)}-25`);
   const fim = `${periodo.slice(0, 4)}-${String(Number(periodo.slice(-1)) * 3).padStart(2, '0')}`;
   const seguinte = C.somarMeses(fim, 1);
@@ -10143,7 +10191,9 @@ function transportado(d, e, x, comp, indice = null) {
   const passo = x.mensal ? 1 : 3;
   const atual = x.mensal ? comp : mesesDoTrimestre(comp)[2];
   let saldo = 0;
-  for (let m = x.mensal ? primeira : mesesDoTrimestre(primeira)[2]; m < atual; m = C.somarMeses(m, passo)) {
+  // a CBS/IBS começa em 01/2027: a sobra do PIS/COFINS de 2026 não passa para ela
+  const inicio = x.cbs && primeira < INICIO_CBS ? INICIO_CBS : primeira;
+  for (let m = x.mensal ? inicio : mesesDoTrimestre(primeira)[2]; m < atual; m = C.somarMeses(m, passo)) {
     const total = saldo + guiasDoPeriodo(d, e, m, indice).find((g) => g.imposto === x.imposto).esperado;
     saldo = total > 0 && total < MINIMO_GUIA ? total : 0;
   }
@@ -10183,9 +10233,11 @@ function guiasDaEmpresa(d, e, comp, indice = null) {
     return { base: Math.round((trimestre * PRESUNCAO) / 100) + Math.round((extra * PRESUNCAO) / 1000), lc224: extra };
   };
   return { empresa: e, faturamento: mes, trimestre, porMes, fechado: meses.length === 3,
-    guias: IMPOSTOS.map((x) => {
+    guias: impostosDoPeriodo(comp).map((x) => {
       const periodo = x.mensal ? comp : tri;
       const g = { ...x, periodo, vencimento: vencimentoGuia(x.mensal, periodo), contador: guiaDo(d, e.id, x.imposto, periodo), adicional: 0, lc224: 0 };
+      // CBS/IBS: a base é o faturamento menos o redutor social dos aluguéis residenciais
+      if (x.cbs) { const base = Math.max(0, mes.valor - mes.redutor); return { ...g, base, redutor: mes.redutor, esperado: Math.round((base * x.aliquota) / 100) }; }
       if (x.mensal) return { ...g, base: mes.valor, esperado: Math.round((mes.valor * x.aliquota) / 100) };
       const p = presumido(x.imposto);
       const adicional = x.imposto === 'IRPJ' ? Math.max(0, Math.round((p.base - LIMITE_ADICIONAL_IRPJ) / 10)) : 0;

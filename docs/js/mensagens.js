@@ -174,12 +174,19 @@ export const faltando = (texto) => [...new Set([...String(texto || '').matchAll(
  * Nova mensagem para as pessoas escolhidas (`chaves`, de `pessoas`). Sem nome nos destinos (vem do cadastro). Ex.:
  * chaves ['c12', 'f5'] → destinos [{ chave: 'c12', tipo: 'inquilino', contrato_id: 12 }, { chave: 'f5', tipo: 'fiador', … }].
  */
-export function novaMensagem(d, { titulo, assunto, texto, whatsapp, email_empresa, telefone_empresa, chaves }, hoje = C.hojeIso()) {
+/** Tamanho máximo da imagem do e-mail já reduzida (texto data:…; o registro inteiro na nuvem vai até 1 MB). */
+export const MAX_IMAGEM_EMAIL = 600000;
+/** Imagem do e-mail aceita: data:image/png|jpeg;base64,… até MAX_IMAGEM_EMAIL. Ex.: cartão de Natal reduzido pela tela. */
+export const imagemValida = (url) => typeof url === 'string' && url.length <= MAX_IMAGEM_EMAIL && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(url);
+
+export function novaMensagem(d, { titulo, assunto, texto, whatsapp, email_empresa, telefone_empresa, chaves, imagem = '' }, hoje = C.hojeIso()) {
   const escolhidas = new Set(chaves || []);
   const destinos = pessoas(d, hoje).filter((p) => escolhidas.has(p.chave)).map((p) => ({ chave: p.chave, tipo: p.tipo, contrato_id: p.contrato_id, fiador_id: p.fiador_id }));
   if (!destinos.length) throw new C.ErroUsuario('Escolha pelo menos uma pessoa para receber a mensagem.');
   if (!String(texto || '').trim() && !String(whatsapp || '').trim()) throw new C.ErroUsuario('Escreva o texto do e-mail ou a mensagem do WhatsApp.');
   if (String(texto || '').trim() && !String(assunto || '').trim()) throw new C.ErroUsuario('Escreva o assunto do e-mail.');
+  if (imagem && !imagemValida(imagem)) throw new C.ErroUsuario('A imagem do e-mail não pôde ser usada (só JPG ou PNG, reduzida pela tela). Escolha a imagem de novo.');
+  if (imagem && !String(texto || '').trim()) throw new C.ErroUsuario('A imagem vai dentro do e-mail: escreva também o texto do e-mail (no WhatsApp, anexe a imagem à mão na conversa).');
   for (const t of [assunto, texto, whatsapp]) {
     const x = camposDesconhecidos(t);
     if (x.length) throw new C.ErroUsuario(`O sistema não conhece ${x.map((n) => `{${n}}`).join(', ')}. Use um dos campos da lista (ex.: {nome}).`);
@@ -198,7 +205,7 @@ export function novaMensagem(d, { titulo, assunto, texto, whatsapp, email_empres
     titulo: String(titulo || '').trim() || tituloDoAssunto(assunto, hoje) || 'Mensagem aos inquilinos',
     assunto: String(assunto || '').trim(), texto: String(texto || '').trim(), whatsapp: String(whatsapp || '').trim(),
     email_empresa: String(email_empresa || '').trim(), telefone_empresa: String(telefone_empresa || '').trim(),
-    criado_em: new Date().toISOString(), destinos,
+    criado_em: new Date().toISOString(), destinos, ...(imagem ? { imagem } : {}),
   };
 }
 
