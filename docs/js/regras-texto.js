@@ -90,10 +90,10 @@ export const REGRAS_TEXTO = `REGRAS DO SISTEMA - ADMINISTRAÇÃO DE IMÓVEIS
 
 12. IMPOSTOS (aba Impostos em Financeiro)
 - Base = valor das NFs emitidas no mês (data de emissão, sem canceladas).
-- PIS/COFINS 3,65% mensal, vence dia 25. IRPJ 4,80% e CSLL 2,88% (presunção de 32%) trimestrais, no último dia útil do mês seguinte ao trimestre. Fim de semana e feriado nacional antecipam.
+- Até 12/2026: PIS/COFINS 3,65% mensal, vence dia 25. Desde 01/2027: CBS/IBS no lugar do PIS/COFINS, (CBS 10,4% + IBS 0,1%) × 30% = 3,15% (locação), base sem o redutor social do residencial (R$ 600,00 por imóvel no mês, na parte de cada empresa), vence no último dia útil do mês seguinte (Resolução do Senado 61/2026; LC 214/2025). IRPJ 4,80% e CSLL 2,88% (presunção de 32%) trimestrais, no último dia útil do mês seguinte ao trimestre. Fim de semana e feriado nacional antecipam.
 - Adicional do IRPJ: 10% do lucro presumido acima de R$ 60.000,00 no trimestre. Acréscimo da LC 224/2025 na receita acima de R$ 1,25 milhão por trimestre.
 - Guia abaixo de R$ 10,00 não se paga: o valor passa para a guia seguinte do mesmo imposto.
-- Resultado líquido por imóvel (Financeiro): receita (aluguel + NFs avulsas do imóvel + Airbnb) − IPTU − custos − impostos = líquido. Imposto de cada recebimento = valor da NF × parte do faturamento da empresa que foi para PIS/COFINS, IRPJ e CSLL no mês da NF; estimado (11,33%) até as três guias do contador serem informadas, aí se corrige sozinho. A NF do Airbnb é dividida pelos ganhos de cada imóvel.
+- Resultado líquido por imóvel (Financeiro): receita (aluguel + NFs avulsas do imóvel + Airbnb) − IPTU − custos − impostos = líquido. Imposto de cada recebimento = valor da NF × parte do faturamento da empresa que foi para PIS/COFINS (CBS/IBS desde 01/2027), IRPJ e CSLL no mês da NF; estimado (11,33% até 12/2026; 10,83% desde 01/2027) até as três guias do contador serem informadas, aí se corrige sozinho. A NF do Airbnb é dividida pelos ganhos de cada imóvel.
 - Reforma fica à parte e abate só no fim (lucro depois das reformas): no lucro presumido o imposto é sobre o faturamento, então a reforma não diminui o imposto. Créditos da reforma tributária (2027) ainda não entram.
 
 13. ARQUIVOS

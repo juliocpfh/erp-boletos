@@ -130,3 +130,17 @@ test('sem nome, o título é o assunto sem os campos {x}, com a data (06/12/2026
   assert.equal(MS.tituloDoAssunto('{nome}', HOJE), '');
   assert.equal(MS.novaMensagem(d, { titulo: 'Elevador', assunto: 'Aviso ({imovel_curto})', texto: 'x', ...EMPRESA, chaves: ['c12'] }, HOJE).titulo, 'Elevador');
 });
+
+test('imagem no e-mail (pedido do dono de 21/12/2026, cartão de Natal): vai na mensagem e no HTML pelo cid:imagem', async () => {
+  const CM = await import('../docs/js/comunicados.js');
+  const d = banco();
+  const img = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ==';
+  const msg = MS.novaMensagem(d, { assunto: 'Boas festas!', texto: 'Olá, {nome}.', whatsapp: '', imagem: img, ...EMPRESA, chaves: ['c12'] }, HOJE);
+  assert.equal(msg.imagem, img);
+  assert.equal('imagem' in MS.novaMensagem(d, { assunto: 'A', texto: 'x', ...EMPRESA, chaves: ['c12'] }, HOJE), false, 'sem imagem: o campo nem entra');
+  assert.throws(() => MS.novaMensagem(d, { assunto: 'A', texto: 'x', imagem: 'data:text/html;base64,PGI+', ...EMPRESA, chaves: ['c12'] }, HOJE), /JPG ou PNG/);
+  assert.throws(() => MS.novaMensagem(d, { assunto: 'A', texto: 'x', imagem: `data:image/png;base64,${'A'.repeat(MS.MAX_IMAGEM_EMAIL)}`, ...EMPRESA, chaves: ['c12'] }, HOJE), /JPG ou PNG/, 'grande demais');
+  assert.throws(() => MS.novaMensagem(d, { assunto: '', texto: '', whatsapp: 'Oi', imagem: img, ...EMPRESA, chaves: ['c12'] }, HOJE), /escreva também o texto do e-mail/);
+  assert.match(CM.htmlDoEmail('Olá.', { imagem: true }), /<img src="cid:imagem"/);
+  assert.doesNotMatch(CM.htmlDoEmail('Olá.', {}), /cid:imagem/);
+});

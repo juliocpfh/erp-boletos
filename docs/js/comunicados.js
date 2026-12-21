@@ -316,7 +316,7 @@ const escH = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', 
  * Versão do e-mail com a logo e a identificação da empresa (o texto simples vai junto, para quem não abre HTML).
  * Parágrafo que é só o link vira botão; o que começa por "Atenção" vira a caixa amarela. `logo`: true se vai a imagem cid:logo.
  */
-export function htmlDoEmail(texto, { empresas = [], cnpjs = [], cidade = '', link = '', logo = false, botao = 'Confirmar meus contatos', rodape = '' } = {}) {
+export function htmlDoEmail(texto, { empresas = [], cnpjs = [], cidade = '', link = '', logo = false, imagem = false, botao = 'Confirmar meus contatos', rodape = '' } = {}) {
   const pars = String(texto || '').split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
   const corpo = pars.map((p) => {
     if (link && p === link) return `<p style="text-align:center;margin:22px 0"><a href="${escH(link)}" style="background:#1e3a8a;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:bold;display:inline-block">${escH(botao)}</a></p>`;
@@ -329,7 +329,7 @@ export function htmlDoEmail(texto, { empresas = [], cnpjs = [], cidade = '', lin
 <tr><td style="background:#e8edfb;padding:16px 20px;border-radius:10px 10px 0 0">
 <table role="presentation" cellpadding="0" cellspacing="0"><tr>${logo ? '<td style="padding-right:14px"><img src="cid:logo" alt="Logo" style="max-height:56px;max-width:140px;display:block"></td>' : ''}
 <td><div style="font-weight:bold;color:#1e3a8a">${escH(empresas.join(' e '))}</div>${cnpjs.length ? `<div style="font-size:12px;color:#1e3a8a">CNPJ ${escH(cnpjs.join(' · '))}${cidade ? ` · ${escH(cidade)}` : ''}</div>` : ''}</td></tr></table></td></tr>
-<tr><td style="padding:20px">${corpo}</td></tr>
+<tr><td style="padding:20px">${corpo}${imagem ? '<p style="margin:8px 0 0;text-align:center"><img src="cid:imagem" alt="" style="max-width:100%;height:auto;display:block;margin:0 auto;border-radius:6px"></p>' : ''}</td></tr>
 <tr><td style="padding:12px 20px;border-top:1px solid #d9dde3;font-size:12px;color:#616e7c">${escH(rodape || [empresas.join(' e '), cnpjs.length ? `CNPJ ${cnpjs.join(' · ')}` : '', cidade].filter(Boolean).join(' · '))}</td></tr>
 </table></td></tr></table></body></html>`;
 }

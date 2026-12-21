@@ -39,7 +39,7 @@ test('faturamento das NFs por empresa e mês: o índice dá o mesmo que procurar
   nf(1, '2026-11-01', 12345, 4); nf('1', '2026-10-05', 999, 5); nf(1, null, 10, 6);
   const idx = R.indiceFaturamento(d);
   for (const e of [1, 2, '1', 3]) for (const m of ['2026-10', '2026-11', '2026-12', '']) assert.deepEqual(R.faturamentoNf(d, e, m, idx), R.faturamentoNf(d, e, m), `${typeof e} ${e} ${m}`);
-  assert.deepEqual(R.faturamentoNf(d, 1, '2026-10', idx), { valor: 150000, notas: 1 });
+  assert.deepEqual(R.faturamentoNf(d, 1, '2026-10', idx), { valor: 150000, notas: 1, redutor: 0 });
 });
 
 test('contas que podemos lançar: os períodos de entrada e saída dão o mesmo que olhar o mês dia a dia', () => {

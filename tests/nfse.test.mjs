@@ -69,9 +69,9 @@ test('não residencial e duas empresas: 60% e 40% do mesmo aluguel, sem redutor'
   assert.equal(da.nbs, '110022000');
   assert.match(N.xmlDaDps(db), /<prest><CNPJ>11444777000161<\/CNPJ>/);
   assert.match(N.xmlDaDps(da), /<tpAmb>1<\/tpAmb>/);
-  // estimativa: base × 11,2% × 30% (redução de 70%)
+  // estimativa: base × 10,4% × 30% (redução de 70%; alíquota de referência de 10,5% do Senado, Resolução 61/2026)
   assert.equal(da.estimativa.base, a.valor);
-  assert.equal(da.estimativa.cbs, Math.round(a.valor * 0.112 * 0.3));
+  assert.equal(da.estimativa.cbs, Math.round(a.valor * 0.104 * 0.3));
 });
 
 test('cadastro incompleto: diz o que falta e onde corrigir', () => {
