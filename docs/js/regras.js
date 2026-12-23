@@ -8460,9 +8460,9 @@ export function situacaoCustos(d, imovelId, hoje = C.hojeIso()) {
 // --------------------------------------------------------------------------
 // Impostos por imóvel: a NF de cada recebimento × a alíquota efetiva da empresa no mês da emissão
 // (guia do contador, quando informada; senão a esperada). Sem NF ainda: estimado pela soma das alíquotas do mês
-// (até 12/2026: 11,33% = PIS/COFINS + IRPJ + CSLL; desde 01/2027: 10,83% = CBS/IBS 3,15% + IRPJ + CSLL).
+// (até 02/2027: 11,33% = PIS/COFINS + IRPJ + CSLL; desde 03/2027: 10,83% = CBS/IBS 3,15% + IRPJ + CSLL).
 // --------------------------------------------------------------------------
-/** Soma das alíquotas dos impostos de um mês (%). Ex.: '2026-12' → 11,33; '2027-01' → 10,83. Sem mês: o mês de hoje. */
+/** Soma das alíquotas dos impostos de um mês (%). Ex.: '2027-02' → 11,33; '2027-03' → 10,83. Sem mês: o mês de hoje. */
 export const aliquotaImpostos = (comp = C.hojeBrasilia().slice(0, 7)) => Math.round(impostosDoPeriodo(comp).reduce((t, x) => t + x.aliquota, 0) * 100) / 100;
 
 /**
@@ -10091,7 +10091,7 @@ export function desfazerAcordo(d, acordoId, usuario, hoje = C.hojeIso()) {
 // --------------------------------------------------------------------------
 /**
  * Lucro presumido de locação de imóveis próprios, sobre o faturamento de NF:
- * - até 12/2026: PIS/COFINS 3,65% (0,65% + 3%), guia mensal; desde 01/2027: CBS/IBS (``impostosDoPeriodo``);
+ * - até 02/2027: PIS/COFINS 3,65% (0,65% + 3%), guia mensal; desde 03/2027: CBS/IBS (``impostosDoPeriodo``);
  * - IRPJ 15% e CSLL 9% sobre o lucro presumido (32% do faturamento) = 4,80% e 2,88%, guias trimestrais;
  * - adicional do IRPJ: 10% do lucro presumido que passar de R$ 60.000,00 no trimestre (Lei 9.249/95, art. 3º, § 1º);
  * - LC 224/2025: presunção 10% maior (32% → 35,2%) na parte da receita do ano acima de R$ 5 milhões, controlada
@@ -10104,18 +10104,19 @@ export const IMPOSTOS = [
   { imposto: 'CSLL', aliquota: 2.88, mensal: false },
 ];
 /**
- * Reforma tributária (LC 214/2025): desde a competência 01/2027 a CBS e o IBS substituem o PIS/COFINS. Na locação a
+ * Reforma tributária (LC 214/2025): desde a competência 03/2027 a CBS e o IBS substituem o PIS/COFINS (era 01/2027;
+ * adiado pelo STF em 21/12/2026, ADIs 8.053 e 8.071, ainda sujeito ao Plenário: se mudar, basta trocar INICIO_CBS). Na locação a
  * alíquota é 30% da cheia (desconto de 70%), e o aluguel residencial tira da base o redutor social, uma vez por imóvel
  * por mês. As alíquotas, o desconto e o redutor vêm das regras da nota nacional (``nfse_*``, Sistema → Regras), as
  * mesmas da NFS-e: em 2027, (CBS 10,4% + IBS 0,05% + 0,05%) × 30% = 3,15% (Resolução do Senado 61/2026).
  * Guia: o saldo pago inteiro até o último dia útil do mês seguinte dispensa o recolhimento por estimativa (Ato
  * Conjunto RFB/CGIBS 15/2026); o contador confirma.
  */
-export const INICIO_CBS = '2027-01';
+export const INICIO_CBS = '2027-03';
 export const CBS_IBS = 'CBS/IBS';
 /** Alíquota da CBS + IBS sobre o aluguel (%), pelas regras: (10,4 + 0,05 + 0,05) × 30% = 3,15. */
 export const aliquotaCbsIbs = () => Math.round((Number(CR.regra('nfse_cbs_aliquota')) + Number(CR.regra('nfse_ibs_uf_aliquota')) + Number(CR.regra('nfse_ibs_mun_aliquota'))) * (100 - Number(CR.regra('nfse_reducao_locacao')))) / 100;
-/** Impostos de um mês: até 12/2026 os de ``IMPOSTOS``; desde 01/2027 a CBS/IBS no lugar do PIS/COFINS. */
+/** Impostos de um mês: até 02/2027 os de ``IMPOSTOS``; desde 03/2027 a CBS/IBS no lugar do PIS/COFINS. */
 export const impostosDoPeriodo = (comp) => (String(comp).slice(0, 7) >= INICIO_CBS
   ? [{ imposto: CBS_IBS, aliquota: aliquotaCbsIbs(), mensal: true, cbs: true }, ...IMPOSTOS.filter((x) => !x.mensal)]
   : IMPOSTOS);
@@ -10172,7 +10173,7 @@ function redutorDaNf(d, f, vistos) {
 
 /**
  * Faturamento de NFs emitidas (não canceladas) de uma empresa num mês, pela data de emissão: { valor, notas, redutor }
- * (``redutor``: o que sai da base da CBS/IBS, desde 01/2027). ``indice``: ``indiceFaturamento(d)``.
+ * (``redutor``: o que sai da base da CBS/IBS, desde 03/2027). ``indice``: ``indiceFaturamento(d)``.
  */
 export function faturamentoNf(d, emitenteId, comp, indice = null) {
   if (indice) {
@@ -10190,8 +10191,8 @@ const guiaDo = (d, emitenteId, imposto, periodo) => d.guias_impostos.find((g) =>
 /** Dia útil igual ou anterior à data (vencimento de tributo federal que cai em dia sem expediente bancário); feriados em calculos.js. */
 export const diaUtilAteh = C.diaUtilAteh;
 /**
- * Vencimento da guia: PIS/COFINS até o dia 25 do mês seguinte; CBS/IBS (desde 01/2027) e IRPJ/CSLL até o último dia útil
- * do mês seguinte (ao mês ou ao trimestre). Ex.: CBS/IBS de 01/2027 → 26/02/2027.
+ * Vencimento da guia: PIS/COFINS até o dia 25 do mês seguinte; CBS/IBS (desde 03/2027) e IRPJ/CSLL até o último dia útil
+ * do mês seguinte (ao mês ou ao trimestre). Ex.: CBS/IBS de 03/2027 → 30/04/2027.
  */
 export function vencimentoGuia(mensal, periodo) {
   if (mensal && periodo >= INICIO_CBS) return diaUtilAteh(C.somarDias(`${C.somarMeses(periodo, 2)}-01`, -1));
@@ -10242,7 +10243,7 @@ function transportado(d, e, x, comp, indice = null) {
   const passo = x.mensal ? 1 : 3;
   const atual = x.mensal ? comp : mesesDoTrimestre(comp)[2];
   let saldo = 0;
-  // a CBS/IBS começa em 01/2027: a sobra do PIS/COFINS de 2026 não passa para ela
+  // a CBS/IBS começa em 03/2027: a sobra do PIS/COFINS de antes não passa para ela
   const inicio = x.cbs && primeira < INICIO_CBS ? INICIO_CBS : primeira;
   for (let m = x.mensal ? inicio : mesesDoTrimestre(primeira)[2]; m < atual; m = C.somarMeses(m, passo)) {
     const total = saldo + guiasDoPeriodo(d, e, m, indice).find((g) => g.imposto === x.imposto).esperado;

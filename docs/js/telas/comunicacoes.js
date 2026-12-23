@@ -144,8 +144,8 @@ function telaNovoComunicado(q, editarId = null) {
   const editado = editarId ? buscar('comunicados', editarId) : null;
   if (editarId && !editado) return naoEncontrado('Comunicado não encontrado', '#/comunicacoes', 'Ver as comunicações');
   if (editado && !nadaEnviado(editado)) return `${voltar}<h1>${esc(editado.titulo)}</h1><div class="alerta aviso">Este comunicado já foi enviado (ou alguém já abriu o link): não dá mais para mudar. Crie um novo, se precisar.</div>`;
-  const chave = editado ? editado.modelo : CM.MODELOS[q.tema] ? q.tema : 'contatos';
-  const m = { ...(CM.MODELOS[chave] || CM.MODELOS.contatos), ...(editado ? Object.fromEntries(['titulo', 'assunto', 'texto', 'whatsapp', 'lembrete', 'aviso', 'ciencia', 'imagem'].map((k) => [k, editado[k] || ''])) : {}) };
+  const chave = editado ? editado.modelo : CM.modeloDoComunicado(q.tema) ? q.tema : 'contatos';
+  const m = { ...(CM.modeloDoComunicado(chave) || CM.MODELOS.contatos), ...(editado ? Object.fromEntries(['titulo', 'assunto', 'texto', 'whatsapp', 'lembrete', 'aviso', 'ciencia', 'imagem'].map((k) => [k, editado[k] || ''])) : {}) };
   const pessoas = editado ? editado.destinos : CM.destinatarios(d());
   if (!pessoas.length) return `${voltar}<h1>Novo comunicado a todos</h1><div class="alerta aviso">Não há inquilino com contrato ativo hoje: o comunicado não teria para quem ir.</div>`;
   const prazo = editado ? editado.prazo : C.somarDias(C.inicioDoPrazoAgora(), DIAS_PRAZO); // ex.: 18/11 às 10h → 28/11; às 21h → 29/11 (regra fim_expediente_hora)
@@ -158,7 +158,7 @@ function telaNovoComunicado(q, editarId = null) {
   const comLink = editado ? editado.destinos.filter((x) => x.url).length : 0;
   return `${voltar}<h1>${editado ? 'Corrigir o comunicado' : 'Novo comunicado a todos'}</h1>
     <form data-form="criarComunicado" class="cartao"><input type="hidden" name="modelo" value="${esc(chave)}">${editado ? `<input type="hidden" name="id" value="${editado.id}">` : ''}
-      <p><b>Modelo:</b> ${esc((CM.MODELOS[chave] || CM.MODELOS.contatos).nome)}</p>
+      <p><b>Modelo:</b> ${esc((CM.modeloDoComunicado(chave) || CM.MODELOS.contatos).nome)}</p>
       <p><b>Vai para ${pessoas.length} pessoa(s):</b> ${pessoas.filter((p) => p.tipo === 'inquilino').length} inquilino(s), ${pessoas.filter((p) => p.tipo === 'solidario').length} solidário(s), ${pessoas.filter((p) => p.tipo === 'representante').length} representante(s) de empresa e ${pessoas.filter((p) => p.tipo === 'fiador').length} fiador(es) dos contratos ativos${editado ? ' do dia em que foi criado' : ' de hoje'}.
         ${semContato.length ? `<br>${etiqueta(`${semContato.length} sem e-mail nem celular`, 'aviso')} ${esc(semContato.map((p) => p.nome).join(', '))}: o link aparece para você copiar e mandar de outro jeito.` : ''}</p>
       ${comLink ? `<div class="alerta aviso">${comLink} link(s) já gerado(s) deixam de valer ao salvar (são gerados de novo, com o texto corrigido, no envio).</div>` : ''}

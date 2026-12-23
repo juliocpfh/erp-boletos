@@ -1,5 +1,18 @@
 # O que ainda falta no sistema (e como fazer)
 
+## ONDE PARAMOS (23/12/2026)
+
+**#491 na `main`.** Hoje: **PR "CBS a partir de março e comunicado sem o Natal"** (branch `claude/cbs-marco-comunicado`). O STF adiou a CBS/IBS para **01/03/2027** (provisório; `CBS_2027.md`, item 000): em Financeiro → Impostos, janeiro e fevereiro ficam com PIS/COFINS 3,65%. O comunicado de boas festas virou "Novos contatos da empresa (e-mail e WhatsApp)".
+
+**Resolvido pelo dono (23/12):** comunicado de Natal enviado; ressarcimento e aviso do reajuste conferidos; contratos com multa ou juros em 0% corrigidos.
+
+**O que espera o dono:**
+- [ ] **Aceitar a PR.**
+- [ ] **30/12: renovar os certificados da ANK e da JCK** (já marcado; o da ANK vence em 02/01/2027) e pôr os dois no programa do PC.
+- [ ] **Contador:** mandar a folha "Perguntas para o contador - 23-12.pdf" (na pasta do projeto, fora do Git). A mais urgente: a nota nacional já em janeiro ou só em março? (a Fazenda anunciou março em 16/12, sem ato publicado até 20/12; no papel vale 01/01/2027).
+- [ ] **Se o Plenário do STF mudar o adiamento,** avisar o Claude: a data é uma só (`INICIO_CBS`, `regras.js`).
+- [ ] C6 parado; celular de verdade e ligar a NFS-e nacional: blocos abaixo.
+
 ## ONDE PARAMOS (22/12/2026)
 
 **#490 na `main`** (o comunicado de Natal já pode ser mandado). **PR #491** (branch `claude/ressarcimento-mes`): taxas acima do "Total sem desconto" no demonstrativo; total, desconto, multa e juros (em %) maiores e em cor; primeira caixa "Condomínio de (mês de referência)"; boleto do abatimento escolhido numa lista; aviso do reajuste, sem valor, no boleto anterior ao corrigido.
