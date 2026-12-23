@@ -167,6 +167,8 @@ function camposDoBoleto(d, cb, campos, hoje) {
     // sem moeda, para caber nas 100 letras do banco; no e-mail, "R$ 1.350,00" e por extenso)
     competencia_boleto: C.compBr(cb.competencia), descricao_boleto: R.dadosBoleto(d, cb, { moeda: 'R$ ' }).descricao,
     vencimento_boleto: C.dataBr(cb.vencimento), limite_pagamento: C.dataBr(limite),
+    // boleto anterior ao corrigido: o reajuste avisado sem o valor (22/12/2026)
+    aviso_reajuste: R.avisoDeReajuste(d, R.buscar(d, 'contratos', cb.contrato_id), cb, hoje),
     valor_em_dia: C.reais(t.a_pagar_pontual), valor_cheio: C.reais(t.a_pagar_sem_desconto),
     multa_pct: C.pct(cb.multa_percentual || 0), juros_pct: C.pct(cb.juros_mensal_percentual || 0),
     valor_hoje: C.reais(r.valor_devido), multa_hoje: C.reais(r.multa || 0), juros_hoje: C.reais(r.juros || 0),
@@ -174,7 +176,7 @@ function camposDoBoleto(d, cb, campos, hoje) {
     pix: b.pix_copia_cola || '', linha_digitavel: b.linha_digitavel || '',
   });
   return { nao_util: limite !== cb.vencimento, bonificacao_boleto: t.a_pagar_pontual < t.a_pagar_sem_desconto, pix: !!b.pix_copia_cola, linha_digitavel: !!b.linha_digitavel,
-    multa_juros: !R.semMultaJuros(cb) };
+    multa_juros: !R.semMultaJuros(cb), aviso_reajuste: !!campos.aviso_reajuste };
 }
 
 /** Valor inicial de cada pergunta do modelo (o que se digita na hora): datas em 'AAAA-MM-DD'. */

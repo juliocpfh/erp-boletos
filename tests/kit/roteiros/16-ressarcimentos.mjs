@@ -6,6 +6,26 @@ const MES = '2026-10';
 
 export default [
   {
+    // 22/12/2026 (decisão do dono): aviso do reajuste, sem valor, no boleto anterior ao corrigido (Nina entrou em 08/2026: o
+    // reajuste é o de 08/2027, e o aviso vai no boleto de 07/2027). Boleto posto e tirado aqui
+    nome: 'Aviso de reajuste no boleto anterior ao corrigido', rota: '#/cobrancas?comp=2027-07', lugares: ['computador', 'celular', 'nuvem'], limite: 60000,
+    async acoes(t) {
+      const criar = (comp) => t.app((A, x) => A.alterar((db) => A.R.inserir(db, 'cobrancas', A.R.montarCobranca(db, A.R.buscar(db, 'contratos', x.id), x.comp), 'kit').id), { id: t.ids.nina, comp });
+      const ids = [await criar('2027-07'), await criar('2027-06')];
+      try {
+        await t.abrir('#/cobrancas?comp=2027-07');
+        await t.esperarTexto('leva o aviso do reajuste');
+        await t.abrir(`#/cobranca/${ids[0]}`);
+        await t.esperarTexto('O aluguel do boleto que vence em 10/09/2027 terá o reajuste anual');
+        await t.abrir(`#/cobranca/${ids[1]}`);
+        await t.esperarTexto('Boleto 06/2027');
+        t.conferir(!(await t.texto()).includes('terá o reajuste anual'), 'sem o aviso no boleto de dois meses antes', '');
+      } finally {
+        await t.app((A, l) => A.alterar((db) => { for (const x of l) A.R.excluir(db, 'cobrancas', x, 'kit'); }), ids);
+      }
+    },
+  },
+  {
     nome: 'Ressarcimentos por condomínio (prédio do kit)', rota: `#/ressarcimentos?mes=${MES}`, lugares: ['computador', 'celular', 'nuvem'],
     espera: ['Ressarcimentos do condomínio', 'Rua do Prédio do Kit, 500', 'Administradora Teste', 'Nina Condomínio Teste', 'Fundo de obras', 'R$ 150,00', 'Otávio Condomínio Teste', 'a conferir'],
   },
@@ -44,7 +64,7 @@ export default [
       try {
         await t.pagina.locator('[name=descricao]').fill('Taxa do kit');
         await t.pagina.locator('[name=valor]').fill('10,00');
-        await t.pagina.locator('[name=vencimento_abatimento]').fill('2027-01');
+        await t.pagina.locator('[name=vencimento_abatimento]').selectOption({ label: 'Boleto de 12/2026, vence em 10/01/2027 (ainda não gerado)' });
         await t.esperarTexto('Boleto de referência 12/2026, vence 10/01/2027 (ainda não gerado)', 5000);
         await t.pagina.locator('form[data-form=cadastro] button[type=submit], form[data-form=cadastro] button:not([type])').first().click();
         await t.esperarTexto('Taxa do kit', 15000);

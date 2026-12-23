@@ -2,11 +2,11 @@
 
 ## ONDE PARAMOS (22/12/2026)
 
-**#490 na `main`** (o comunicado de Natal já pode ser mandado). **PR "Ressarcimento do condomínio"** (branch `claude/ressarcimento-mes`): taxas acima do "Total sem desconto" no demonstrativo; total, desconto, multa e juros (em %) maiores e em cor; primeira caixa "Condomínio de (mês de referência)" e aviso que diz qual mês pôr.
+**#490 na `main`** (o comunicado de Natal já pode ser mandado). **PR #491** (branch `claude/ressarcimento-mes`): taxas acima do "Total sem desconto" no demonstrativo; total, desconto, multa e juros (em %) maiores e em cor; primeira caixa "Condomínio de (mês de referência)"; boleto do abatimento escolhido numa lista; aviso do reajuste, sem valor, no boleto anterior ao corrigido.
 
 - [ ] **Aceitar a PR** e conferir o demonstrativo de um boleto com ressarcimento.
-- [ ] **Carta de reajuste (dúvida de 22/12):** reajuste de 01/2027, boleto que vence em 02/2027: a carta sai em janeiro com esse boleto, como hoje, ou o dono quer também um aviso sem o índice com o boleto enviado em dezembro?
-- [ ] **Dizer qual mês foi recusado** em "Abater no boleto que vence em" (não se repetiu no teste: mês sem boleto é aceito; só o de boleto já pago é recusado) e conferir se o lançamento não ficou "saiu sem o desconto".
+- [ ] **Aviso do reajuste (22/12):** conferir o texto num boleto que vence em 01/2027 de quem reajusta no boleto de 02/2027 (demonstrativo e e-mail do boleto).
+- [ ] **Conferir o ressarcimento relançado em 22/12:** se ele ficou no boleto já pago ("saiu sem o desconto"), Editar e escolher na lista o boleto novo.
 
 ## ONDE PARAMOS (21/12/2026)
 

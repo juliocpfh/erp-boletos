@@ -425,9 +425,11 @@ export const CADASTROS = {
     titulo: (r, q) => `Ressarcimento de condomínio - ${buscar('contratos', r ? r.contrato_id : q.contrato).inquilino_nome}`,
     // o mês do abatimento é perguntado pelo mês em que o boleto vence (dados reais de 24/11/2026: "12/2026" digitado para o
     // boleto que vence em 05/12 ia para o boleto de referência 12/2026, que vence em janeiro); gravado continua a referência
-    campos: () => F.RESSARCIMENTO.map((c) => (c.nome === 'descricao' ? { ...c, sugestoes: R.taxasCondominioUsadas(d()) }
-      : c.nome === 'competencia_abatimento' ? { nome: 'vencimento_abatimento', rotulo: 'Abater no boleto que vence em (mês do vencimento)', tipo: 'mes', autoMsg: true,
-        ajuda: 'O mês em que vence o boleto do aluguel (ex.: 12/2026 = o boleto que vence em dezembro). Em branco: o boleto que vence no mês seguinte ao pagamento do condomínio' }
+    campos: (r, q) => F.RESSARCIMENTO.map((c) => (c.nome === 'descricao' ? { ...c, sugestoes: R.taxasCondominioUsadas(d()) }
+      : c.nome === 'competencia_abatimento' ? { nome: 'vencimento_abatimento', rotulo: 'Abater em qual boleto do aluguel', tipo: 'opcao', autoMsg: true,
+        // lista dos boletos que podem receber (22/12/2026), em vez de digitar o mês
+        opcoes: R.boletosParaAbater(d(), buscar('contratos', r ? r.contrato_id : q.contrato), r && r.competencia_abatimento), vazio: 'Automático', largo: true,
+        ajuda: 'Só aparecem os boletos em aberto ou ainda não gerados. Automático: o que vence no mês seguinte ao pagamento do condomínio' }
         : c)),
     valores: (r) => ({ ...r, vencimento_abatimento: R.mesVencimentoDaCompetencia(buscar('contratos', r.contrato_id), r.competencia_abatimento) }),
     extraHtml: (r, q) => `<span hidden data-contrato-boleto="${Number(r ? r.contrato_id : q.contrato)}" data-mes-boleto="vencimento_abatimento" data-pagamento="data_pagamento" data-condominio="competencia_condominio"></span>`,
@@ -465,12 +467,12 @@ export const CADASTROS = {
         erros.valor = `Este ressarcimento já entrou como crédito no ${R.acertoDoCredito(d(), c).tipo === 'saida' ? 'cálculo final da saída' : 'acerto da devolução da garantia'}: não dá para mudar o valor nem o mês. Lance a diferença como um novo ressarcimento`;
       }
       const cb = R.boletoDoMes(d(), c.id, dados.competencia_abatimento);
-      // o erro diz qual mês pôr no campo (22/12/2026). Ex.: "ponha 01/2027 (boleto de referência 12/2026, … ainda não gerado)"
+      // o erro diz qual escolher (22/12/2026). Ex.: "Escolha o boleto de referência 12/2026, vence 10/01/2027 (ainda não gerado)"
       const proximo = cb ? R.proximoMesParaAbater(d(), c, dados.competencia_abatimento) : null;
-      const escolha = proximo ? `Ponha ${compBr(R.mesVencimentoDaCompetencia(c, proximo))}: ${R.textoBoletoDaCompetencia(d(), c, proximo)}` : 'Escolha o próximo boleto em aberto';
+      const escolha = proximo ? `Escolha o ${R.textoBoletoDaCompetencia(d(), c, proximo)}` : 'Escolha o próximo boleto em aberto';
       // a data posta agora (falta o comprovante → confirmado) também conta como entrar no boleto
       const confirmando = !!(r && !r.data_pagamento && dados.data_pagamento);
-      if (cb && cb.data_pagamento && (!r || confirmando || r.competencia_abatimento !== dados.competencia_abatimento) && (dados.data_pagamento || !r)) {
+      if (cb && cb.data_pagamento && (!r || confirmando || r.competencia_abatimento !== dados.competencia_abatimento)) {
         erros.vencimento_abatimento = `O boleto que vence em ${compBr(R.mesVencimentoDaCompetencia(c, dados.competencia_abatimento))} (referência ${compBr(dados.competencia_abatimento)}) já foi pago. ${escolha}`;
       }
       // boleto em acordo fica como estava no dia do acordo (aplicarRessarcimentos não mexe nele): o ressarcimento novo, de mês

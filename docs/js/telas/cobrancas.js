@@ -339,7 +339,7 @@ function tabelaBoletos(lista, hoje, ordem, url, opcoes = {}) {
           ${R.ehComplementoCaucao(cb) ? `<br>${etiqueta('complemento da caução · sem NF', 'info')}` : ''}
           ${R.ehSaldoSaida(cb) ? `<br>${etiqueta('saldo do cálculo final da saída · sem NF', 'info')}` : ''}
           ${R.ehParcelaAcordo(cb) ? `<br>${etiqueta(`acordo ${cb.acordo_parcela || ''} · ${cb.acordo_referente || ''}`.replace(/  +/g, ' '), 'info')}` : ''}
-          ${reajustes.has(c.id) && !R.ehBoletoAvulso(cb) ? `<br>${etiqueta(reajustes.get(c.id).corrigido ? 'reajuste: mandar a carta com este boleto' : 'reajuste: falta aplicar a correção', reajustes.get(c.id).corrigido ? 'aviso' : 'perigo')} ${link(`#/imprimir/carta?contrato=${c.id}&comp=${esc(cb.competencia)}`, 'Gerar carta', 'botao pequeno')}` : ''}</td>
+          ${reajustes.has(c.id) && !R.ehBoletoAvulso(cb) ? `<br>${etiqueta(reajustes.get(c.id).corrigido ? 'reajuste: mandar a carta com este boleto' : 'reajuste: falta aplicar a correção', reajustes.get(c.id).corrigido ? 'aviso' : 'perigo')} ${link(`#/imprimir/carta?contrato=${c.id}&comp=${esc(cb.competencia)}`, 'Gerar carta', 'botao pequeno')}` : ''}${R.avisoDeReajuste(d(), c, cb, hoje) ? `<br>${etiqueta('leva o aviso do reajuste', 'info')}` : ''}</td>
         <td>${dataBr(cb.vencimento)}
           ${!cb.data_pagamento ? `<br>${botao('copiar', 'Copiar texto do boleto', { texto: R.dadosBoleto(d(), cb).descricao })}` : ''}
           ${resumoBancoLinha(cb) ? `<br>${resumoBancoLinha(cb)}` : ''}${seloPdfEmail(cb, envios)}</td>
@@ -417,6 +417,7 @@ export function demonstrativo(cb) {
       <tr><td colspan="2" class="suave">Após o vencimento: + multa de ${pct(cb.multa_percentual)} + juros de ${pct(cb.juros_mensal_percentual)} ao mês, pro rata dia.</td></tr></table>
     ${cb.data_pagamento ? `<p><b>Pago em ${dataBr(cb.data_pagamento)}</b>${cb.dias_atraso ? ` com ${C.plural(cb.dias_atraso, 'dia')} de atraso` : ''} · recebido ${reais(cb.valor_pago)}</p>` : ''}</div>`;
   }
+  const avisoReajuste = R.avisoDeReajuste(d(), c, cb);
   return `<div class="demonstrativo"><div class="cabecalho"><div><h2 style="margin:0">Demonstrativo do boleto de aluguel</h2><div class="suave">Mês de referência ${compBr(cb.competencia)}</div></div>
       <div style="text-align:right"><div class="suave">Vencimento</div><div class="maior"><b>${dataBr(cb.vencimento)}</b></div></div></div>
     <div class="endereco">📍 ${esc(i.nome)} · ${esc(endereco(i))}</div>
@@ -435,6 +436,7 @@ export function demonstrativo(cb) {
       ${cb.reserva_utilizada ? linha('(-) Reserva paga na visita, abatida neste mês', `- ${reais(cb.reserva_utilizada)}`) : ''}
       <tr class="total"><td>Valor a pagar até ${dataBr(cb.vencimento)}${prazoNaoUtil(cb)}</td><td class="n maior">${reais(t.a_pagar_pontual)}</td></tr>
       <tr class="apos-vencimento"><td colspan="2">Após o vencimento: <b>${reais(t.a_pagar_sem_desconto)}</b> + <b class="multa-juros">multa de ${pct(cb.multa_percentual)}</b> + <b class="multa-juros">juros de ${pct(cb.juros_mensal_percentual)} ao mês</b>, pro rata dia${semJuros.length ? ` (sobre ${reais(t.base_multa)}: ${semJuros.join(' e ')} não ${semJuros.length > 1 ? 'têm' : 'tem'} multa nem juros)` : ''}.</td></tr></table>
+    ${avisoReajuste ? `<p class="aviso-reajuste"><b>Reajuste do aluguel:</b> ${esc(avisoReajuste)}</p>` : ''}
     ${cb.data_pagamento ? `<p><b>Pago em ${dataBr(cb.data_pagamento)}</b>${cb.pagou_em_dia ? ' (pagou até o vencimento; compensado depois)' : ''}${cb.dias_atraso ? ` com ${C.plural(cb.dias_atraso, 'dia')} de atraso${cb.data_pagou ? ` (pagou em ${dataBr(cb.data_pagou)})` : ''}: multa ${pct(cb.multa_percentual)} = ${reais(cb.multa)}; juros ${pct(cb.juros_mensal_percentual)} a.m. = ${reais(cb.juros)}` : ''} · recebido ${reais(cb.valor_pago)}</p>` : ''}
     ${cb.observacoes ? `<p class="pre">${esc(cb.observacoes)}</p>` : ''}</div>`;
 }

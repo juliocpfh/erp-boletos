@@ -698,7 +698,7 @@ function ligarMesDoBoleto(raiz) {
     if (semData) comp = R.competenciaDoAbatimentoPrevisto(c, condominio.value);
     const t = comp ? R.textoBoletoDaCompetencia(d(), c, comp) : '';
     const aviso = pagamento && !pagamento.value.trim() ? ' O desconto só entra no boleto quando a data do pagamento do condomínio for posta.' : '';
-    mensagemAuto(campo, t ? `${esc(emBranco || semData ? `Em branco: ${t}` : t.charAt(0).toUpperCase() + t.slice(1))}.${esc(aviso)}` : '');
+    mensagemAuto(campo, t ? `${esc(emBranco || semData ? `Automático: ${t}` : t.charAt(0).toUpperCase() + t.slice(1))}.${esc(aviso)}` : '');
   };
   campo.addEventListener('input', mostrar);
   campo.addEventListener('change', mostrar);

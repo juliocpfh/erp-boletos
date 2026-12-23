@@ -8816,6 +8816,27 @@ export function proximoMesParaAbater(d, c, comp) {
   return null;
 }
 
+/**
+ * Boletos em que o ressarcimento pode ser abatido, para escolher na lista (22/12/2026: "12/2026", o nome do boleto que vence em
+ * 01/2027, digitado no campo do vencimento caía no boleto já pago que vence em 12/2026): em aberto ou ainda não gerados, do mais
+ * antigo em aberto até 12 meses à frente, e o já gravado (``atual``). [[mês do vencimento, texto]].
+ * Ex.: ['2027-01', 'Boleto de 12/2026, vence em 10/01/2027 (ainda não gerado)'].
+ */
+export function boletosParaAbater(d, c, atual = null, hoje = C.hojeIso()) {
+  const mes = C.competenciaDe(hoje);
+  const comps = new Set(atual ? [atual] : []);
+  for (const cb of boletosDoContrato(d, c.id)) if (!ehBoletoAvulso(cb) && !boletoTravado(cb)) comps.add(cb.competencia);
+  for (let i = -2; i <= 12; i += 1) {
+    const m = C.somarMeses(mes, i);
+    if (!boletoDoMes(d, c.id, m) && !semBoletoNoMes(d, c, m)) comps.add(m);
+  }
+  return [...comps].sort().map((m) => {
+    const cb = boletoDoMes(d, c.id, m);
+    const situacao = !cb ? (semBoletoNoMes(d, c, m) ? ' (sem boleto: crédito)' : ' (ainda não gerado)') : cb.data_pagamento ? ' (já pago)' : boletoTravado(cb) ? ' (não muda mais)' : ' (em aberto)';
+    return [mesVencimentoDaCompetencia(c, m), `Boleto de ${C.compBr(m)}, vence em ${C.dataBr(cb ? cb.vencimento : vencimentoDoContrato(d, c, m))}${situacao}`];
+  });
+}
+
 /** Competência do boleto que vence no mês seguinte ao pagamento da taxa pelo inquilino. */
 export function competenciaDoAbatimento(c, dataPagamento) {
   const vence = C.somarMeses(C.competenciaDe(dataPagamento), 1);
@@ -9571,6 +9592,22 @@ export function reajusteNaCompetencia(d, c, comp, hoje = C.hojeIso(), doContrato
 export function vencimentoDoReajuste(d, c, comp) {
   const cb = boletoDoMes(d, c.id, comp);
   return cb ? cb.vencimento : vencimentoDoContrato(d, c, comp);
+}
+
+/**
+ * Aviso do reajuste que vai com o boleto anterior ao corrigido (decisão do dono, 22/12/2026): esse boleto sai antes de o índice
+ * ser publicado, então avisa sem o valor; a carta, com o valor novo, vai com o boleto já corrigido. '' quando não é o caso (outro
+ * mês, já corrigido ou renegociado, contrato que acaba antes, mês do reajuste que já passou).
+ * Ex.: reajuste de 01/2027 → no boleto de 12/2026 (vence em 10/01/2027, enviado em 25/12/2026): "O aluguel do boleto que vence em
+ * 10/02/2027 terá o reajuste anual pelo IGP-M, …O índice só é publicado em 01/2027: …".
+ */
+export function avisoDeReajuste(d, c, cb, hoje = C.hojeIso()) {
+  if (!c || !cb || ehBoletoAvulso(cb)) return '';
+  const comp = C.somarMeses(cb.competencia, 1);
+  if (comp < C.competenciaDe(hoje) || (c.data_saida && c.data_saida < `${comp}-01`) || semBoletoNoMes(d, c, comp)) return '';
+  const r = reajusteNaCompetencia(d, c, comp, hoje);
+  if (!r || r.corrigido) return '';
+  return `O aluguel do boleto que vence em ${C.dataBr(vencimentoDoReajuste(d, c, comp))} terá o reajuste anual pelo ${c.indice_correcao ? `${c.indice_correcao}, ` : 'índice '}previsto no contrato. O índice só é publicado em ${C.compBr(comp)}: o novo valor será informado na carta de reajuste, com aquele boleto.`;
 }
 
 /** Próximo reajuste a tratar: o último que já devia ter acontecido (ou acontece no mês seguinte), sem correção ou sem carta. */

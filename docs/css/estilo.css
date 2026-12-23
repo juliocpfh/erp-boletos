@@ -173,6 +173,8 @@ button.botao-ajuda[aria-expanded="true"] { background: var(--primaria); color: #
 /* pedido do dono de 22/12/2026: total sem desconto, desconto, multa e juros maiores e em outra cor */
 .demonstrativo tr.sem-desconto td { font-size: 18px; color: var(--primaria); }
 .demonstrativo tr.desconto-pontual td { font-size: 17px; font-weight: 700; color: var(--ok); }
+/* aviso do reajuste no boleto anterior ao corrigido (22/12/2026) */
+.demonstrativo .aviso-reajuste { border: 1px solid var(--aviso); border-radius: 6px; padding: 8px 12px; margin: 12px 0 0; }
 .demonstrativo tr.apos-vencimento td { font-size: 16px; }
 .demonstrativo .multa-juros { font-size: 18px; color: var(--perigo); white-space: nowrap; }
 

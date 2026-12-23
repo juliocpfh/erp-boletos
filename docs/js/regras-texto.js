@@ -32,6 +32,7 @@ export const REGRAS_TEXTO = `REGRAS DO SISTEMA - ADMINISTRAÇÃO DE IMÓVEIS
 - Usa o índice acumulado dos últimos 12 meses até o mês anterior ao corrigido (IGP-M, IPCA, INPC e IGP-DI vêm do Banco Central para conferir; outros, como o IVAR, são digitados).
 - Reajustes são aplicados e desfeitos só na tela Reajustes, na ordem (o de ano anterior primeiro).
 - Antes de aplicar, dá para mudar o índice (recalcula os aluguéis), o aluguel cheio ou o bonificado (recalculam o índice e o outro aluguel), por exemplo para arredondar.
+- O boleto anterior ao corrigido leva um aviso de que haverá reajuste, sem o valor (o índice ainda não saiu), no demonstrativo e no e-mail do boleto.
 - A carta de reajuste vai junto com o boleto do aluguel já corrigido e só no reajuste do ano corrente, com os valores aplicados. Cita o índice aplicado (e, se foi digitado, também o acumulado do índice).
 - Corrigir o aluguel inicial refaz os reajustes já lançados em cadeia (mesmo percentual).
 - O percentual de bonificação sai do aluguel inicial e vale também para o aluguel corrigido.
