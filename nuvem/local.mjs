@@ -92,5 +92,5 @@ http.createServer(async (req, res) => {
   }
 }).listen(PORTA, '127.0.0.1', () => console.log(`Nuvem de teste em http://localhost:${PORTA} (e-mail ${env.EMAIL_TESTE}; dados em ${arquivoDb})`));
 
-// o cron dos e-mails agendados (no Cloudflare, Cron Trigger de 5 em 5 minutos): aqui, a cada minuto
-setInterval(() => { rodarAgendados(env, { simular: env.SIMULAR_GMAIL === '1' }).catch((e) => console.error('agendados', e)); }, 60000).unref();
+// o cron dos e-mails agendados (no Cloudflare, Cron Trigger de 5 em 5 minutos): aqui, a cada minuto, pelo relógio do cofre (/__relogio)
+setInterval(() => { rodarAgendados(env, { agora: new Date(cofre.cofre.relogio()), simular: env.SIMULAR_GMAIL === '1' }).catch((e) => console.error('agendados', e)); }, 60000).unref();

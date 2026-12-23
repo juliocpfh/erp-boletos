@@ -162,6 +162,7 @@ button.botao-ajuda[aria-expanded="true"] { background: var(--primaria); color: #
   /* demonstrativo do boleto no celular: a linha "Aluguel R$ 1.500,00 (Bonif. R$ 1.350,00)" quebra e a margem fica menor */
   .demonstrativo { padding: 12px; }
   .demonstrativo td.n { white-space: normal; }
+  .demonstrativo tr.total td.n, .demonstrativo tr.desconto-pontual td.n { white-space: nowrap; } /* o "R$" não se separa do valor */
   /* troca de mês em Boletos: campo do mês e "Ir" numa linha própria */
   form.mes-boletos { flex-basis: 100%; order: 3; flex-wrap: nowrap; }
   form.mes-boletos .campo-mes { flex: 1; min-width: 0; }
@@ -169,6 +170,13 @@ button.botao-ajuda[aria-expanded="true"] { background: var(--primaria); color: #
 .lista-demonstrativos { max-width: 800px; margin: 0 auto; } /* o PDF encolhe a largura da lista: sem limite, a letra saía com 5,6 pt */
 .demonstrativo { background: #fff; max-width: 800px; margin: 0 auto 24px; padding: 24px; border: 1px solid var(--borda); }
 .demonstrativo table td, .demonstrativo table th { padding: 5px 6px; }
+/* pedido do dono de 22/12/2026: total sem desconto, desconto, multa e juros maiores e em outra cor */
+.demonstrativo tr.sem-desconto td { font-size: 18px; color: var(--primaria); }
+.demonstrativo tr.desconto-pontual td { font-size: 17px; font-weight: 700; color: var(--ok); }
+/* aviso do reajuste no boleto anterior ao corrigido (22/12/2026) */
+.demonstrativo .aviso-reajuste { border: 1px solid var(--aviso); border-radius: 6px; padding: 8px 12px; margin: 12px 0 0; }
+.demonstrativo tr.apos-vencimento td { font-size: 16px; }
+.demonstrativo .multa-juros { font-size: 18px; color: var(--perigo); white-space: nowrap; }
 
 /* Fatura de locação: mesmo desenho da planilha LOJA1 */
 .fatura-xls { background: #fff; width: max-content; margin: 0 auto 24px; padding: 12px; color: #000;

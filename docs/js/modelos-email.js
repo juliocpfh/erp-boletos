@@ -415,7 +415,10 @@ Vencimento: {vencimento_boleto}[se nao_util] (não é dia útil: vale até {limi
 Valor até o vencimento: {valor_em_dia}[se bonificacao_boleto] (com a bonificação)[fim]
 Valor depois do vencimento: {valor_cheio}[se multa_juros], mais multa de {multa_pct} e juros de {juros_pct} ao mês[fim]
 
-DESCRITIVO
+[se aviso_reajuste]REAJUSTE DO ALUGUEL
+{aviso_reajuste}
+
+[fim]DESCRITIVO
 {descricao_boleto}`,
   },
   // NFS-e nacional autorizada (pacote 100mil, melhoria 52): botão "Enviar a NFS-e por e-mail" na tela da nota (alvo { contrato,
@@ -465,6 +468,8 @@ O prazo da notificação de {notificacao_data}, sobre {notificacao_assunto_minus
  * fica). O sinal de feito (opcional) é para o antigo que continua dentro do novo: com ele no texto, não troca de novo.
  */
 export const ATUALIZACOES_EMAIL = [
+  // aviso do reajuste no boleto anterior ao corrigido (dono, 22/12/2026)
+  ['boleto_envio', 'DESCRITIVO\n{descricao_boleto}', '[se aviso_reajuste]REAJUSTE DO ALUGUEL\n{aviso_reajuste}\n\n[fim]DESCRITIVO\n{descricao_boleto}', '{aviso_reajuste}'],
   // ajustes do advogado no termo da reserva (24/11/2026, itens 1.2 e 1.4): contato antes do fim do prazo; reprovação por escrito
   // a empresa desistiu da reserva (dono, 25/11/2026): a justificativa externa vai para o cliente
   ['ficha_devolucao', 'Anexos: o comprovante e o termo de devolução e quitação.\n\nA ficha está encerrada', 'Anexos: o comprovante e o termo de devolução e quitação.\n[se motivo_desistencia]\nNão seguimos com a reserva: {motivo_desistencia}\n[fim]\nA ficha está encerrada'],

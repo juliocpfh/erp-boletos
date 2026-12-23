@@ -1,5 +1,13 @@
 # O que ainda falta no sistema (e como fazer)
 
+## ONDE PARAMOS (22/12/2026)
+
+**#490 na `main`** (o comunicado de Natal já pode ser mandado). **PR #491** (branch `claude/ressarcimento-mes`): taxas acima do "Total sem desconto" no demonstrativo; total, desconto, multa e juros (em %) maiores e em cor; primeira caixa "Condomínio de (mês de referência)"; boleto do abatimento escolhido numa lista; aviso do reajuste, sem valor, no boleto anterior ao corrigido.
+
+- [ ] **Aceitar a PR** e conferir o demonstrativo de um boleto com ressarcimento.
+- [ ] **Aviso do reajuste (22/12):** conferir o texto num boleto que vence em 01/2027 de quem reajusta no boleto de 02/2027 (demonstrativo e e-mail do boleto).
+- [ ] **Conferir o ressarcimento relançado em 22/12:** se ele ficou no boleto já pago ("saiu sem o desconto"), Editar e escolher na lista o boleto novo.
+
 ## ONDE PARAMOS (21/12/2026)
 
 **#489 na `main`** (CBS 10,4% desde 01/2027 e imagem no e-mail das mensagens). **PR "Boas festas com os contatos novos"** (branch `claude/natal-contatos`): comunicado novo com o Natal, o cartão no e-mail, o e-mail e o WhatsApp novos e o link para confirmar que recebeu.
