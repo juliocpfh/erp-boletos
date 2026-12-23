@@ -114,6 +114,8 @@ function bloqueios() {
   window.open = function kitAbrir(u, ...r) { if (ehPrograma(u)) { window.__kitLinks.push(String(u)); return null; } return abrir.call(window, u, ...r); };
   const atribuir = Location.prototype.assign;
   Location.prototype.assign = function kitAtribuir(u) { if (ehPrograma(u)) { window.__kitLinks.push(String(u)); return; } return atribuir.call(this, u); };
+  // registrado antes de qualquer script da página: roda antes do aviso do sistema (ver irPara)
+  window.addEventListener('hashchange', () => window.__kitTroca?.());
   window.print = () => { window.__kitImpressoes = (window.__kitImpressoes || 0) + 1; };
 }
 
@@ -144,9 +146,18 @@ async function irPara(pagina, rota) {
   await pagina.evaluate((h) => {
     for (const f of document.querySelectorAll('[data-alterado]')) delete f.dataset.alterado;
     document.querySelector('.janela-fundo, dialog[open]')?.remove?.();
-    const app = document.getElementById('app');
-    if (app) { const s = document.createElement('i'); s.id = 'kit-sentinela'; app.appendChild(s); }
-    if (location.hash === h) window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = h;
+    // a sentinela entra no próprio aviso da troca, antes do sistema (`bloqueios`): posta antes do aviso, um desenho da tela
+    // anterior que ainda terminava a apagava e o kit lia a tela velha (22/12/2026: "Dinheiro a devolver" no celular, Bruno na
+    // nuvem). Depois do aviso, o sistema já descarta o desenho antigo (`desenhos`, em mostrar)
+    return new Promise((pronto) => {
+      window.__kitTroca = () => {
+        window.__kitTroca = null;
+        const app = document.getElementById('app');
+        if (app) { const s = document.createElement('i'); s.id = 'kit-sentinela'; app.appendChild(s); }
+        pronto();
+      };
+      if (location.hash === h) window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = h;
+    });
   }, rota);
   await esperarDesenho(pagina);
 }

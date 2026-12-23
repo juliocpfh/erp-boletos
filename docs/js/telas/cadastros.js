@@ -465,15 +465,18 @@ export const CADASTROS = {
         erros.valor = `Este ressarcimento já entrou como crédito no ${R.acertoDoCredito(d(), c).tipo === 'saida' ? 'cálculo final da saída' : 'acerto da devolução da garantia'}: não dá para mudar o valor nem o mês. Lance a diferença como um novo ressarcimento`;
       }
       const cb = R.boletoDoMes(d(), c.id, dados.competencia_abatimento);
+      // o erro diz qual mês pôr no campo (22/12/2026). Ex.: "ponha 01/2027 (boleto de referência 12/2026, … ainda não gerado)"
+      const proximo = cb ? R.proximoMesParaAbater(d(), c, dados.competencia_abatimento) : null;
+      const escolha = proximo ? `Ponha ${compBr(R.mesVencimentoDaCompetencia(c, proximo))}: ${R.textoBoletoDaCompetencia(d(), c, proximo)}` : 'Escolha o próximo boleto em aberto';
       // a data posta agora (falta o comprovante → confirmado) também conta como entrar no boleto
       const confirmando = !!(r && !r.data_pagamento && dados.data_pagamento);
       if (cb && cb.data_pagamento && (!r || confirmando || r.competencia_abatimento !== dados.competencia_abatimento) && (dados.data_pagamento || !r)) {
-        erros.vencimento_abatimento = `O boleto que vence em ${compBr(R.mesVencimentoDaCompetencia(c, dados.competencia_abatimento))} (referência ${compBr(dados.competencia_abatimento)}) já foi pago. Escolha o próximo boleto em aberto`;
+        erros.vencimento_abatimento = `O boleto que vence em ${compBr(R.mesVencimentoDaCompetencia(c, dados.competencia_abatimento))} (referência ${compBr(dados.competencia_abatimento)}) já foi pago. ${escolha}`;
       }
       // boleto em acordo fica como estava no dia do acordo (aplicarRessarcimentos não mexe nele): o ressarcimento novo, de mês
       // trocado ou de valor mudado não seria abatido. Ex.: boleto de 10/2026 em acordo → escolha 11/2026
       if (cb && !cb.data_pagamento && R.emAcordo(cb) && dados.data_pagamento && (!r || confirmando || r.competencia_abatimento !== dados.competencia_abatimento || dados.valor !== r.valor)) {
-        erros.vencimento_abatimento = `O boleto que vence em ${compBr(R.mesVencimentoDaCompetencia(c, dados.competencia_abatimento))} (referência ${compBr(dados.competencia_abatimento)}) está em acordo (fica como estava no dia do acordo) e não recebe o ressarcimento. Escolha o próximo boleto em aberto`;
+        erros.vencimento_abatimento = `O boleto que vence em ${compBr(R.mesVencimentoDaCompetencia(c, dados.competencia_abatimento))} (referência ${compBr(dados.competencia_abatimento)}) está em acordo (fica como estava no dia do acordo) e não recebe o ressarcimento. ${escolha}`;
       }
       // boleto do abatimento já pago com este ressarcimento: mudar o valor não muda o boleto pago. Lance a diferença como
       // outro ressarcimento, no próximo boleto em aberto

@@ -1,5 +1,13 @@
 # O que ainda falta no sistema (e como fazer)
 
+## ONDE PARAMOS (22/12/2026)
+
+**#490 na `main`** (o comunicado de Natal já pode ser mandado). **PR "Ressarcimento do condomínio"** (branch `claude/ressarcimento-mes`): taxas acima do "Total sem desconto" no demonstrativo; total, desconto, multa e juros (em %) maiores e em cor; primeira caixa "Condomínio de (mês de referência)" e aviso que diz qual mês pôr.
+
+- [ ] **Aceitar a PR** e conferir o demonstrativo de um boleto com ressarcimento.
+- [ ] **Carta de reajuste (dúvida de 22/12):** reajuste de 01/2027, boleto que vence em 02/2027: a carta sai em janeiro com esse boleto, como hoje, ou o dono quer também um aviso sem o índice com o boleto enviado em dezembro?
+- [ ] **Dizer qual mês foi recusado** em "Abater no boleto que vence em" (não se repetiu no teste: mês sem boleto é aceito; só o de boleto já pago é recusado) e conferir se o lançamento não ficou "saiu sem o desconto".
+
 ## ONDE PARAMOS (21/12/2026)
 
 **#489 na `main`** (CBS 10,4% desde 01/2027 e imagem no e-mail das mensagens). **PR "Boas festas com os contatos novos"** (branch `claude/natal-contatos`): comunicado novo com o Natal, o cartão no e-mail, o e-mail e o WhatsApp novos e o link para confirmar que recebeu.

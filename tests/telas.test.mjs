@@ -287,6 +287,8 @@ test('ressarcimento para o boleto de um mês em acordo é recusado na tela (o bo
   const campos = (mes) => ({ campos: [['competencia_condominio', '2026-06'], ['descricao', 'Fundo de obras'], ['valor', '150,00'], ['data_pagamento', '2026-06-05'], ['vencimento_abatimento', R.mesVencimentoDaCompetencia(c, mes)]] });
   const r = await T.FORMULARIOS.cadastro(campos('2026-07'), rota);
   assert.match(r.erros.vencimento_abatimento, /referência 07\/2026\) está em acordo/);
+  // o erro diz qual mês pôr (22/12/2026): o de 08/2026, que vence em 09/2026, ainda não foi gerado
+  assert.match(r.erros.vencimento_abatimento, /Ponha 09\/2026: boleto de referência 08\/2026, vence \d\d\/09\/2026 \(ainda não gerado\)/);
   assert.equal(E.d.ressarcimentos.length, 0, 'nada foi gravado');
   // outro mês, em aberto, passa
   const { CADASTROS } = await import('../docs/js/telas/cadastros.js');

@@ -429,12 +429,12 @@ export function demonstrativo(cb) {
       ${cb.fci ? linha(`FCI: fundo de conservação do imóvel${c.fci_percentual ? ` (${pct(c.fci_percentual)} do aluguel bonificado)` : ''}, devolvido corrigido na saída`, reais(cb.fci)) : ''}
       ${R.partesDosOutros(cb).map((p) => (p.valor > 0 ? linha(`Cobrança adicional${p.texto ? `: ${esc(p.texto)}` : ''}`, reais(p.valor))
     : linha(`(-) Ressarcimento${p.texto ? `: ${esc(p.texto)}` : ''}`, `- ${reais(-p.valor)}`))).join('')}
-      <tr class="total"><td>Total sem desconto</td><td class="n">${reais(t.total_sem_desconto)}</td></tr>
-      ${cb.desconto ? linha('(-) Desconto de pontualidade, se pago até o vencimento', `- ${reais(cb.desconto)}`) : ''}
-      ${cb.reserva_utilizada ? linha('(-) Reserva paga na visita, abatida neste mês', `- ${reais(cb.reserva_utilizada)}`) : ''}
       ${linhasRessarcimento(cb, linha)}
+      <tr class="total sem-desconto"><td>Total sem desconto</td><td class="n">${reais(t.total_sem_desconto)}</td></tr>
+      ${cb.desconto ? `<tr class="desconto-pontual"><td>(-) Desconto de pontualidade, se pago até o vencimento</td><td class="n">- ${reais(cb.desconto)}</td></tr>` : ''}
+      ${cb.reserva_utilizada ? linha('(-) Reserva paga na visita, abatida neste mês', `- ${reais(cb.reserva_utilizada)}`) : ''}
       <tr class="total"><td>Valor a pagar até ${dataBr(cb.vencimento)}${prazoNaoUtil(cb)}</td><td class="n maior">${reais(t.a_pagar_pontual)}</td></tr>
-      <tr><td colspan="2" class="suave">Após o vencimento: ${reais(t.a_pagar_sem_desconto)} + multa de ${pct(cb.multa_percentual)} + juros de ${pct(cb.juros_mensal_percentual)} ao mês, pro rata dia${semJuros.length ? ` (sobre ${reais(t.base_multa)}: ${semJuros.join(' e ')} não ${semJuros.length > 1 ? 'têm' : 'tem'} multa nem juros)` : ''}.</td></tr></table>
+      <tr class="apos-vencimento"><td colspan="2">Após o vencimento: <b>${reais(t.a_pagar_sem_desconto)}</b> + <b class="multa-juros">multa de ${pct(cb.multa_percentual)}</b> + <b class="multa-juros">juros de ${pct(cb.juros_mensal_percentual)} ao mês</b>, pro rata dia${semJuros.length ? ` (sobre ${reais(t.base_multa)}: ${semJuros.join(' e ')} não ${semJuros.length > 1 ? 'têm' : 'tem'} multa nem juros)` : ''}.</td></tr></table>
     ${cb.data_pagamento ? `<p><b>Pago em ${dataBr(cb.data_pagamento)}</b>${cb.pagou_em_dia ? ' (pagou até o vencimento; compensado depois)' : ''}${cb.dias_atraso ? ` com ${C.plural(cb.dias_atraso, 'dia')} de atraso${cb.data_pagou ? ` (pagou em ${dataBr(cb.data_pagou)})` : ''}: multa ${pct(cb.multa_percentual)} = ${reais(cb.multa)}; juros ${pct(cb.juros_mensal_percentual)} a.m. = ${reais(cb.juros)}` : ''} · recebido ${reais(cb.valor_pago)}</p>` : ''}
     ${cb.observacoes ? `<p class="pre">${esc(cb.observacoes)}</p>` : ''}</div>`;
 }

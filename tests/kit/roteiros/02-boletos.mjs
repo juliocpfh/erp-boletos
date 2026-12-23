@@ -4,7 +4,7 @@ export default [
   { nome: 'Boletos de 11/2026', rota: '#/cobrancas?comp=2026-11', espera: ['Boletos de 11/2026', 'Ana Caução Teste', 'R$ 1.808,50', 'Diego Proporcional Teste', 'R$ 900,00'] },
   {
     nome: 'Boleto com tarifa e PDF do banco (Ana)', rota: (k) => `#/cobranca/${k.ids.anaBoleto}`,
-    espera: ['Boleto 11/2026', 'Em aberto', 'Aluguel R$ 1.800,00', 'Tarifa de emissão do boleto R$ 8,50', 'Total sem desconto R$ 1.808,50', 'Vencimento 10/12/2026', 'boleto-11-2026.pdf'],
+    espera: ['Boleto 11/2026', 'Em aberto', 'Aluguel R$ 1.800,00', 'Tarifa de emissão do boleto R$ 8,50', 'Total sem desconto R$ 1.808,50', '+ multa de 2% + juros de 1% ao mês, pro rata dia', 'Vencimento 10/12/2026', 'boleto-11-2026.pdf'],
   },
   {
     nome: 'Boleto atrasado: multa e juros (Bruno)', rota: (k) => `#/cobranca/${k.ids.brunoAtrasado}`,

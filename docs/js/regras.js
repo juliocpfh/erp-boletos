@@ -8802,6 +8802,20 @@ export function textoBoletoDaCompetencia(d, c, comp) {
   return `boleto de referência ${C.compBr(comp)}, vence ${C.dataBr(venc)}${cb ? (cb.data_pagamento ? ' (já pago)' : '') : ' (ainda não gerado)'}`;
 }
 
+/**
+ * Primeiro mês de referência depois de ``comp`` cujo boleto ainda recebe o ressarcimento (em aberto ou ainda não gerado); null
+ * se o contrato acaba antes (22/12/2026). Ex.: o de 11/2026 já pago e o de 12/2026 ainda não gerado → '2026-12'.
+ */
+export function proximoMesParaAbater(d, c, comp) {
+  for (let i = 1; i <= 24; i += 1) {
+    const m = C.somarMeses(comp, i);
+    const cb = boletoDoMes(d, c.id, m);
+    if (!cb) return semBoletoNoMes(d, c, m) ? null : m;
+    if (!boletoTravado(cb)) return m;
+  }
+  return null;
+}
+
 /** Competência do boleto que vence no mês seguinte ao pagamento da taxa pelo inquilino. */
 export function competenciaDoAbatimento(c, dataPagamento) {
   const vence = C.somarMeses(C.competenciaDe(dataPagamento), 1);

@@ -164,7 +164,7 @@ export const REGISTRO_COBRANCA = [
 
 /** Taxa do proprietário (condomínio) paga pelo inquilino: volta para ele no boleto do aluguel. */
 export const RESSARCIMENTO = [
-  campo('competencia_condominio', 'Mês do boleto do condomínio', 'mes', { obrig: true }),
+  campo('competencia_condominio', 'Condomínio de (mês de referência)', 'mes', { obrig: true, ajuda: 'O mês a que o condomínio se refere, não o do vencimento (ex.: condomínio de 12/2026, que vence em 01/2027)' }),
   campo('descricao', 'Taxa', 'texto', { obrig: true, sugestoes: [], ajuda: 'Escreva o nome da taxa: nas próximas vezes ele aparece para escolher, e dá para mudar' }),
   campo('valor', 'Valor pago pelo inquilino', 'dinheiro', { obrig: true }),
   // em branco: lançado antes do pagamento, "falta o comprovante"; o desconto só entra no boleto com a data (decisão do dono, 24/11/2026)
