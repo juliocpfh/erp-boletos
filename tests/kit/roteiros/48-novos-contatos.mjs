@@ -1,5 +1,5 @@
-// Kit de teste: pedido do dono de 21/12/2026. Comunicado "Boas festas e novos contatos da empresa (e-mail e WhatsApp)": uma
-// mensagem só com o Natal, o cartão no e-mail, o e-mail e o WhatsApp novos e o link para confirmar. Só na nuvem (comunicado
+// Kit de teste: pedido do dono de 23/12/2026. Comunicado "Novos contatos da empresa (e-mail e WhatsApp)" (era o de boas festas,
+// sem o Natal): o e-mail e o WhatsApp novos, imagem opcional e o link para confirmar que recebeu. Só na nuvem (comunicado
 // pede a nuvem). Fica no fim: grava (um comunicado novo).
 
 // PNG de 1 × 1 ponto (fictício)
@@ -7,11 +7,11 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
 export default [
   {
-    nome: 'Modelo de boas festas com os contatos novos na lista', rota: '#/comunicacoes?ver=modelos', lugares: ['computador', 'nuvem'],
-    espera: ['Boas festas e novos contatos da empresa (e-mail e WhatsApp)', 'feliz Natal'],
+    nome: 'Modelo dos contatos novos na lista', rota: '#/comunicacoes?ver=modelos', lugares: ['computador', 'nuvem'],
+    espera: ['Novos contatos da empresa (e-mail e WhatsApp)', 'Temos contatos novos. Salve na sua agenda:'],
   },
   {
-    nome: 'Comunicado de boas festas com cartão e WhatsApp novo', rota: '#/comunicacoes?ver=novo&tema=natal', lugares: ['nuvem'], limite: 90000,
+    nome: 'Comunicado dos contatos novos com imagem e WhatsApp novo', rota: '#/comunicacoes?ver=novo&tema=novos', lugares: ['nuvem'], limite: 90000,
     async acoes(t) {
       const p = t.pagina;
       await t.esperarTexto('WhatsApp novo da empresa');
@@ -22,15 +22,15 @@ export default [
       await t.preencher('[name=email_empresa]', 'administracao@exemplo.com.br');
       await t.clicar('form[data-form=criarComunicado] button:not([type])');
       await t.esperarTexto('Comunicado criado. Confira a prévia e envie.');
-      await t.esperarTexto('Boas festas, novos contatos da administração');
+      await t.esperarTexto('Novos contatos da administração');
       t.conferir(await p.locator('[data-imagem-do-comunicado] img').count() === 1, 'cartão na página do comunicado', '');
-      const gravado = await t.app((A) => { const c = (A.E.d.comunicados || []).filter((x) => x.modelo === 'natal').pop(); return c ? String(c.imagem || '').slice(0, 23) : ''; });
+      const gravado = await t.app((A) => { const c = (A.E.d.comunicados || []).filter((x) => x.modelo === 'novos').pop(); return c ? String(c.imagem || '').slice(0, 23) : ''; });
       t.conferir(gravado === 'data:image/jpeg;base64,', 'cartão gravado no comunicado', gravado);
       await t.clicar('[data-acao=previaComunicado]');
       await p.locator('dialog[open] [data-previa-email]').waitFor({ timeout: 10000 });
       const html = await p.locator('dialog[open] [data-previa-email]').innerHTML();
       t.conferir(/src="data:image\/jpeg/.test(html || ''), 'cartão dentro da prévia do e-mail', '');
-      t.conferir(/feliz Natal/.test(html || '') && /WhatsApp: \(41\) 99999-0000/.test(html || ''), 'Natal e WhatsApp novo no e-mail', '');
+      t.conferir(!/Natal/.test(html || '') && /WhatsApp: \(41\) 99999-0000/.test(html || ''), 'WhatsApp novo no e-mail, sem o Natal', '');
       const texto = await p.locator('dialog[open]').innerText();
       t.conferir(/Recebi os contatos novos da administração/.test(texto), 'frase do aceite fala dos contatos novos', '');
       await t.clicar('dialog[open] button[value=sim]');

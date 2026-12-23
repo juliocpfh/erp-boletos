@@ -1,5 +1,5 @@
-// Kit de teste: pedidos do dono de 21/12/2026. (1) Financeiro → Impostos: desde 01/2027 a guia CBS/IBS (3,15%) entra no lugar
-// do PIS/COFINS (12/2026 continua com o PIS/COFINS). (2) Mensagens aos inquilinos: "Imagem no e-mail" (cartão de Natal) é
+// Kit de teste: pedidos do dono de 21/12/2026. (1) Financeiro → Impostos: desde 03/2027 (adiado pelo STF em 21/12/2026; era
+// 01/2027) a guia CBS/IBS (3,15%) entra no lugar do PIS/COFINS; janeiro e fevereiro continuam com o PIS/COFINS. (2) Mensagens aos inquilinos: "Imagem no e-mail" (cartão de Natal) é
 // reduzida pela tela, aparece na escolha, na prévia do e-mail e na página da mensagem. Fica no fim: grava (uma mensagem nova).
 
 // PNG de 1 × 1 ponto (fictício)
@@ -7,11 +7,19 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 
 export default [
   {
-    nome: 'Impostos de 12/2026: ainda PIS/COFINS', rota: '#/impostos?mes=2026-12',
-    espera: ['PIS/COFINS', 'IRPJ', 'CSLL'],
+    nome: 'Impostos de 01/2027: ainda PIS/COFINS (CBS adiada para 03/2027)', rota: '#/impostos?mes=2027-01',
+    espera: ['PIS/COFINS', 'IRPJ', 'CSLL', 'entra no lugar em 03/2027'],
   },
   {
-    nome: 'Impostos de 01/2027: CBS/IBS de 3,15% no lugar do PIS/COFINS', rota: '#/impostos?mes=2027-01', limite: 30000,
+    nome: 'Impostos de 02/2027: ainda PIS/COFINS', rota: '#/impostos?mes=2027-02',
+    espera: ['PIS/COFINS', 'guia mensal, vence no dia 25'],
+  },
+  {
+    nome: 'Resultado por imóvel: 11,33% até 02/2027 e 10,83% desde 03/2027', rota: '#/liquido',
+    espera: ['até 02/2027', 'desde 03/2027'],
+  },
+  {
+    nome: 'Impostos de 03/2027: CBS/IBS de 3,15% no lugar do PIS/COFINS', rota: '#/impostos?mes=2027-03', limite: 30000,
     async acoes(t) {
       await t.esperarTexto('CBS/IBS');
       const texto = await t.pagina.locator('main, body').first().innerText();

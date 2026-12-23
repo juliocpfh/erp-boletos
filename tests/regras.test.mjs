@@ -1137,7 +1137,7 @@ test('impostos: PIS/COFINS mensal e IRPJ/CSLL do trimestre acumulando mês a mê
   assert.equal(R.impostosDoMes(d, '2026-06')[0].guias[1].contador, null);
 });
 
-test('impostos: desde 01/2027 a CBS/IBS (3,15%) entra no lugar do PIS/COFINS, com o redutor social do residencial', () => {
+test('impostos: desde 03/2027 a CBS/IBS (3,15%) entra no lugar do PIS/COFINS, com o redutor social do residencial', () => {
   const d = R.bancoVazio();
   const e = R.inserir(d, 'emitentes', { nome: 'EMPRESA TESTE', cnpj: '11.222.333/0001-81', ativo: true }, 'j');
   const im = (nome) => R.inserir(d, 'imoveis', { nome }, 'j');
@@ -1148,25 +1148,25 @@ test('impostos: desde 01/2027 a CBS/IBS (3,15%) entra no lugar do PIS/COFINS, co
   const cCasa = contrato(casa, 'Residencial');
   const cApto = contrato(apto, 'Residencial');
   const cLoja = contrato(loja, 'Não residencial');
-  nf(1, '2026-12-10', 300000, boleto(cCasa, '2026-12')); // dezembro: ainda PIS/COFINS
-  nf(2, '2027-01-10', 300000, boleto(cCasa, '2027-01')); // R$ 3.000,00 residencial → base R$ 2.400,00
-  nf(3, '2027-01-12', 50000, boleto(cCasa, '2026-11')); // 2ª NF da casa no mês: o redutor não conta de novo
-  nf(4, '2027-01-15', 100000, boleto(cApto, '2027-01'), 50); // metade de R$ 2.000,00 → redutor R$ 300,00
-  nf(5, '2027-01-20', 2500000, boleto(cLoja, '2027-01')); // comercial: sem redutor
-  nf(6, '2027-01-25', 40000, null); // NF avulsa: sem redutor
+  nf(1, '2027-02-10', 300000, boleto(cCasa, '2027-02')); // fevereiro: ainda PIS/COFINS
+  nf(2, '2027-03-10', 300000, boleto(cCasa, '2027-03')); // R$ 3.000,00 residencial → base R$ 2.400,00
+  nf(3, '2027-03-12', 50000, boleto(cCasa, '2026-11')); // 2ª NF da casa no mês: o redutor não conta de novo
+  nf(4, '2027-03-15', 100000, boleto(cApto, '2027-03'), 50); // metade de R$ 2.000,00 → redutor R$ 300,00
+  nf(5, '2027-03-20', 2500000, boleto(cLoja, '2027-03')); // comercial: sem redutor
+  nf(6, '2027-03-25', 40000, null); // NF avulsa: sem redutor
   const g = (comp) => Object.fromEntries(R.impostosDoMes(d, comp)[0].guias.map((x) => [x.imposto, x]));
-  assert.deepEqual(Object.keys(g('2026-12')), ['PIS/COFINS', 'IRPJ', 'CSLL']);
-  assert.equal(g('2026-12')['PIS/COFINS'].vencimento, '2027-01-25');
-  const jan = g('2027-01');
-  assert.deepEqual(Object.keys(jan), ['CBS/IBS', 'IRPJ', 'CSLL']);
-  assert.equal(jan['CBS/IBS'].aliquota, 3.15);
-  assert.equal(jan['CBS/IBS'].redutor, 90000, 'casa R$ 600,00 (uma vez) + metade do apto R$ 300,00');
-  assert.equal(jan['CBS/IBS'].base, 2990000 - 90000);
-  assert.equal(jan['CBS/IBS'].esperado, Math.round(2900000 * 0.0315), 'R$ 29.000,00 × 3,15% = R$ 913,50');
-  assert.equal(jan['CBS/IBS'].vencimento, '2027-02-26', 'último dia útil do mês seguinte');
-  assert.equal(jan.IRPJ.base, 2990000, 'IRPJ e CSLL continuam sobre o faturamento inteiro');
-  R.salvarGuiaImposto(d, e.id, 'CBS/IBS', '2027-01', 91000, 'j');
-  assert.equal(g('2027-01')['CBS/IBS'].contador.valor, 91000);
+  assert.deepEqual(Object.keys(g('2027-02')), ['PIS/COFINS', 'IRPJ', 'CSLL']);
+  assert.equal(g('2027-02')['PIS/COFINS'].vencimento, '2027-03-25');
+  const mar = g('2027-03');
+  assert.deepEqual(Object.keys(mar), ['CBS/IBS', 'IRPJ', 'CSLL']);
+  assert.equal(mar['CBS/IBS'].aliquota, 3.15);
+  assert.equal(mar['CBS/IBS'].redutor, 90000, 'casa R$ 600,00 (uma vez) + metade do apto R$ 300,00');
+  assert.equal(mar['CBS/IBS'].base, 2990000 - 90000);
+  assert.equal(mar['CBS/IBS'].esperado, Math.round(2900000 * 0.0315), 'R$ 29.000,00 × 3,15% = R$ 913,50');
+  assert.equal(mar['CBS/IBS'].vencimento, '2027-04-30', 'último dia útil do mês seguinte');
+  assert.equal(mar.IRPJ.base, 3290000, 'IRPJ e CSLL continuam sobre o faturamento inteiro do trimestre (fevereiro + março)');
+  R.salvarGuiaImposto(d, e.id, 'CBS/IBS', '2027-03', 91000, 'j');
+  assert.equal(g('2027-03')['CBS/IBS'].contador.valor, 91000);
 });
 
 test('impostos: adicional do IRPJ acima de R$ 60.000,00 de lucro presumido no trimestre', () => {
@@ -2473,7 +2473,8 @@ test('resultado líquido: impostos estimados (11,33%) até a guia do contador; r
   R.inserir(d, 'reformas', { imovel_id: loja.id, data: '2026-08-20', descricao: 'Piso', valor: 50000 }, 'julio');
   const r = () => R.resultadosFinanceiros(d, '2026-08-01', '2026-08-31').find((x) => x.imovel.id === loja.id);
   assert.equal(R.aliquotaImpostos('2026-08'), 11.33);
-  assert.equal(R.aliquotaImpostos('2027-01'), 10.83, 'desde 01/2027: CBS/IBS 3,15% + IRPJ 4,80% + CSLL 2,88%');
+  assert.equal(R.aliquotaImpostos('2027-02'), 11.33, 'janeiro e fevereiro de 2027 ainda com o PIS/COFINS (STF, 21/12/2026)');
+  assert.equal(R.aliquotaImpostos('2027-03'), 10.83, 'desde 03/2027: CBS/IBS 3,15% + IRPJ 4,80% + CSLL 2,88%');
   assert.deepEqual([r().impostos, r().impostosEstimados], [13766, 13766], 'sem NF ainda: 11,33% de R$ 1.215,00');
   R.numerarFaturas(d, 'julio');
   assert.ok(Math.abs(r().impostos - 13766) <= 2, 'com NF e sem guia do contador: a guia esperada (mesmos 11,33%)');
