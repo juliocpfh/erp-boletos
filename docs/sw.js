@@ -50,7 +50,8 @@ const ADIADOS = ['js/exportar.js', 'js/regras-texto.js', 'js/visualizador.js', '
   'js/telas/nuvem.js', 'js/telas/regras-sistema.js', 'js/telas/regua.js', 'js/telas/pessoa.js', 'js/pessoa.js', 'js/telas/teste-pdfs.js', 'js/telas/certificado.js', 'js/certificado-pc.js', 'js/telas/nfse.js', 'js/nfse.js',
   'vendor/jspdf.umd.min.js', 'vendor/html2canvas.min.js', 'vendor/jszip.min.js', 'vendor/pdf.min.js', 'vendor/pdf.worker.min.js'];
 // O que o navegador pede por fora dos módulos (manifest do aplicativo e ícones): guardado também, para não falhar sem internet
-const EXTRAS = ['manifest.webmanifest', 'icones/erp-192.png', 'icones/erp-512.png', 'icones/aviso-96.png'];
+const EXTRAS = ['manifest.webmanifest', 'icones/erp-192.png', 'icones/erp-512.png', 'icones/aviso-96.png',
+  ...['barlow-400', 'barlow-500', 'barlow-600', 'barlow-700', 'barlow-condensed-700'].map((f) => `fontes/${f}.woff2`)];
 const PARALELO = 6; // downloads ao mesmo tempo na instalação
 const RESUMOS = 'resumos.json'; // lista da publicação: caminho de cada arquivo → resumo SHA-256 (hex) do conteúdo publicado
 

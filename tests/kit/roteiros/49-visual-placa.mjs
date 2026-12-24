@@ -40,4 +40,18 @@ export default [
       await t.pagina.locator('input[data-boleto]').first().uncheck();
     },
   },
+  {
+    nome: 'Letra Barlow nas telas; demonstrativo com a letra de antes', rota: '#/imprimir/demonstrativos?comp=2026-11', lugares: ['computador', 'celular', 'nuvem'],
+    async acoes(t) {
+      const r = await t.pagina.evaluate(async () => {
+        const pesos = await Promise.all([400, 500, 600, 700].map((p) => document.fonts.load(`${p} 16px Barlow`)));
+        const placa = await document.fonts.load('700 16px "Barlow Condensed"');
+        const letra = (s) => getComputedStyle(document.querySelector(s)).fontFamily;
+        return { arquivos: [...pesos, placa].filter((l) => l.length && l.every((f) => f.status === 'loaded')).length, tela: letra('body'), doc: letra('.demonstrativo') };
+      });
+      t.conferir(r.arquivos === 5, 'os 5 arquivos da letra abrem', String(r.arquivos));
+      t.conferir(/^"?Barlow/.test(r.tela), 'telas com a Barlow', r.tela);
+      t.conferir(/^"?Segoe UI/.test(r.doc), 'demonstrativo com a letra de antes', r.doc);
+    },
+  },
 ];
