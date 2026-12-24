@@ -3,18 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-RwA0gXTjr+4xEGQTOdVDml0nvsjRcSdbvAxRW7Z9RcE=' 'sha256-aK089dMyp0IIBv0OSpf7FQerfV0s3YdVwIOkHSIynDw='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-fknaaFiOJQ27i7oZDSyqirN4fMAoS9odiy+AXE33Qsk=' 'sha256-6H5VB5QyLldKH9oMFUmjxw2uWpPZETQXpCkBaDjquMs=' 'sha256-zG9y71mMRFYJP30EbDt5/gso07H1SEtKPRDN4fnjwo8=' 'sha256-RwA0gXTjr+4xEGQTOdVDml0nvsjRcSdbvAxRW7Z9RcE=' 'sha256-Q4tIkTr+pjQnzLDCNN3VWSjiGj0VRZFZXONvRGjeV2k='; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://viacep.com.br https://brasilapi.com.br https://api.bcb.gov.br http://localhost:* http://127.0.0.1:* https://*.ankjck.com.br; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; worker-src 'self' blob:">
 <meta name="referrer" content="no-referrer">
-<meta name="fontes" content="b3ac744d61946928">
+<meta name="fontes" content="5e65d2a650b4a480">
 <title>Administração de Imóveis</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏠</text></svg>">
 <style>:root {
-  --fundo: #f4f5f7; --cartao: #fff; --texto: #1f2933; --suave: #616e7c; --borda: #d9dde3;
-  --primaria: #1d4ed8; --primaria-escura: #1e3a8a; --ok: #15803d; --aviso: #b45309; --perigo: #b91c1c;
+  --fundo: #edf1f7; --cartao: #fff; --texto: #16203a; --suave: #4a5675; --borda: #d3dbe9;
+  --primaria: #17348f; --primaria-escura: #17348f; --ok: #15803d; --aviso: #b45309; --perigo: #b91c1c;
   --info: #0e7490; --destaque: #fff7d6;
 }
 * { box-sizing: border-box; }
-body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+body { margin: 0; font-family: Barlow, "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
   background: var(--fundo); color: var(--texto); font-size: 15px; line-height: 1.45; }
 a { color: var(--primaria); text-decoration: none; }
 a:hover { text-decoration: underline; }
@@ -631,18 +631,19 @@ button.q-aberto:hover { outline: 2px solid #791F1F; }
 .caucao-parcelas { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
 
 /* Celular e telas estreitas: menu recolhido, faixa curta, tabelas largas como cartões ou com aviso de rolagem */
-.menu-botao { display: none; }
 @media (max-width: 760px) {
   header.topo { padding: 8px 12px; gap: 8px 12px; align-items: center; }
   header.topo .marca { flex: 1; font-size: 16px; }
   header.topo .marca img { height: 32px; }
-  header.topo .conta { font-size: 12px; order: 3; width: 100%; text-align: left; display: flex; gap: 10px; align-items: center; }
-  header.topo .busca-topo { order: 2; width: 100%; }
+  /* busca, menu e conta ficam fechados: quem abre é a barra do pé ("Buscar" e "Mais") */
+  header.topo .conta { font-size: 14px; order: 5; width: 100%; text-align: left; display: none; gap: 10px; align-items: center; }
+  header.topo.menu-aberto .conta { display: flex; }
+  header.topo .busca-topo { display: none; order: 2; width: 100%; }
+  header.topo.busca-aberta .busca-topo { display: block; }
   header.topo .busca-topo input, header.topo .busca-topo input:focus { width: 100%; }
   header.topo .conta br { display: none; }
-  .menu-botao { display: inline-block; background: rgba(255,255,255,.15); color: #fff; padding: 6px 10px; font-size: 14px; }
   header.topo nav { display: none; order: 4; width: 100%; flex-direction: column; gap: 2px; padding-bottom: 6px; }
-  header.topo.menu-aberto nav { display: flex; }
+  header.topo.menu-aberto nav { display: flex; flex: 1 0 100%; }
   header.topo nav a { padding: 9px 10px; font-size: 15px; }
   .faixa { padding: 4px 12px; font-size: 12px; overflow-wrap: anywhere; } /* quebra a linha (cortada, a data sumia) */
   main { padding: 12px 12px 60px; }
@@ -815,10 +816,10 @@ form[data-alterado] .barra-salvar::before { content: "Há mudanças não salvas:
   .barra-nf.lote-topo { display: none; } /* Boletos: imprimir/excluir selecionados só embaixo, depois da lista */
   /* ... e só depois de marcar um boleto, numa barra presa no pé da tela ("2 boletos marcados") */
   .barra-lote { display: none; }
-  .barra-lote.com-marcados { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; margin: 0; background: #fff;
-    border-top: 1px solid var(--borda); box-shadow: 0 -4px 12px rgba(15, 23, 42, .12); padding: 8px 16px calc(8px + env(safe-area-inset-bottom)); }
+  .barra-lote.com-marcados { display: flex; position: fixed; left: 0; right: 0; bottom: calc(58px + env(safe-area-inset-bottom)); z-index: 30; margin: 0; background: #fff;
+    border-top: 1px solid var(--borda); box-shadow: 0 -4px 12px rgba(15, 23, 42, .12); padding: 8px 16px; }
   .barra-lote.com-marcados .contagem-lote { flex-basis: 100%; font-weight: 600; }
-  main:has(.barra-lote.com-marcados) { padding-bottom: 150px; }
+  main:has(.barra-lote.com-marcados) { padding-bottom: 210px; }
 }
 .contagem-lote:empty { display: none; }
 .contagem-lote { align-self: center; }
@@ -864,7 +865,6 @@ h2 > .recolher-caixa { margin-right: 2px; }
   /* topo: "Trocar senha" e "Sair" com altura de dedo e afastados; botão do menu também */
   header.topo .conta { gap: 18px; flex-wrap: wrap; }
   header.topo .conta a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 8px; font-size: 14px; }
-  .menu-botao { min-height: 40px; }
   /* linhas de abrir/fechar e caixinhas de marcar maiores */
   main summary { min-height: 40px; padding-top: 9px; padding-bottom: 9px; box-sizing: border-box; }
   main input[type=checkbox], main input[type=radio], dialog input[type=checkbox], dialog input[type=radio] { width: 22px; height: 22px; }
@@ -891,16 +891,59 @@ h2 > .recolher-caixa { margin-right: 2px; }
     box-shadow: 0 -2px 10px rgba(15, 23, 42, .10); padding: 0 0 env(safe-area-inset-bottom); }
   .barra-pe a, .barra-pe button { flex: 1 1 0; min-width: 0; min-height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 1px; background: none; border: 0; border-radius: 0; color: var(--suave); font-size: 12px; font-weight: 600; padding: 4px 2px; text-decoration: none; }
-  .barra-pe span { font-size: 19px; line-height: 1.1; }
+  .barra-pe svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
   .barra-pe a.ativo { color: var(--primaria-escura); box-shadow: inset 0 3px 0 var(--primaria-escura); }
   main { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
   /* o "Salvar" preso no pé fica acima da barra */
   #app:has(.barra-pe) form[data-alterado] .barra-salvar { bottom: calc(58px + env(safe-area-inset-bottom)); }
-  /* digitando (o teclado sobe) ou com boletos marcados (a barra deles ocupa o pé): a barra sai da frente */
-  body:has(input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=file]):focus, textarea:focus) .barra-pe, body:has(.barra-lote.com-marcados) .barra-pe { display: none; }
+  /* digitando (o teclado sobe): a barra sai da frente; com boletos marcados, a barra deles fica em cima desta */
+  body:has(input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=file]):focus, textarea:focus) .barra-pe { visibility: hidden; transition: none; }
+  /* ao sair do campo ela volta um instante depois: voltando na hora, entrava na frente do botão que estava sendo tocado */
+  .barra-pe { transition: visibility 0s .4s; }
   .faixa-versao { padding: 4px 12px; }
 }
 @media print { .barra-pe, .faixa-versao { display: none !important; } }
+
+/* ===== Visual de 24/12/2026 ("placa azul"), 1ª parte: menu e Painel. Nada muda de lugar; só cores, tamanhos e a placa ===== */
+/* documentos e demonstrativos continuam com o azul de antes, na tela, no papel e no PDF */
+.demonstrativo, .impressao { --primaria: #1d4ed8; --primaria-escura: #1e3a8a; --texto: #1f2933; --suave: #616e7c; --borda: #d9dde3;
+  font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; }
+a:focus-visible, button:focus-visible, .botao:focus-visible, summary:focus-visible { outline: 3px solid #f2a516; outline-offset: 2px; }
+.placa { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 52px; height: 30px; padding: 0 8px; border-radius: 6px;
+  border: 2px solid var(--primaria-escura); background: var(--primaria-escura); color: #fff; box-shadow: inset 0 0 0 1.5px #fff; font-family: "Barlow Condensed", Barlow, "Segoe UI", sans-serif; font-size: 18px; font-weight: 700; }
+header.topo nav a { color: #fff; font-size: 15px; font-weight: 600; padding: 9px 8px; border-radius: 8px; white-space: nowrap; }
+header.topo nav a.ativo, header.topo nav a.ativo:hover { background: #fff; color: var(--primaria-escura); }
+header.topo .busca-topo input, header.topo .busca-topo input:focus { background: #fff; color: var(--texto); border-color: #fff; border-radius: 8px; padding: 8px 12px; font-size: 15px; }
+header.topo .busca-topo input::placeholder { color: var(--suave); }
+header.topo .busca-topo input:focus { outline: 3px solid #f2a516; }
+header.topo .conta, header.topo .conta a { color: #fff; }
+@media (min-width: 761px) { header.topo { gap: 8px 14px; padding: 6px 20px; } header.topo nav { gap: 1px; } }
+.faixa { background: #dce5fa; }
+main[data-tela="painel"] { font-size: 16px; }
+main[data-tela="painel"] h1 { font-size: 30px; line-height: 1.15; }
+main[data-tela="painel"] h2 { font-size: 20px; }
+main[data-tela="painel"] .cartao { border-color: transparent; border-radius: 12px; }
+main[data-tela="painel"] a.cartao:hover { border-color: var(--primaria); }
+main[data-tela="painel"] .cabecalho > .acoes > .botao { min-height: 42px; display: inline-flex; align-items: center; border-radius: 8px; font-size: 15px; font-weight: 600; }
+main[data-tela="painel"] .botao.pequeno, main[data-tela="painel"] button.pequeno, main[data-tela="painel"] button.mini { min-height: 34px; padding: 4px 11px; border-radius: 8px; font-size: 14px; font-weight: 600; }
+main[data-tela="painel"] a.botao.pequeno { display: inline-flex; align-items: center; }
+main[data-tela="painel"] > .cabecalho { margin-bottom: 14px; }
+main[data-tela="painel"] .numeros .cartao { text-align: left; }
+main[data-tela="painel"] .numeros .simbolos { justify-content: start; text-align: left; }
+main[data-tela="painel"] .numeros .grande { font-size: 32px; line-height: 1.15; color: var(--primaria-escura); }
+main[data-tela="painel"] .alerta { border-left-width: 0; border-radius: 10px; padding: 10px 14px; }
+main[data-tela="painel"] .grupo-alerta h3 { text-transform: none; letter-spacing: 0; font-size: 16px; color: var(--texto); }
+main[data-tela="painel"] .alerta.com-adiar .placa + .texto-alerta { flex: 1 1 300px; min-width: 0; }
+main[data-tela="painel"] .alerta .texto-alerta a { font-weight: 600; }
+@media (min-width: 761px) { .barra-lote, .lote-pe { display: none; } }
+@media (max-width: 760px) {
+  main[data-tela="painel"] h1 { font-size: 26px; }
+  main[data-tela="painel"] .numeros .grande { font-size: 28px; }
+  main[data-tela="painel"] .botao.pequeno, main[data-tela="painel"] button.pequeno, main[data-tela="painel"] button.mini { min-height: 40px; }
+  main[data-tela="painel"] .alerta.com-adiar .placa + .texto-alerta { flex: 1 1 200px; }
+  header.topo nav a { padding: 11px 12px; }
+  header.topo .conta a { font-size: 16px; }
+}
 </style>
 </head>
 <body>
@@ -37202,7 +37245,7 @@ ${texto3}` : texto3;
     const selecionados = `${botao("imprimirDemonstrativos", "Imprimir demonstrativos selecionados", { comp }, "botao")}
       ${opera() ? botao("excluirBoletosSelecionados", "Excluir boletos selecionados", { comp }, "perigo") : ""}`;
     const impressao = `${selecionados} ${todos}`;
-    return `${lista3.length ? `<div class="acoes barra-nf lote-topo">${impressao} <a class="botao secundario" href="#/faturas">Tela NF</a></div>
+    return `${lista3.length ? `<div class="acoes barra-nf lote-topo">${impressao}</div>
       <div class="acoes barra-nf">${link("#/inadimplencia", "Inadimplência")} <label class="suave" for="ordem-boletos">Ordenar por:</label> <select id="ordem-boletos" data-ordem-boletos="${esc(url({ ordem: "" }).replace(/&ordem=&?/, "&").replace(/[?&]$/, ""))}" style="width:auto">${[["vencimento", "Data de vencimento"], ["imovel", "Nome do imóvel"], ["inquilino", "Nome do inquilino"], ["valor", "Valor (maior para menor)"]].map(([k, t]) => `<option value="${k}" ${ordem === k ? "selected" : ""}>${t}</option>`).join("")}</select></div>` : ""}
     <div class="cartao rolagem">${lista3.length ? '<label class="so-celular marcar-todos-celular"><input type="checkbox" data-marcar-todas="boleto"> Selecionar todos</label>' : ""}<table class="cobrancas responsiva">
       <tr><th><input type="checkbox" data-marcar-todas="boleto" title="Selecionar todos"></th><th>Imóvel / inquilino</th><th>Vencimento</th><th class="n">Pontual</th><th class="n">Após vencimento</th><th>Situação</th><th>Multa e juros</th><th class="n">Valor NF</th><th>NF</th></tr>
@@ -37229,7 +37272,7 @@ ${texto3}` : texto3;
       ${totalLinha}
     </table></div>
     ${lista3.length ? `<div class="acoes barra-lote" data-barra-lote><span class="contagem-lote" data-contagem-lote></span>${selecionados}</div>
-      ${todos ? `<div class="acoes">${todos}</div>` : ""}` : ""}`;
+      ${todos ? `<div class="acoes lote-pe">${todos}</div>` : ""}` : ""}`;
   }
   function demonstrativo(cb) {
     const c = buscar2("contratos", cb.contrato_id);
@@ -41085,6 +41128,10 @@ ${m.texto}
     const base = paraNomeDeArquivo(texto3);
     return salvarArquivo(await pastaDoEscopo(escopo, contratoId), new File([arquivo], `${base}${ext}`));
   }
+  function placaDoImovel(i) {
+    const n = i ? String(i.nfse_numero || ruaENumero(i.endereco).numero || "") : "";
+    return /^\d[\da-z./-]{0,7}$/i.test(n) ? `<span class="placa" aria-hidden="true">${esc(n)}</span>` : "";
+  }
   function alertasDaTela(hoje3 = hojeIso()) {
     const g = alertasGuardados;
     if (g && g.d === E.d && g.hoje === hoje3 && g.soltos === versaoSoltos) return g.lista;
@@ -41184,7 +41231,7 @@ ${m.texto}
       aviso(`Não consegui renomear a pasta "${antigo}" para "${novo}": ${e.message}`, "aviso");
     }
   }
-  var ENDERECO_ANTIGO, naoEncontrado, memoria, botao, link, etiqueta, situacao, item, opera, taxasDaPoupanca, PARTES_ADIADAS, parteAdiada, SO_ADMIN_NUMERACAO, d, indicesPorId, buscar2, ordenar, competenciaPadrao, endereco, textoValor, ultimos, SUB_DOCS, SUB_DOCS_ANTIGA, SUB_INQUILINOS, SUB_ANUNCIO, ehMatricula, SUBPASTAS, PASTA_CONTADOR, decodificarIdContador2, pastaContador2, SUB_SEGURO, PASTA_SEM_IMOVEL, PASTA_FICHAS2, nomePastaFicha, idGuiasDoAno, SUB_ASSINADOS, SUB_ADITIVOS, SUB_ADITIVOS_ANTIGA, escopoDoContrato, SUB_DO_ESCOPO, vinculoDoEscopo, SELETOR_FORMULARIO, formularioAberto, TEMPO_DE_RESPOSTA, avisoQuitacaoSemInternet, herancasFeitas, nomesAcertados, anexosEmUso, limpezaFeita, pastasComArquivos, documentosDeFichasConferidos, arquivosFaltando, arquivoSumiu, arquivosConferidos, motivoDisco, pastasOrganizadas, extensao, semAcentoArquivo, SEM_ACENTO, classeEstilo, classeAlerta, linkAlerta, nomeAlerta, alertaAdiado, botaoDesligarAlerta, botoesAdiarAlerta, alertaDesligado, alertasGuardados, fechamentoGuardado, etapasAtrasadasDaTela, gruposDeAlertas, MOSTRAR_ALERTAS, alertasAbertos, caixaHistorico, ACEITA_ANEXOS, urls2;
+  var ENDERECO_ANTIGO, naoEncontrado, memoria, botao, link, etiqueta, situacao, item, opera, taxasDaPoupanca, PARTES_ADIADAS, parteAdiada, SO_ADMIN_NUMERACAO, d, indicesPorId, buscar2, ordenar, competenciaPadrao, endereco, textoValor, ultimos, SUB_DOCS, SUB_DOCS_ANTIGA, SUB_INQUILINOS, SUB_ANUNCIO, ehMatricula, SUBPASTAS, PASTA_CONTADOR, decodificarIdContador2, pastaContador2, SUB_SEGURO, PASTA_SEM_IMOVEL, PASTA_FICHAS2, nomePastaFicha, idGuiasDoAno, SUB_ASSINADOS, SUB_ADITIVOS, SUB_ADITIVOS_ANTIGA, escopoDoContrato, SUB_DO_ESCOPO, vinculoDoEscopo, SELETOR_FORMULARIO, formularioAberto, TEMPO_DE_RESPOSTA, avisoQuitacaoSemInternet, herancasFeitas, nomesAcertados, anexosEmUso, limpezaFeita, pastasComArquivos, documentosDeFichasConferidos, arquivosFaltando, arquivoSumiu, arquivosConferidos, motivoDisco, pastasOrganizadas, extensao, semAcentoArquivo, SEM_ACENTO, classeEstilo, classeAlerta, linkAlerta, nomeAlerta, placaDoAlerta, alertaAdiado, botaoDesligarAlerta, botoesAdiarAlerta, alertaDesligado, alertasGuardados, fechamentoGuardado, etapasAtrasadasDaTela, gruposDeAlertas, MOSTRAR_ALERTAS, alertasAbertos, caixaHistorico, ACEITA_ANEXOS, urls2;
   var init_comum = __esm({
     "docs/js/telas/comum.js"() {
       init_app();
@@ -41316,6 +41363,7 @@ ${m.texto}
       classeAlerta = (a) => classeEstilo(a.nivel, estiloAlerta(d(), a.tipo));
       linkAlerta = (a) => a.link ? a.link : a.tipo === "Reajuste do aluguel" ? `#/reajustes?contrato=${a.contrato_id}` : `${a.contrato_id ? `#/contrato/${a.contrato_id}` : `#/imovel/${a.imovel_id}`}${a.ancora ? `?ir=${a.ancora}` : ""}`;
       nomeAlerta = (a) => a.imovel || a.inquilino ? `<span class="texto-alerta"><a href="${linkAlerta(a)}">${esc(a.imovel)}${a.inquilino ? `${a.imovel ? " · " : ""}${esc(a.inquilino)}` : ""}</a>: ${esc(a.texto)}</span>` : `<a href="${linkAlerta(a)}">${esc(a.texto)}</a>`;
+      placaDoAlerta = (a) => placaDoImovel(buscar2("imoveis", a.imovel_id || (buscar2("contratos", a.contrato_id) || {}).imovel_id));
       alertaAdiado = (a, hoje3) => `<div class="alerta cor-cinza com-adiar">${nomeAlerta(a)} <span class="suave nw">· ${a.adiamento.modo === "cuidando" ? `${esc(a.adiamento.quem)} está cuidando` : `adiado por ${esc(a.adiamento.quem)}`} ${a.adiamento.ate === hoje3 ? "hoje (volta amanhã)" : `até ${dataBr(a.adiamento.ate)}`}</span> ${opera() ? botao("voltarAlerta", "Voltar a mostrar", { chave: a.chave }, "secundario mini") : ""}</div>`;
       botaoDesligarAlerta = (a) => alvoDoAlerta(a) ? botao(
         "desligarAlerta",
@@ -50794,7 +50842,7 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
         ${gruposDeAlertas(alertas).map(([tipo, lista3]) => {
             const todos = alertasAbertos.has(tipo);
             return `<div class="grupo-alerta"><h3>${esc(tipo)} <span class="suave">(${lista3.length})</span></h3>
-          ${(todos ? lista3 : lista3.slice(0, MOSTRAR_ALERTAS)).map((a) => `<div class="${classeAlerta(a)} com-adiar">${nomeAlerta(a)} ${adiar(a)}</div>`).join("")}
+          ${(todos ? lista3 : lista3.slice(0, MOSTRAR_ALERTAS)).map((a) => `<div class="${classeAlerta(a)} com-adiar">${placaDoAlerta(a)}${nomeAlerta(a)} ${adiar(a)}</div>`).join("")}
           ${lista3.length > MOSTRAR_ALERTAS ? `<p class="mais-alertas">${botao("verTodosAlertas", todos ? `Mostrar só os ${MOSTRAR_ALERTAS} primeiros` : `Ver todos os ${lista3.length} alertas de "${esc(tipo)}" (mais ${lista3.length - MOSTRAR_ALERTAS})`, { tipo }, "secundario mini")}</p>` : ""}</div>`;
           }).join("") || '<p class="suave">Nenhum alerta no momento.</p>'}
         ${adiados2.length ? `<details id="alertas-adiados"><summary class="suave">${plural(adiados2.length, "alerta adiado", "alertas adiados")} ou em cuidado (clique para ver)</summary>
@@ -51816,14 +51864,14 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
     const deIptu = ehForm && rota.partes[1] === "iptus" && rota.q.de === "iptu";
     const atual = ehForm ? deIptu ? "iptu" : MENU_DO_FORMULARIO[rota.partes[1]] || "-" : telaDaRota(rota.partes[0] || "painel") ? rota.partes[0] || "" : "-";
     const menu = MENU.map(([h, t, m]) => `<a href="${h}" class="${m && new RegExp(m).test(atual) || !m && !atual ? "ativo" : ""}">${t}</a>`).join("") + (podeUsuario("admin") ? `<a href="#/usuarios" class="${atual === "usuarios" ? "ativo" : ""}">Usuários${E.d.usuarios.some((u) => u.pendente) ? ` <span class="contador">${E.d.usuarios.filter((u) => u.pendente).length}</span>` : ""}</a>` : "");
-    return `<a class="pular-conteudo nao-imprimir" href="#conteudo" data-pular>Pular para o conteúdo</a><header class="topo nao-imprimir">
+    return `<a class="pular-conteudo nao-imprimir" href="#conteudo" data-pular>Pular para o conteúdo</a><header class="topo nao-imprimir${rota.partes[0] === "buscar" ? " busca-aberta" : ""}">
       <a class="marca" href="#/">${E.d.logo ? `<img src="${esc(enderecoDaLogo())}" alt="Logo">` : ""}Administração de Imóveis</a>
-      <button type="button" class="menu-botao" data-menu aria-label="Abrir ou fechar o menu" aria-expanded="false">☰ Menu</button><nav>${menu}</nav>
+      <nav aria-label="Menu">${menu}</nav>
       <form data-form="ir" data-ir="buscar" class="busca-topo" role="search"><input name="q" type="search" maxlength="100" placeholder="Buscar…" aria-label="Buscar imóvel, inquilino, CPF, NF ou valor" value="${rota.partes[0] === "buscar" ? esc(rota.q.q || "") : ""}"></form>
       <div class="conta">${esc(E.usuario.nome)}<br><a href="#/minha-senha">Trocar senha</a> · <a href="#" data-acao="sair">Sair</a></div>
     </header>
     <div class="faixa nao-imprimir" id="faixa"></div>${faixaVersaoNova()}
-    <main id="conteudo" tabindex="-1"><div id="mensagens" class="nao-imprimir" role="status" aria-live="polite"></div>${conteudo2}</main>
+    <main id="conteudo" tabindex="-1" data-tela="${esc(atual || "painel")}"><div id="mensagens" class="nao-imprimir" role="status" aria-live="polite"></div>${conteudo2}</main>
     ${barraDoPe(atual)}`;
   }
   function barraDoPe(atual) {
@@ -51831,8 +51879,8 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
       const m = MENU.find((x) => x[0] === h);
       return !!m && new RegExp(m[2]).test(atual);
     };
-    return `<nav class="barra-pe nao-imprimir" aria-label="Atalhos do celular">${PE.map(([h, t, ic]) => `<a href="${h}" class="${acesa(h) ? "ativo" : ""}"${acesa(h) ? ' aria-current="page"' : ""}><span aria-hidden="true">${ic}</span>${t}</a>`).join("")}
-    <button type="button" data-pe="buscar"><span aria-hidden="true">🔍</span>Buscar</button><button type="button" data-pe="mais" aria-expanded="false"><span aria-hidden="true">☰</span>Mais</button></nav>`;
+    return `<nav class="barra-pe nao-imprimir" aria-label="Atalhos do celular">${PE.map(([h, t, ic]) => `<a href="${h}" class="${acesa(h) ? "ativo" : ""}"${acesa(h) ? ' aria-current="page"' : ""}>${iconePe(ic)}${t}</a>`).join("")}
+    <button type="button" data-pe="buscar">${iconePe("M10.5 17a6.5 6.5 0 100-13 6.5 6.5 0 000 13zM15.5 15.5L21 21")}Buscar</button><button type="button" data-pe="mais" aria-expanded="false">${iconePe("M4 7h16M4 12h16M4 17h16")}Mais</button></nav>`;
   }
   function faixaVersaoNova() {
     return versaoNova ? `<div class="faixa-versao nao-imprimir" id="faixa-versao"><button type="button" class="link-botao" data-acao="atualizarSistema">⟳ ${esc(textoVersaoNova(versaoNova))}</button></div>` : "";
@@ -52152,7 +52200,7 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
       if (t) t.textContent = n ? `${n} ${n === 1 ? "boleto marcado" : "boletos marcados"}` : "";
     }
   }
-  var E, login, SESSAO, DURACAO_SESSAO, LIMITE_SESSAO, MAX_SESSOES2, deposito, tokenDaSessao, novoToken, usuarioDoEmail, usuarioDaSessao, podeUsuario, filaGravacao, ERRO_ARQUIVO_SUMIU, soSessaoNoDisco, travaDaPasta, backupDoDiaAndando, backupDoDiaFalhouEm, filaSegura, falhasDaChave, chaveTentadaEm, ESPERA_CHAVE, AVISAR_DEPOIS_DE, espelharUmaVez, DIAS_BACKUP_EMPRESA, AVISAR_FEITO_A_CADA, feitoAvisadoEm, backupEmpresaLidoEm, filaCopia, copiaAgendada, chaveNaNuvem, arquivoConferido, memoriaIgualAoDisco, conferindo, mensagens, proximaMensagem, logarErro, janelasAbertas, ESPERA_VOLTAR, msgCompactar, scripts, excelJs, jsZip, jsPdf, MODO_NUVEM, TABELAS_DO_SISTEMA, TENTATIVAS_LOGIN, LIMITE_TENTATIVAS_LOGIN, esperaDoLogin, TROCA_DE_LOGIN, VALIDADE_TROCA, comLoginDaInternet, GUARDADOS_DO_LOGIN, NOMES_PARAMETRO, TABELA_DO_PARAMETRO, MENU, MENU_DO_FORMULARIO, versaoIcone, logoDoTopo, PE, versaoNova, versaoConferidaEm, iconeContado, paginaDesenhada, anexosVistos, CLIPES_GUARDADOS, ehClipe, clipesCarregados, TELAS_SEM_ENDERECO, desenhos, subirAoTopo, rolagensDoHistorico, entradaAtual, rolagemDaVolta, NOMES_DOS_CAMPOS, idsDeRotulo, SEM_CARTOES, NAO_ALTERA, formularioAlterado;
+  var E, login, SESSAO, DURACAO_SESSAO, LIMITE_SESSAO, MAX_SESSOES2, deposito, tokenDaSessao, novoToken, usuarioDoEmail, usuarioDaSessao, podeUsuario, filaGravacao, ERRO_ARQUIVO_SUMIU, soSessaoNoDisco, travaDaPasta, backupDoDiaAndando, backupDoDiaFalhouEm, filaSegura, falhasDaChave, chaveTentadaEm, ESPERA_CHAVE, AVISAR_DEPOIS_DE, espelharUmaVez, DIAS_BACKUP_EMPRESA, AVISAR_FEITO_A_CADA, feitoAvisadoEm, backupEmpresaLidoEm, filaCopia, copiaAgendada, chaveNaNuvem, arquivoConferido, memoriaIgualAoDisco, conferindo, mensagens, proximaMensagem, logarErro, janelasAbertas, ESPERA_VOLTAR, msgCompactar, scripts, excelJs, jsZip, jsPdf, MODO_NUVEM, TABELAS_DO_SISTEMA, TENTATIVAS_LOGIN, LIMITE_TENTATIVAS_LOGIN, esperaDoLogin, TROCA_DE_LOGIN, VALIDADE_TROCA, comLoginDaInternet, GUARDADOS_DO_LOGIN, NOMES_PARAMETRO, TABELA_DO_PARAMETRO, MENU, MENU_DO_FORMULARIO, versaoIcone, logoDoTopo, PE, iconePe, versaoNova, versaoConferidaEm, iconeContado, paginaDesenhada, anexosVistos, CLIPES_GUARDADOS, ehClipe, clipesCarregados, TELAS_SEM_ENDERECO, desenhos, subirAoTopo, rolagensDoHistorico, entradaAtual, rolagemDaVolta, NOMES_DOS_CAMPOS, idsDeRotulo, SEM_CARTOES, NAO_ALTERA, formularioAlterado;
   var init_app = __esm({
     "docs/js/app.js"() {
       init_armazenamento();
@@ -52342,7 +52390,12 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
       };
       versaoIcone = 0;
       logoDoTopo = { texto: null, url: "" };
-      PE = [["#/", "Painel", "🏠"], ["#/cobrancas", "Boletos", "💲"], ["#/inquilinos", "Inquilinos", "👥"]];
+      PE = [
+        ["#/", "Painel", "M3 11l9-7 9 7v9h-6v-6H9v6H3z"],
+        ["#/cobrancas", "Boletos", "M4 5v14M7 5v14M11 5v14M14 5v14M17 5v14M20 5v14"],
+        ["#/inquilinos", "Inquilinos", "M8 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2 20c0-3.5 2.5-6 6-6s6 2.5 6 6M16 11a3 3 0 100-6M17 14c3 .5 5 2.7 5 6"]
+      ];
+      iconePe = (traco) => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${traco}"></path></svg>`;
       versaoNova = null;
       versaoConferidaEm = 0;
       iconeContado = { dados: null, hoje: "" };
@@ -52515,24 +52568,18 @@ Confira o nome na ajuda "Como escrever um modelo" (abaixo do texto). Salvar assi
         });
       });
       document.addEventListener("click", async (ev) => {
-        const menu = ev.target.closest("[data-menu]");
-        if (menu) {
-          const topo3 = menu.closest("header.topo");
-          const aberto = topo3.classList.toggle("menu-aberto");
-          menu.setAttribute("aria-expanded", String(aberto));
-          document.querySelector('[data-pe="mais"]')?.setAttribute("aria-expanded", String(aberto));
-          return;
-        }
         const pe = ev.target.closest("[data-pe]");
         if (pe) {
           const topo3 = document.querySelector("header.topo");
           if (!topo3) return;
           if (pe.dataset.pe === "mais") {
             const aberto = topo3.classList.toggle("menu-aberto");
-            topo3.querySelector("[data-menu]")?.setAttribute("aria-expanded", String(aberto));
             pe.setAttribute("aria-expanded", String(aberto));
             if (aberto) window.scrollTo(0, 0);
           } else {
+            topo3.classList.remove("menu-aberto");
+            topo3.classList.add("busca-aberta");
+            document.querySelector('[data-pe="mais"]')?.setAttribute("aria-expanded", "false");
             window.scrollTo(0, 0);
             topo3.querySelector(".busca-topo input")?.focus();
           }
