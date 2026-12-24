@@ -1100,26 +1100,29 @@ function layout(conteudo, rota) {
   const atual = ehForm ? (deIptu ? 'iptu' : MENU_DO_FORMULARIO[rota.partes[1]] || '-') : telaDaRota(rota.partes[0] || 'painel') ? rota.partes[0] || '' : '-';
   const menu = MENU.map(([h, t, m]) => `<a href="${h}" class="${(m && new RegExp(m).test(atual)) || (!m && !atual) ? 'ativo' : ''}">${t}</a>`).join('')
     + (podeUsuario('admin') ? `<a href="#/usuarios" class="${atual === 'usuarios' ? 'ativo' : ''}">Usuários${E.d.usuarios.some((u) => u.pendente) ? ` <span class="contador">${E.d.usuarios.filter((u) => u.pendente).length}</span>` : ''}</a>` : '');
-  return `<a class="pular-conteudo nao-imprimir" href="#conteudo" data-pular>Pular para o conteúdo</a><header class="topo nao-imprimir">
+  return `<a class="pular-conteudo nao-imprimir" href="#conteudo" data-pular>Pular para o conteúdo</a><header class="topo nao-imprimir${rota.partes[0] === 'buscar' ? ' busca-aberta' : ''}">
       <a class="marca" href="#/">${E.d.logo ? `<img src="${esc(enderecoDaLogo())}" alt="Logo">` : ''}Administração de Imóveis</a>
-      <button type="button" class="menu-botao" data-menu aria-label="Abrir ou fechar o menu" aria-expanded="false">☰ Menu</button><nav>${menu}</nav>
+      <nav aria-label="Menu">${menu}</nav>
       <form data-form="ir" data-ir="buscar" class="busca-topo" role="search"><input name="q" type="search" maxlength="100" placeholder="Buscar…" aria-label="Buscar imóvel, inquilino, CPF, NF ou valor" value="${rota.partes[0] === 'buscar' ? esc(rota.q.q || '') : ''}"></form>
       <div class="conta">${esc(E.usuario.nome)}<br><a href="#/minha-senha">Trocar senha</a> · <a href="#" data-acao="sair">Sair</a></div>
     </header>
     <div class="faixa nao-imprimir" id="faixa"></div>${faixaVersaoNova()}
-    <main id="conteudo" tabindex="-1"><div id="mensagens" class="nao-imprimir" role="status" aria-live="polite"></div>${conteudo}</main>
+    <main id="conteudo" tabindex="-1" data-tela="${esc(atual || 'painel')}"><div id="mensagens" class="nao-imprimir" role="status" aria-live="polite"></div>${conteudo}</main>
     ${barraDoPe(atual)}`;
 }
 
 /**
  * Barra de botões no pé da tela, só no celular (CSS, largura até 760 px), para usar com uma mão: Painel · Boletos · Inquilinos ·
- * Buscar · Mais. "Buscar" leva ao campo de busca do topo; "Mais" abre o menu ☰ (que continua no alto). Acende como o menu.
+ * Buscar · Mais. "Buscar" mostra o campo de busca no alto; "Mais" abre o menu, com "Trocar senha" e "Sair" (24/12/2026: o ☰ e o campo
+ * do alto eram repetidos e saíram). Acende como o menu.
  */
-const PE = [['#/', 'Painel', '🏠'], ['#/cobrancas', 'Boletos', '💲'], ['#/inquilinos', 'Inquilinos', '👥']];
+const PE = [['#/', 'Painel', 'M3 11l9-7 9 7v9h-6v-6H9v6H3z'], ['#/cobrancas', 'Boletos', 'M4 5v14M7 5v14M11 5v14M14 5v14M17 5v14M20 5v14'],
+  ['#/inquilinos', 'Inquilinos', 'M8 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2 20c0-3.5 2.5-6 6-6s6 2.5 6 6M16 11a3 3 0 100-6M17 14c3 .5 5 2.7 5 6']];
+const iconePe = (traco) => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${traco}"></path></svg>`;
 function barraDoPe(atual) {
   const acesa = (h) => { const m = MENU.find((x) => x[0] === h); return !!m && new RegExp(m[2]).test(atual); };
-  return `<nav class="barra-pe nao-imprimir" aria-label="Atalhos do celular">${PE.map(([h, t, ic]) => `<a href="${h}" class="${acesa(h) ? 'ativo' : ''}"${acesa(h) ? ' aria-current="page"' : ''}><span aria-hidden="true">${ic}</span>${t}</a>`).join('')}
-    <button type="button" data-pe="buscar"><span aria-hidden="true">🔍</span>Buscar</button><button type="button" data-pe="mais" aria-expanded="false"><span aria-hidden="true">☰</span>Mais</button></nav>`;
+  return `<nav class="barra-pe nao-imprimir" aria-label="Atalhos do celular">${PE.map(([h, t, ic]) => `<a href="${h}" class="${acesa(h) ? 'ativo' : ''}"${acesa(h) ? ' aria-current="page"' : ''}>${iconePe(ic)}${t}</a>`).join('')}
+    <button type="button" data-pe="buscar">${iconePe('M10.5 17a6.5 6.5 0 100-13 6.5 6.5 0 000 13zM15.5 15.5L21 21')}Buscar</button><button type="button" data-pe="mais" aria-expanded="false">${iconePe('M4 7h16M4 12h16M4 17h16')}Mais</button></nav>`;
 }
 
 // Versão nova publicada com o aplicativo aberto (no celular ele fica aberto por dias e a troca de tela é só no endereço): ao
@@ -1628,25 +1631,19 @@ document.addEventListener('click', (ev) => {
 });
 
 document.addEventListener('click', async (ev) => {
-  const menu = ev.target.closest('[data-menu]');
-  if (menu) {
-    const topo = menu.closest('header.topo');
-    const aberto = topo.classList.toggle('menu-aberto');
-    menu.setAttribute('aria-expanded', String(aberto));
-    document.querySelector('[data-pe="mais"]')?.setAttribute('aria-expanded', String(aberto));
-    return;
-  }
-  // barra do pé (celular): "Mais" abre o menu do alto e sobe até ele; "Buscar" sobe e põe o cursor na busca do topo
+  // barra do pé (celular): "Mais" abre o menu no alto e sobe até ele; "Buscar" mostra a busca no alto, já com o cursor nela
   const pe = ev.target.closest('[data-pe]');
   if (pe) {
     const topo = document.querySelector('header.topo');
     if (!topo) return;
     if (pe.dataset.pe === 'mais') {
       const aberto = topo.classList.toggle('menu-aberto');
-      topo.querySelector('[data-menu]')?.setAttribute('aria-expanded', String(aberto));
       pe.setAttribute('aria-expanded', String(aberto));
       if (aberto) window.scrollTo(0, 0);
     } else {
+      topo.classList.remove('menu-aberto');
+      topo.classList.add('busca-aberta');
+      document.querySelector('[data-pe="mais"]')?.setAttribute('aria-expanded', 'false');
       window.scrollTo(0, 0);
       topo.querySelector('.busca-topo input')?.focus();
     }

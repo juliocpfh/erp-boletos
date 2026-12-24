@@ -1076,6 +1076,13 @@ export const linkAlerta = (a) => (a.link ? a.link : a.tipo === 'Reajuste do alug
 // nome e texto num <span> só: no celular (caixa flex) o ": texto" ia sozinho para a linha de baixo (": Documentos: falta…")
 export const nomeAlerta = (a) => (a.imovel || a.inquilino ? `<span class="texto-alerta"><a href="${linkAlerta(a)}">${esc(a.imovel)}${a.inquilino ? `${a.imovel ? ' · ' : ''}${esc(a.inquilino)}` : ''}</a>: ${esc(a.texto)}</span>` : `<a href="${linkAlerta(a)}">${esc(a.texto)}</a>`);
 
+/** Placa azul com o número da casa (visual de 24/12/2026), do endereço do imóvel; endereço sem número não tem placa. O nome do imóvel já vem ao lado: o leitor de tela pula a placa. */
+export function placaDoImovel(i) {
+  const n = i ? String(i.nfse_numero || C.ruaENumero(i.endereco).numero || '') : '';
+  return /^\d[\da-z./-]{0,7}$/i.test(n) ? `<span class="placa" aria-hidden="true">${esc(n)}</span>` : '';
+}
+export const placaDoAlerta = (a) => placaDoImovel(buscar('imoveis', a.imovel_id || (buscar('contratos', a.contrato_id) || {}).imovel_id));
+
 /** Alerta adiado ou "já estou cuidando": em cinza, com quem marcou, até quando e o botão para voltar a mostrar (Painel e Pendências). */
 export const alertaAdiado = (a, hoje) => `<div class="alerta cor-cinza com-adiar">${nomeAlerta(a)} <span class="suave nw">· ${a.adiamento.modo === 'cuidando' ? `${esc(a.adiamento.quem)} está cuidando` : `adiado por ${esc(a.adiamento.quem)}`} ${a.adiamento.ate === hoje ? 'hoje (volta amanhã)' : `até ${dataBr(a.adiamento.ate)}`}</span> ${opera() ? botao('voltarAlerta', 'Voltar a mostrar', { chave: a.chave }, 'secundario mini') : ''}</div>`;
 

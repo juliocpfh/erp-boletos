@@ -18,7 +18,7 @@ import { lerAvisosAoAbrir, telaBanco } from './telas/banco.js';
 import { telaFormulario } from './telas/cadastros.js';
 import { crescer, ligarCamposAutomaticos, ligarIndiceBancoCentral } from './telas/campos.js';
 import { ligarPagamento, telaCobranca, telaCobrancas } from './telas/cobrancas.js';
-import { ACEITA_DOCUMENTOS, acertarNomesUmaVez, apagarDocumentosVencidosDasFichas, alertaAdiado, alertaArquivosFaltando, alertaDesligado, botao, botaoDesligarAlerta, conferirArquivosUmaVez, buscar, caixaHistorico, classeAlerta, classeEstilo, competenciaPadrao, d, etiqueta, gruposDeAlertas, limparSemImovel, link, naoEncontrado, organizarPastasUmaVez, nomeAlerta, listaArquivos, opera, ordenar, PASTA_SEM_IMOVEL, pastasComArquivos, quitarPelaReservaNoVencimento, tabelaHistorico, trazerHerancasPendentes, ultimos } from './telas/comum.js';
+import { ACEITA_DOCUMENTOS, acertarNomesUmaVez, apagarDocumentosVencidosDasFichas, alertaAdiado, alertaArquivosFaltando, alertaDesligado, botao, botaoDesligarAlerta, conferirArquivosUmaVez, buscar, caixaHistorico, classeAlerta, classeEstilo, competenciaPadrao, d, etiqueta, gruposDeAlertas, limparSemImovel, link, naoEncontrado, organizarPastasUmaVez, nomeAlerta, placaDoAlerta, listaArquivos, opera, ordenar, PASTA_SEM_IMOVEL, pastasComArquivos, quitarPelaReservaNoVencimento, tabelaHistorico, trazerHerancasPendentes, ultimos } from './telas/comum.js';
 import { telaAceiteContatos, telaComunicacoes } from './telas/comunicacoes.js';
 import { ligarMensagem } from './telas/mensagens.js';
 import { preencherAvisoAgendados, telaEnviosAgendados } from './telas/agendados.js';
@@ -376,7 +376,7 @@ export const TELAS = {
       ${calendarioDoPainel(C.competenciaValida(rota.q.mes, C.competenciaDe(hoje)), hoje)}
       <div class="cartao" id="alertas"><div class="cabecalho"><h2>Alertas</h2>${podeUsuario('admin') ? link('#/alertas-config', 'Editar', 'botao secundario pequeno') : ''}</div>
         ${gruposDeAlertas(alertas).map(([tipo, lista]) => { const todos = alertasAbertos.has(tipo); return `<div class="grupo-alerta"><h3>${esc(tipo)} <span class="suave">(${lista.length})</span></h3>
-          ${(todos ? lista : lista.slice(0, MOSTRAR_ALERTAS)).map((a) => `<div class="${classeAlerta(a)} com-adiar">${nomeAlerta(a)} ${adiar(a)}</div>`).join('')}
+          ${(todos ? lista : lista.slice(0, MOSTRAR_ALERTAS)).map((a) => `<div class="${classeAlerta(a)} com-adiar">${placaDoAlerta(a)}${nomeAlerta(a)} ${adiar(a)}</div>`).join('')}
           ${lista.length > MOSTRAR_ALERTAS ? `<p class="mais-alertas">${botao('verTodosAlertas', todos ? `Mostrar só os ${MOSTRAR_ALERTAS} primeiros` : `Ver todos os ${lista.length} alertas de "${esc(tipo)}" (mais ${lista.length - MOSTRAR_ALERTAS})`, { tipo }, 'secundario mini')}</p>` : ''}</div>`; }).join('') || '<p class="suave">Nenhum alerta no momento.</p>'}
         ${adiados.length ? `<details id="alertas-adiados"><summary class="suave">${C.plural(adiados.length, 'alerta adiado', 'alertas adiados')} ou em cuidado (clique para ver)</summary>
           ${adiados.map((a) => alertaAdiado(a, hoje)).join('')}</details>` : ''}

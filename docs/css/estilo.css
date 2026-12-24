@@ -1,6 +1,6 @@
 :root {
-  --fundo: #f4f5f7; --cartao: #fff; --texto: #1f2933; --suave: #616e7c; --borda: #d9dde3;
-  --primaria: #1d4ed8; --primaria-escura: #1e3a8a; --ok: #15803d; --aviso: #b45309; --perigo: #b91c1c;
+  --fundo: #edf1f7; --cartao: #fff; --texto: #16203a; --suave: #4a5675; --borda: #d3dbe9;
+  --primaria: #17348f; --primaria-escura: #17348f; --ok: #15803d; --aviso: #b45309; --perigo: #b91c1c;
   --info: #0e7490; --destaque: #fff7d6;
 }
 * { box-sizing: border-box; }
@@ -621,18 +621,19 @@ button.q-aberto:hover { outline: 2px solid #791F1F; }
 .caucao-parcelas { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
 
 /* Celular e telas estreitas: menu recolhido, faixa curta, tabelas largas como cartões ou com aviso de rolagem */
-.menu-botao { display: none; }
 @media (max-width: 760px) {
   header.topo { padding: 8px 12px; gap: 8px 12px; align-items: center; }
   header.topo .marca { flex: 1; font-size: 16px; }
   header.topo .marca img { height: 32px; }
-  header.topo .conta { font-size: 12px; order: 3; width: 100%; text-align: left; display: flex; gap: 10px; align-items: center; }
-  header.topo .busca-topo { order: 2; width: 100%; }
+  /* busca, menu e conta ficam fechados: quem abre é a barra do pé ("Buscar" e "Mais") */
+  header.topo .conta { font-size: 14px; order: 5; width: 100%; text-align: left; display: none; gap: 10px; align-items: center; }
+  header.topo.menu-aberto .conta { display: flex; }
+  header.topo .busca-topo { display: none; order: 2; width: 100%; }
+  header.topo.busca-aberta .busca-topo { display: block; }
   header.topo .busca-topo input, header.topo .busca-topo input:focus { width: 100%; }
   header.topo .conta br { display: none; }
-  .menu-botao { display: inline-block; background: rgba(255,255,255,.15); color: #fff; padding: 6px 10px; font-size: 14px; }
   header.topo nav { display: none; order: 4; width: 100%; flex-direction: column; gap: 2px; padding-bottom: 6px; }
-  header.topo.menu-aberto nav { display: flex; }
+  header.topo.menu-aberto nav { display: flex; flex: 1 0 100%; }
   header.topo nav a { padding: 9px 10px; font-size: 15px; }
   .faixa { padding: 4px 12px; font-size: 12px; overflow-wrap: anywhere; } /* quebra a linha (cortada, a data sumia) */
   main { padding: 12px 12px 60px; }
@@ -805,10 +806,10 @@ form[data-alterado] .barra-salvar::before { content: "Há mudanças não salvas:
   .barra-nf.lote-topo { display: none; } /* Boletos: imprimir/excluir selecionados só embaixo, depois da lista */
   /* ... e só depois de marcar um boleto, numa barra presa no pé da tela ("2 boletos marcados") */
   .barra-lote { display: none; }
-  .barra-lote.com-marcados { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; margin: 0; background: #fff;
-    border-top: 1px solid var(--borda); box-shadow: 0 -4px 12px rgba(15, 23, 42, .12); padding: 8px 16px calc(8px + env(safe-area-inset-bottom)); }
+  .barra-lote.com-marcados { display: flex; position: fixed; left: 0; right: 0; bottom: calc(58px + env(safe-area-inset-bottom)); z-index: 30; margin: 0; background: #fff;
+    border-top: 1px solid var(--borda); box-shadow: 0 -4px 12px rgba(15, 23, 42, .12); padding: 8px 16px; }
   .barra-lote.com-marcados .contagem-lote { flex-basis: 100%; font-weight: 600; }
-  main:has(.barra-lote.com-marcados) { padding-bottom: 150px; }
+  main:has(.barra-lote.com-marcados) { padding-bottom: 210px; }
 }
 .contagem-lote:empty { display: none; }
 .contagem-lote { align-self: center; }
@@ -854,7 +855,6 @@ h2 > .recolher-caixa { margin-right: 2px; }
   /* topo: "Trocar senha" e "Sair" com altura de dedo e afastados; botão do menu também */
   header.topo .conta { gap: 18px; flex-wrap: wrap; }
   header.topo .conta a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 8px; font-size: 14px; }
-  .menu-botao { min-height: 40px; }
   /* linhas de abrir/fechar e caixinhas de marcar maiores */
   main summary { min-height: 40px; padding-top: 9px; padding-bottom: 9px; box-sizing: border-box; }
   main input[type=checkbox], main input[type=radio], dialog input[type=checkbox], dialog input[type=radio] { width: 22px; height: 22px; }
@@ -881,13 +881,55 @@ h2 > .recolher-caixa { margin-right: 2px; }
     box-shadow: 0 -2px 10px rgba(15, 23, 42, .10); padding: 0 0 env(safe-area-inset-bottom); }
   .barra-pe a, .barra-pe button { flex: 1 1 0; min-width: 0; min-height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center;
     gap: 1px; background: none; border: 0; border-radius: 0; color: var(--suave); font-size: 12px; font-weight: 600; padding: 4px 2px; text-decoration: none; }
-  .barra-pe span { font-size: 19px; line-height: 1.1; }
+  .barra-pe svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
   .barra-pe a.ativo { color: var(--primaria-escura); box-shadow: inset 0 3px 0 var(--primaria-escura); }
   main { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
   /* o "Salvar" preso no pé fica acima da barra */
   #app:has(.barra-pe) form[data-alterado] .barra-salvar { bottom: calc(58px + env(safe-area-inset-bottom)); }
-  /* digitando (o teclado sobe) ou com boletos marcados (a barra deles ocupa o pé): a barra sai da frente */
-  body:has(input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=file]):focus, textarea:focus) .barra-pe, body:has(.barra-lote.com-marcados) .barra-pe { display: none; }
+  /* digitando (o teclado sobe): a barra sai da frente; com boletos marcados, a barra deles fica em cima desta */
+  body:has(input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=file]):focus, textarea:focus) .barra-pe { visibility: hidden; transition: none; }
+  /* ao sair do campo ela volta um instante depois: voltando na hora, entrava na frente do botão que estava sendo tocado */
+  .barra-pe { transition: visibility 0s .4s; }
   .faixa-versao { padding: 4px 12px; }
 }
 @media print { .barra-pe, .faixa-versao { display: none !important; } }
+
+/* ===== Visual de 24/12/2026 ("placa azul"), 1ª parte: menu e Painel. Nada muda de lugar; só cores, tamanhos e a placa ===== */
+/* documentos e demonstrativos continuam com o azul de antes, na tela, no papel e no PDF */
+.demonstrativo, .impressao { --primaria: #1d4ed8; --primaria-escura: #1e3a8a; --texto: #1f2933; --suave: #616e7c; --borda: #d9dde3; }
+a:focus-visible, button:focus-visible, .botao:focus-visible, summary:focus-visible { outline: 3px solid #f2a516; outline-offset: 2px; }
+.placa { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 52px; height: 30px; padding: 0 8px; border-radius: 6px;
+  border: 2px solid var(--primaria-escura); background: var(--primaria-escura); color: #fff; box-shadow: inset 0 0 0 1.5px #fff; font-size: 16px; font-weight: 700; }
+header.topo nav a { color: #fff; font-size: 15px; font-weight: 600; padding: 9px 8px; border-radius: 8px; white-space: nowrap; }
+header.topo nav a.ativo, header.topo nav a.ativo:hover { background: #fff; color: var(--primaria-escura); }
+header.topo .busca-topo input, header.topo .busca-topo input:focus { background: #fff; color: var(--texto); border-color: #fff; border-radius: 8px; padding: 8px 12px; font-size: 15px; }
+header.topo .busca-topo input::placeholder { color: var(--suave); }
+header.topo .busca-topo input:focus { outline: 3px solid #f2a516; }
+header.topo .conta, header.topo .conta a { color: #fff; }
+@media (min-width: 761px) { header.topo { gap: 8px 14px; padding: 6px 20px; } header.topo nav { gap: 1px; } }
+.faixa { background: #dce5fa; }
+main[data-tela="painel"] { font-size: 16px; }
+main[data-tela="painel"] h1 { font-size: 30px; line-height: 1.15; }
+main[data-tela="painel"] h2 { font-size: 20px; }
+main[data-tela="painel"] .cartao { border-color: transparent; border-radius: 12px; }
+main[data-tela="painel"] a.cartao:hover { border-color: var(--primaria); }
+main[data-tela="painel"] .cabecalho > .acoes > .botao { min-height: 42px; display: inline-flex; align-items: center; border-radius: 8px; font-size: 15px; font-weight: 600; }
+main[data-tela="painel"] .botao.pequeno, main[data-tela="painel"] button.pequeno, main[data-tela="painel"] button.mini { min-height: 34px; padding: 4px 11px; border-radius: 8px; font-size: 14px; font-weight: 600; }
+main[data-tela="painel"] a.botao.pequeno { display: inline-flex; align-items: center; }
+main[data-tela="painel"] > .cabecalho { margin-bottom: 14px; }
+main[data-tela="painel"] .numeros .cartao { text-align: left; }
+main[data-tela="painel"] .numeros .simbolos { justify-content: start; text-align: left; }
+main[data-tela="painel"] .numeros .grande { font-size: 32px; line-height: 1.15; color: var(--primaria-escura); }
+main[data-tela="painel"] .alerta { border-left-width: 0; border-radius: 10px; padding: 10px 14px; }
+main[data-tela="painel"] .grupo-alerta h3 { text-transform: none; letter-spacing: 0; font-size: 16px; color: var(--texto); }
+main[data-tela="painel"] .alerta.com-adiar .placa + .texto-alerta { flex: 1 1 300px; min-width: 0; }
+main[data-tela="painel"] .alerta .texto-alerta a { font-weight: 600; }
+@media (min-width: 761px) { .barra-lote, .lote-pe { display: none; } }
+@media (max-width: 760px) {
+  main[data-tela="painel"] h1 { font-size: 26px; }
+  main[data-tela="painel"] .numeros .grande { font-size: 28px; }
+  main[data-tela="painel"] .botao.pequeno, main[data-tela="painel"] button.pequeno, main[data-tela="painel"] button.mini { min-height: 40px; }
+  main[data-tela="painel"] .alerta.com-adiar .placa + .texto-alerta { flex: 1 1 200px; }
+  header.topo nav a { padding: 11px 12px; }
+  header.topo .conta a { font-size: 16px; }
+}

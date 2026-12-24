@@ -318,14 +318,14 @@ function tabelaBoletos(lista, hoje, ordem, url, opcoes = {}) {
   const { reajustes = new Map(), totalLinha = '' } = opcoes;
   const envios = enviosDosBoletos();
   const comp = opcoes.mes || (lista.length ? lista[0].cb.competencia : C.competenciaDe(hoje)); // lista vazia: o mês da tela
-  // botões de impressão em cima e embaixo da lista; no celular, só embaixo, e os "selecionados" numa barra presa no pé
-  // da tela que aparece ao marcar um boleto (atualizarBarraLote, app.js)
+  // botões de impressão: no computador, só em cima da lista (24/12/2026: os de baixo eram repetidos); no celular, só embaixo, e
+  // os "selecionados" numa barra presa no pé da tela que aparece ao marcar um boleto (atualizarBarraLote, app.js)
   const todos = opcoes.comp ? '' : `<a class="botao secundario" href="#/imprimir/demonstrativos?comp=${esc(comp)}">Imprimir todos os demonstrativos do mês</a>`;
   const selecionados = `${botao('imprimirDemonstrativos', 'Imprimir demonstrativos selecionados', { comp }, 'botao')}
       ${opera() ? botao('excluirBoletosSelecionados', 'Excluir boletos selecionados', { comp }, 'perigo') : ''}`;
   const impressao = `${selecionados} ${todos}`;
   // "Selecionar todos" fica na linha de títulos, que some no celular (a tabela vira cartões): lá ele vem fora da tabela (06/12/2026)
-  return `${lista.length ? `<div class="acoes barra-nf lote-topo">${impressao} <a class="botao secundario" href="#/faturas">Tela NF</a></div>
+  return `${lista.length ? `<div class="acoes barra-nf lote-topo">${impressao}</div>
       <div class="acoes barra-nf">${link('#/inadimplencia', 'Inadimplência')} <label class="suave" for="ordem-boletos">Ordenar por:</label> <select id="ordem-boletos" data-ordem-boletos="${esc(url({ ordem: '' }).replace(/&ordem=&?/, '&').replace(/[?&]$/, ''))}" style="width:auto">${[['vencimento', 'Data de vencimento'], ['imovel', 'Nome do imóvel'], ['inquilino', 'Nome do inquilino'], ['valor', 'Valor (maior para menor)']]
     .map(([k, t]) => `<option value="${k}" ${ordem === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>` : ''}
     <div class="cartao rolagem">${lista.length ? '<label class="so-celular marcar-todos-celular"><input type="checkbox" data-marcar-todas="boleto"> Selecionar todos</label>' : ''}<table class="cobrancas responsiva">
@@ -354,7 +354,7 @@ function tabelaBoletos(lista, hoje, ordem, url, opcoes = {}) {
       ${totalLinha}
     </table></div>
     ${lista.length ? `<div class="acoes barra-lote" data-barra-lote><span class="contagem-lote" data-contagem-lote></span>${selecionados}</div>
-      ${todos ? `<div class="acoes">${todos}</div>` : ''}` : ''}`;
+      ${todos ? `<div class="acoes lote-pe">${todos}</div>` : ''}` : ''}`;
 }
 
 /** Vencimento em sábado, domingo ou feriado: o valor em dia vale até o próximo dia útil (decisão do dono, 09/11/2026). */
