@@ -4,17 +4,31 @@ Faz sozinho a parte repetitiva do teste de tela de cada PR e devolve só "passou
 O olhar humano fica para o texto e a aparência da tela que mudou.
 
 ```
-node tools/kit-teste.mjs                      # tudo: computador, celular, nuvem (2 abas), versão PC e links (~3 min)
-node tools/kit-teste.mjs --rapido             # só computador e celular, 60 páginas de links (~1 min)
+node tools/kit-teste.mjs                      # tudo: computador, celular, nuvem (2 abas), versão PC e links (~1 min)
+node tools/kit-teste.mjs --rapido             # só computador e celular, 60 páginas de links (~30 s)
 node tools/kit-teste.mjs --lugares nuvem,pc   # escolher os lugares
 node tools/kit-teste.mjs --telas boleto       # só os roteiros com "boleto" no nome ou no arquivo (sem o percorredor de links)
 node tools/kit-teste.mjs --manter             # navegador com janela e servidores abertos no fim, para olhar (Ctrl+C fecha)
 node tools/kit-teste.mjs --textos             # guarda o texto de cada tela na pasta temporária (ajuda a escrever roteiro)
 node tools/kit-teste.mjs --links 300          # quantas páginas o percorredor de links abre (padrão 150)
+node tools/kit-teste.mjs --juntos 4          # quantos aparelhos ao mesmo tempo (padrão: os núcleos do processador, no máximo 8)
+node tools/kit-teste.mjs --tempos            # mostra os roteiros mais demorados e quando cada um começou
 node tools/kit-teste.mjs --limite 20          # limite total em minutos (padrão 15)
 ```
 
 Roda na pasta onde está, ou seja, na branch da PR em teste. Código de saída 0 quando tudo passa e 1 quando algo falha.
+
+## Por que é rápido (24/12/2026: de mais de 10 min para cerca de 1 min)
+
+- **Vários aparelhos ao mesmo tempo:** cada um tem o próprio navegador limpo e o próprio banco (na nuvem, também o próprio
+  servidor). A tarefa é um arquivo de roteiros num lugar; dentro de cada aparelho os arquivos seguem a ordem do nome. Por
+  isso um roteiro **não pode depender do que outro arquivo gravou**: ele prepara o que precisa e desfaz no fim.
+- **Sem espera fixa:** o site marca `data-desenhando` no `#app` enquanto desenha (`mostrar`, `app.js`) e o kit segue assim
+  que a marca sai e a tela para de mudar. Em roteiro novo use `t.esperarTexto`, nunca `waitForTimeout`.
+- **Navegador sem janela** do Playwright (`chromium_headless_shell`), se já foi baixado; senão, o Edge (mais lento).
+- **2ª tentativa:** o arquivo que falhou (até 6) roda de novo sozinho, num aparelho limpo. Se passar, o kit passa, mas mostra
+  "! só passou na 2ª tentativa" com o que houve: conte isso na PR e procure a causa (pode ser um defeito de verdade).
+- O tempo depende do que mais está rodando no computador: outro programa pesado aberto pode dobrar o tempo.
 
 ## O que ele faz
 
@@ -31,7 +45,7 @@ Roda na pasta onde está, ou seja, na branch da PR em teste. Código de saída 0
    (`nuvem/local.mjs`, banco novo na pasta temporária, `SIMULAR_GMAIL=1`, o banco entra pela carga inicial) e a versão PC
    gerada na pasta temporária (cópia de `gerar-offline.mjs` que grava fora de `docs/offline/`; depois o arquivo fica em LF
    com os resumos da CSP refeitos, senão no Windows a CSP barra tudo por causa do CRLF).
-3. **Navegador:** Playwright com o Edge instalado (ou o Chrome, ou o Chromium do Playwright). O Playwright não entra no
+3. **Navegador:** Playwright com o Chromium sem janela dele, ou, se não foi baixado (e sempre no `--manter`), com o Edge instalado (ou o Chrome, ou o Chromium do Playwright). O Playwright não entra no
    repositório: o kit usa o que já está no cache do `npx` (o mesmo das sessões de teste) ou, se não houver, instala só
    o pacote em `%LOCALAPPDATA%\erp-boletos-kit` (fora do Git). `KIT_PLAYWRIGHT` (pasta do pacote) e `KIT_NAVEGADOR`
    (caminho do .exe) escolhem outro.

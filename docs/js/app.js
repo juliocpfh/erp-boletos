@@ -1233,6 +1233,7 @@ export async function mostrar(estadoForm = null) {
   const meu = desenhos;
   const app = document.getElementById('app');
   const rota = rotaAtual();
+  app?.setAttribute?.('data-desenhando', ''); // sai quando a tela e as listas de anexos terminam: o kit de teste sabe que pode ler
   try {
     let html;
     if (rota.partes[0] === 'restaurar-backup') html = await TELAS.restaurarBackup();
@@ -1314,6 +1315,8 @@ export async function mostrar(estadoForm = null) {
     paginaDesenhada = null; // a tela de erro não é a página: o próximo desenho não guarda rolagem nem caixas abertas dela
     document.title = 'Administração de Imóveis';
     app.innerHTML = `<main><div class="alerta erro">${esc(e.message)}</div><p><a href="#/" class="botao">Voltar ao painel</a></p></main>`;
+  } finally {
+    if (meu === desenhos) app?.removeAttribute?.('data-desenhando');
   }
 }
 
