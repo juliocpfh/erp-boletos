@@ -1,5 +1,5 @@
 // Kit de teste: melhorias do celular do "Pacote melhorias 100mil" (07/12/2026). Barra de botões no pé (só no celular: Painel ·
-// Boletos · Inquilinos · Buscar · Mais, sem tirar o ☰), telefone que liga e endereço que abre no mapa (página do inquilino e do
+// Boletos · Inquilinos · Buscar · Mais; o ☰ e a busca do alto saíram em 24/12/2026, eram repetidos), telefone que liga e endereço que abre no mapa (página do inquilino e do
 // imóvel) e os botões − e + do visualizador de PDF. Nada grava.
 export default [
   {
@@ -9,7 +9,7 @@ export default [
       t.conferir(await barra.isVisible(), 'barra no pé visível', 'escondida');
       const textos = (await barra.innerText()).replace(/\s+/g, ' ');
       t.conferir(/Painel.*Boletos.*Inquilinos.*Buscar.*Mais/.test(textos), 'os cinco botões, em ordem', textos);
-      t.conferir(await t.pagina.locator('.menu-botao').isVisible(), 'o ☰ Menu continua no alto', 'sumiu');
+      t.conferir(await t.pagina.locator('.menu-botao').count() === 0 && !(await t.pagina.locator('.busca-topo').isVisible()), 'sem ☰ e sem busca repetidos no alto', 'apareceram');
       const presa = await barra.evaluate((el) => { const r = el.getBoundingClientRect(); return Math.abs(r.bottom - window.innerHeight) < 2; });
       t.conferir(presa, 'barra presa no pé da tela', 'fora do pé');
       t.conferir(await barra.locator('a[href="#/"]').evaluate((a) => a.classList.contains('ativo')), 'Painel aceso no Painel', 'não aceso');
@@ -20,6 +20,7 @@ export default [
       await t.pagina.locator('.barra-pe [data-pe=mais]').click();
       t.conferir(await t.pagina.locator('header.topo nav').isVisible(), '"Mais" abre o menu do alto', 'menu fechado');
       t.conferir(await t.pagina.locator('header.topo nav a[href="#/faturas"]').isVisible(), 'menu com as outras telas (NF)', 'sem NF');
+      t.conferir(await t.pagina.locator('header.topo .conta a[href="#/minha-senha"]').isVisible() && await t.pagina.locator('header.topo [data-acao="sair"]').isVisible(), '"Mais" tem Trocar senha e Sair', 'faltou');
       await t.pagina.locator('.barra-pe [data-pe=mais]').click();
       t.conferir(!(await t.pagina.locator('header.topo nav').isVisible()), 'tocar de novo fecha o menu', 'continuou aberto');
       await t.pagina.locator('.barra-pe [data-pe=buscar]').click();

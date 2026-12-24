@@ -1,0 +1,6 @@
+/* Letra das telas (24/12/2026): Barlow, licença livre em fontes/LICENCA-Barlow.txt. À parte do estilo.css porque a versão PC é um arquivo só: lá vale a letra do sistema. */
+@font-face { font-family: "Barlow"; font-style: normal; font-weight: 400; font-display: swap; src: url(../fontes/barlow-400.woff2) format("woff2"); }
+@font-face { font-family: "Barlow"; font-style: normal; font-weight: 500; font-display: swap; src: url(../fontes/barlow-500.woff2) format("woff2"); }
+@font-face { font-family: "Barlow"; font-style: normal; font-weight: 600; font-display: swap; src: url(../fontes/barlow-600.woff2) format("woff2"); }
+@font-face { font-family: "Barlow"; font-style: normal; font-weight: 700; font-display: swap; src: url(../fontes/barlow-700.woff2) format("woff2"); }
+@font-face { font-family: "Barlow Condensed"; font-style: normal; font-weight: 700; font-display: swap; src: url(../fontes/barlow-condensed-700.woff2) format("woff2"); }
