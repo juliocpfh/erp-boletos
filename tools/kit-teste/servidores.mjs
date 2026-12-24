@@ -7,6 +7,7 @@ import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { acharEsbuild } from './navegador.mjs';
 
 const WIN = process.platform === 'win32';
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -63,17 +64,23 @@ export function portaLivre() {
  * Site estático (docs/) num servidor dentro do próprio kit, em porta livre. ``extras``: caminho → arquivo (ex.: a versão PC
  * gerada na pasta temporária). /__kit/vazio é uma página em branco do mesmo endereço, para pôr o banco na pasta interna.
  */
-export function servirSite(raizDocs, extras = {}) {
+export function servirSite(raizDocs, extras = {}, guardarArquivos = true) {
   const raiz = path.resolve(raizDocs);
+  const lidos = new Map(); // cada sessão pede os mesmos ~100 arquivos: do disco só na primeira vez
   const srv = http.createServer((req, res) => {
     const url = new URL(req.url, 'http://localhost');
     if (url.pathname === '/__kit/vazio') { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); res.end('<!doctype html><meta charset="utf-8"><title>kit</title>'); return; }
     const extra = extras[url.pathname];
     let alvo = extra || path.normalize(path.join(raiz, decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname)));
     if (!extra && url.pathname.startsWith('/offline/')) alvo = ''; // só a versão PC gerada agora (a de docs/offline pode estar velha)
+    const guardado = lidos.get(alvo);
+    if (guardado) { res.writeHead(200, guardado.cabecalho); res.end(guardado.corpo); return; }
     if (!alvo || (!extra && !alvo.startsWith(raiz + path.sep)) || !fs.existsSync(alvo) || fs.statSync(alvo).isDirectory()) { res.writeHead(404); res.end('não encontrado'); return; }
-    res.writeHead(200, { 'Content-Type': TIPOS[path.extname(alvo)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
-    fs.createReadStream(alvo).pipe(res);
+    const cabecalho = { 'Content-Type': TIPOS[path.extname(alvo)] || 'application/octet-stream', 'Cache-Control': 'no-store' };
+    const corpo = fs.readFileSync(alvo);
+    if (!guardarArquivos) lidos.clear(); else lidos.set(alvo, { cabecalho, corpo });
+    res.writeHead(200, cabecalho);
+    res.end(corpo);
   });
   return new Promise((resolve, reject) => {
     srv.on('error', reject);
@@ -135,6 +142,9 @@ export async function gerarVersaoPc(raiz, pasta) {
     if (!de.test(fonte)) throw new Error(`tools/gerar-offline.mjs mudou (não achei ${de}): ajuste gerarVersaoPc em tools/kit-teste/servidores.mjs`);
     fonte = fonte.replace(de, para);
   }
+  // esbuild direto, quando já está no computador (o npx do gerador leva vários segundos); sem ele, o npx como sempre
+  const exe = acharEsbuild((/esbuild@([\d.]+)/.exec(fonte) || [])[1]);
+  if (exe) fonte = fonte.replace(/\? execSync\(\['npx', \.\.\.argsEsbuild\]\.join\(' '\), opcoes\)/, () => `? execFileSync(${JSON.stringify(exe)}, argsEsbuild.slice(2), opcoes)`);
   const copia = path.join(pasta, 'gerar-offline-kit.mjs');
   fs.writeFileSync(copia, fonte);
   const filho = guardarProcesso(spawn(process.execPath, [copia], { cwd: raiz, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], shell: false }), 'versão PC');

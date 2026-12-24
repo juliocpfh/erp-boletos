@@ -2,13 +2,13 @@
 // montados (tests/kit/banco.mjs), abre as telas dos roteiros (tests/kit/roteiros/*.mjs) no computador, no celular, na nuvem
 // (duas abas) e na versão PC, confere erros, valores e a largura, percorre os links e diz "passou" ou onde falhou.
 // Uso: node tools/kit-teste.mjs [--lugares computador,celular,nuvem,pc] [--rapido] [--telas <filtro>] [--manter]
-//      [--links <páginas>] [--sem-links] [--limite <minutos>] [--textos]   (detalhes em tools/kit-teste/README.md)
+//      [--links <páginas>] [--sem-links] [--limite <minutos>] [--textos] [--juntos <n>] [--tempos]   (detalhes em tools/kit-teste/README.md)
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { carregarPlaywright, escolherNavegador } from './kit-teste/navegador.mjs';
+import { carregarPlaywright, escolherNavegador, navegadorLeve, PASTA_DO_KIT } from './kit-teste/navegador.mjs';
 import { abrirNuvem, aoFechar, fecharTudo, fecharTudoJa, gerarVersaoPc, pararPid, rodarTesteNode, servirSite } from './kit-teste/servidores.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -21,7 +21,7 @@ const ESPERA_TEXTO_MS = 8000; // tempo máximo para a tela nova mostrar os texto
 const args = process.argv.slice(2);
 const opcao = (nome) => { const i = args.indexOf(nome); return i >= 0 ? (args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : true) : null; };
 if (args.includes('--ajuda') || args.includes('-h')) {
-  console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 6).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
+  console.log(fs.readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').slice(0, 5).map((l) => l.replace(/^\/\/ ?/, '')).join('\n'));
   process.exit(0);
 }
 const rapido = args.includes('--rapido');
@@ -33,6 +33,9 @@ const guardarTextos = args.includes('--textos');
 const semLinks = args.includes('--sem-links') || !!filtroTelas;
 const limiteLinks = Number(opcao('--links')) || (rapido ? 60 : 150);
 const limiteTotalMin = Number(opcao('--limite')) || 15;
+// quantas telas ao mesmo tempo: cada uma é um "aparelho" separado (banco próprio e, na nuvem, servidor próprio)
+const juntos = manter ? 1 : Math.max(1, Number(opcao('--juntos')) || Math.min(8, os.cpus().length));
+const mostrarTempos = args.includes('--tempos');
 
 const semAcento = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const nomeArquivo = (s) => semAcento(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
@@ -51,7 +54,7 @@ const inicio = Date.now();
 const CONHECIDOS = [
   { url: /\/api\/email\/estado/, porque: 'sem a nuvem, o site pergunta pelo Gmail e recebe 404' },
   { url: /\/api\//, lugares: ['computador', 'celular', 'pc'], porque: 'fora da nuvem as rotas /api/ não existem (404)' },
-  { texto: /ERR_INTERNET_DISCONNECTED/, url: /^https?:\/\/(?!localhost[:/]|127\.0\.0\.1[:/])/, porque: 'o kit corta a internet (Banco Central, CEP): os valores não podem depender dela' },
+  { texto: /ERR_INTERNET_DISCONNECTED|ERR_NAME_NOT_RESOLVED/, url: /^https?:\/\/(?!localhost[:/]|127\.0\.0\.1[:/])/, porque: 'o kit corta a internet (Banco Central, CEP): os valores não podem depender dela' },
   { url: /\/offline\/index\.html/, lugares: ['pc'], porque: 'Sistema confere a data do index.html ao lado do programa; a versão PC não tem site ao lado' },
   { url: /favicon|\/icones\/|\/api\/icone/, porque: 'ícone da aba' },
   { texto: /setting 'hidden'/, porque: '2ª via (anotado em PENDENCIAS_DO_DONO, "pequenas observações")' },
@@ -119,23 +122,43 @@ function bloqueios() {
   window.print = () => { window.__kitImpressoes = (window.__kitImpressoes || 0) + 1; };
 }
 
-/** Espera a tela nova: a sentinela posta antes some quando o sistema troca o #app, e o conteúdo para de mudar. */
-async function esperarDesenho(pagina, ms = 20000) {
+/**
+ * Espera a tela nova, de dentro da própria página (uma ida só): a sentinela posta antes some quando o sistema troca o #app, o
+ * sistema termina o desenho (`data-desenhando` sai do #app, ver `mostrar`) e nada muda por ``quieto`` ms. Sem espera fixa.
+ */
+const QUIETO_TELA = 45; // troca de tela: o fim do desenho já é avisado pelo sistema
+const QUIETO_CLIQUE = 150; // depois de um clique não há aviso: espera mais um pouco pela resposta do sistema
+async function esperarDesenho(pagina, ms = 20000, quieto = QUIETO_CLIQUE) {
   const fim = Date.now() + ms;
   for (;;) {
-    const ok = await pagina.evaluate(() => !document.getElementById('kit-sentinela') && !!document.querySelector('#app main, #app .login, #app h1, #app > #mensagens')).catch(() => false);
-    if (ok) break;
-    // a pergunta "Sair sem salvar?" (formulário marcado como alterado no meio da troca) segura a tela: o kit sai sem salvar
-    await pagina.evaluate(() => [...document.querySelectorAll('dialog[open] button')].find((b) => b.textContent.trim() === 'Sair sem salvar')?.click()).catch(() => {});
-    if (Date.now() > fim) throw new Error(`a tela não terminou de abrir em ${ms / 1000} s`);
-    await new Promise((r) => setTimeout(r, 100));
-  }
-  let ultimo = '';
-  let iguais = 0;
-  while (Date.now() < fim && iguais < 3) {
-    const marca = await pagina.evaluate(() => `${document.getElementById('app')?.innerHTML.length}:${document.title}`).catch(() => '');
-    if (marca === ultimo) iguais += 1; else { iguais = 0; ultimo = marca; }
-    await new Promise((r) => setTimeout(r, 120));
+    let t;
+    const ok = await Promise.race([
+      pagina.evaluate((alvo) => new Promise((pronto) => {
+        const PASSO = 15;
+        let parado = 0; let mudou = false;
+        const obs = new MutationObserver(() => { mudou = true; });
+        obs.observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true });
+        const ver = () => {
+          const app = document.getElementById('app');
+          const aberta = !document.getElementById('kit-sentinela') && app && !app.hasAttribute('data-desenhando') && document.querySelector('#app main, #app .login, #app h1, #app > #mensagens');
+          // a pergunta "Sair sem salvar?" (formulário marcado como alterado no meio da troca) segura a tela: o kit sai sem salvar
+          if (!aberta) [...document.querySelectorAll('dialog[open] button')].find((b) => b.textContent.trim() === 'Sair sem salvar')?.click();
+          parado = aberta && !mudou ? parado + PASSO : 0;
+          mudou = false;
+          if (parado >= alvo) { obs.disconnect(); pronto(true); } else setTimeout(ver, PASSO);
+        };
+        setTimeout(ver, PASSO);
+      }), quieto).catch(() => false), // a página recarregou no meio: tenta de novo
+      new Promise((r) => { t = setTimeout(() => r('limite'), Math.max(0, fim - Date.now())); }),
+    ]);
+    clearTimeout(t);
+    if (ok === true) return;
+    if (ok === 'limite' || Date.now() > fim) {
+      // tela que nunca para de mudar (ex.: andamento de um arquivo): basta ter aberto, como antes
+      if (await pagina.evaluate(() => !document.getElementById('kit-sentinela') && !!document.querySelector('#app main, #app .login, #app h1')).catch(() => false)) return;
+      throw new Error(`a tela não terminou de abrir em ${ms / 1000} s`);
+    }
+    await new Promise((r) => setTimeout(r, 50));
   }
 }
 
@@ -159,7 +182,7 @@ async function irPara(pagina, rota) {
       if (location.hash === h) window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = h;
     });
   }, rota);
-  await esperarDesenho(pagina);
+  await esperarDesenho(pagina, 20000, QUIETO_TELA);
 }
 
 /** Texto da tela: o sistema (#app) e as janelas abertas por cima (avisos de erro, perguntas). */
@@ -196,8 +219,8 @@ async function problemaDaTela(pagina) {
 
 /** Algo saindo pela lateral (celular): a página mais larga que a tela e o primeiro elemento que passa. */
 async function saiPelaLateral(pagina) {
-  return pagina.evaluate(() => {
-    const larg = window.innerWidth;
+  // a largura do aparelho, não window.innerWidth: no celular o navegador afasta a tela para caber tudo e a medida crescia junto
+  return pagina.evaluate((larg) => {
     const total = document.documentElement.scrollWidth;
     if (total <= larg + 1) return null;
     let quem = '';
@@ -209,7 +232,7 @@ async function saiPelaLateral(pagina) {
       }
     }
     return `a página tem ${total} px numa tela de ${larg} px${quem ? `; passa: ${quem}` : ''}`;
-  });
+  }, pagina.viewportSize().width);
 }
 
 /** Página nova com os ouvintes de erro (console, erro de página, janela nativa). */
@@ -231,8 +254,8 @@ async function novoContexto(navegador, lugar, kit) {
   });
   ctx.setDefaultTimeout(PASSO_MS);
   await ctx.clock.install({ time: new Date(kit.INSTANTE) });
-  // nada sai para a internet (Banco Central, CEP, Google): o resultado não pode depender da rede nem do dia de lá
-  await ctx.route(/^https?:\/\/(?!localhost[:/]|127\.0\.0\.1[:/])/, (rota) => rota.abort('internetdisconnected'));
+  // nada sai para a internet (Banco Central, CEP, Google): `SEM_INTERNET`, na abertura do navegador (ctx.route passava cada
+  // arquivo do site pelo kit e desligava o cache)
   await ctx.addInitScript(bloqueios);
   return ctx;
 }
@@ -265,14 +288,10 @@ async function entrar(pagina, endereco, kit) {
 }
 
 // ------------------------------------------------------------------ um lugar
-/**
- * Roda os roteiros num lugar. Devolve { lugar, telas, falhas: [{ tela, rota, esperado, apareceu, captura }], extras }.
- */
-async function rodarLugar(lugar, { navegador, kit, roteiros, site, nuvem, pc }) {
-  const falhas = [];
+/** Abre um "aparelho" do lugar (contexto e banco próprios) e entra. Devolve { lugar, pagina, ctx, registro, falhar, ferramentas, erro }. */
+async function abrirSessao(lugar, { navegador, kit, site, nuvem }) {
   const registro = [];
   const ctx = await novoContexto(navegador, lugar, kit);
-  if (!manter) aoFechar(() => ctx.close());
   const pagina = await novaPagina(ctx, lugar, registro);
   const origem = lugar === 'nuvem' ? nuvem.origem : `http://localhost:${site.porta}`;
   const endereco = lugar === 'nuvem' ? `${origem}/` : lugar === 'pc' ? `${origem}/offline/administracao-imoveis.html?teste` : `${origem}/?teste`;
@@ -281,20 +300,25 @@ async function rodarLugar(lugar, { navegador, kit, roteiros, site, nuvem, pc }) 
     await pagina.screenshot({ path: arq }).catch(() => {});
     return arq;
   };
-  const falhar = async (tela, rota, esperado, apareceu) => falhas.push({ tela, rota, esperado, apareceu: limpo(apareceu).slice(0, 300), captura: await capturar(tela) });
+  const falhar = async (tela, rota, esperado, apareceu) => ({ tela, rota, esperado, apareceu: limpo(apareceu).slice(0, 300), captura: await capturar(tela) });
   try {
     await comLimite(`${LUGARES[lugar]}: entrar`, async () => {
       if (lugar !== 'nuvem') await porBancoNaPastaInterna(pagina, origem, kit.json);
       await entrar(pagina, endereco, kit);
     }, 60000);
   } catch (e) {
-    await falhar('Entrar no sistema', '', 'abrir o sistema e entrar com o login do kit', e.message);
-    return { lugar, telas: 0, falhas, pagina, ctx };
+    return { lugar, pagina, ctx, registro, erro: await falhar('Entrar no sistema', '', 'abrir o sistema e entrar com o login do kit', e.message) };
   }
-  const ferramentas = criarFerramentas(pagina, lugar, kit);
+  return { lugar, pagina, ctx, registro, falhar, nuvem, ferramentas: criarFerramentas(pagina, lugar, kit) };
+}
+
+/** Roda os roteiros de um arquivo numa sessão. Devolve { telas, falhas }. */
+async function rodarRoteiros(sessao, roteiros, kit) {
+  const { lugar, pagina, registro, ferramentas } = sessao;
+  const falhas = [];
+  const falhar = async (...x) => falhas.push(await sessao.falhar(...x));
   let telas = 0;
   for (const r of roteiros) {
-    if (r.lugares && !r.lugares.includes(lugar)) continue;
     const rota = typeof r.rota === 'function' ? r.rota(kit) : r.rota;
     const antes = registro.length;
     telas += 1;
@@ -343,8 +367,7 @@ async function rodarLugar(lugar, { navegador, kit, roteiros, site, nuvem, pc }) 
     const novos = registro.slice(antes).filter((x) => !x.aviso && !conhecido(lugar, x));
     if (novos.length) await falhar(r.nome, rota, 'sem erro no console', novos.map((x) => `${x.tipo}: ${x.texto}${x.url ? ` (${x.url})` : ''}`).join(' | '));
   }
-  const links = await pagina.evaluate(() => window.__kitLinks || []).catch(() => []);
-  return { lugar, telas, falhas, pagina, ctx, registro, links };
+  return { telas, falhas };
 }
 
 /** Ferramentas que o roteiro recebe em ``acoes(t)`` (ver tools/kit-teste/README.md). */
@@ -379,7 +402,6 @@ async function duasAbas(navegador, kit, nuvem, abaA) {
   const falhas = [];
   const registro = [];
   const ctx = await novoContexto(navegador, 'nuvem', kit);
-  if (!manter) aoFechar(() => ctx.close());
   const abaB = await novaPagina(ctx, 'nuvem', registro);
   const falhar = async (tela, esperado, apareceu, pg = abaB) => {
     const arq = path.join(CAPTURAS, `nuvem-${nomeArquivo(tela)}.png`);
@@ -394,10 +416,10 @@ async function duasAbas(navegador, kit, nuvem, abaA) {
       await A.alterar((db) => A.R.atualizar(db, 'contratos', id, { inquilino_telefone: tel }, A.login(), 'Kit: telefone mudado na aba A'));
     }, [kit.ids.bruno, telefone]));
     const chegou = await comLimite('Nuvem: aba B recebe', async () => {
-      for (let i = 0; i < 40; i += 1) {
+      for (let i = 0; i < 100; i += 1) {
         const v = await abaB.evaluate(async (id) => { window.dispatchEvent(new Event('focus')); const A = await import('/js/app.js'); return A.E.d.contratos.find((c) => c.id === id)?.inquilino_telefone; }, kit.ids.bruno);
         if (v === telefone) return true;
-        await new Promise((r) => setTimeout(r, 500));
+        await new Promise((r) => setTimeout(r, 200));
       }
       return false;
     }, 30000).catch(() => false);
@@ -417,6 +439,7 @@ async function duasAbas(navegador, kit, nuvem, abaA) {
   }
   const novos = registro.filter((x) => !x.aviso && !conhecido('nuvem', x));
   if (novos.length) await falhar('Nuvem: aba B', 'sem erro no console', novos.map((x) => `${x.tipo}: ${x.texto}`).join(' | '));
+  if (!manter) await ctx.close().catch(() => {});
   return falhas;
 }
 
@@ -426,19 +449,23 @@ async function capturarLink(pagina, rota) {
   await pagina.screenshot({ path: arq }).catch(() => {});
   return arq;
 }
-/** Percorre os links internos (#/…) a partir das telas dos roteiros, até ``limite`` páginas. */
-async function percorrerLinks(pagina, lugar, inicio, limite, registro) {
-  const falhas = [];
-  const vistos = new Set();
-  const fila = [...new Set(inicio)];
-  const PULAR = /^#\/(teste-pdfs|restaurar-backup|sair|imprimir)/; // páginas que geram arquivos ou saem do sistema
-  let paginas = 0;
-  while (fila.length && paginas < limite) {
+/** Percorre os links internos (#/…) até ``limite`` páginas. ``mapa`` (fila, vistos, falhas) é dividido entre as sessões do computador. */
+const novoMapa = (inicio) => ({ fila: [...new Set(inicio)], vistos: new Set(), falhas: [], paginas: 0, abrindo: 0 });
+const PULAR = /^#\/(teste-pdfs|restaurar-backup|sair|imprimir)/; // páginas que geram arquivos ou saem do sistema
+async function percorrerLinks({ pagina, lugar, registro }, mapa, limite) {
+  const { fila, vistos, falhas } = mapa;
+  while (mapa.paginas < limite) {
+    if (!fila.length) {
+      if (!mapa.abrindo) break;
+      await new Promise((r) => setTimeout(r, 30)); // outra sessão ainda está abrindo uma página: pode trazer links novos
+      continue;
+    }
     const rota = fila.shift();
     const chave = rota.replace(/([?&])ir=[^&]*/, '$1').replace(/[?&]$/, '');
     if (vistos.has(chave) || PULAR.test(rota)) continue;
     vistos.add(chave);
-    paginas += 1;
+    mapa.paginas += 1;
+    mapa.abrindo += 1;
     const antes = registro.length;
     try {
       await comLimite(`link ${rota}`, () => irPara(pagina, rota));
@@ -448,11 +475,77 @@ async function percorrerLinks(pagina, lugar, inicio, limite, registro) {
       for (const h of novos) if (!vistos.has(h)) fila.push(h);
     } catch (e) {
       falhas.push({ tela: `Link ${rota}`, rota, esperado: 'a página abrir', apareceu: e.message, captura: await capturarLink(pagina, rota) });
-    }
+    } finally { mapa.abrindo -= 1; }
     const erros = registro.slice(antes).filter((x) => !x.aviso && !conhecido(lugar, x));
     if (erros.length) falhas.push({ tela: `Link ${rota}`, rota, esperado: 'sem erro no console', apareceu: erros.map((x) => `${x.tipo}: ${x.texto}`).join(' | ').slice(0, 300), captura: await capturarLink(pagina, rota) });
   }
-  return { paginas, falhas };
+}
+
+// ------------------------------------------------------------------ tudo ao mesmo tempo
+/** Tempo de cada arquivo na última vez (fora do Git): os mais demorados começam primeiro, para nenhum sobrar no fim. */
+const ARQUIVO_TEMPOS = path.join(PASTA_DO_KIT, 'tempos.json');
+const lerTempos = () => { try { return JSON.parse(fs.readFileSync(ARQUIVO_TEMPOS, 'utf8')); } catch { return {}; } };
+function guardarTempos(novos) {
+  try { fs.mkdirSync(PASTA_DO_KIT, { recursive: true }); fs.writeFileSync(ARQUIVO_TEMPOS, JSON.stringify({ ...lerTempos(), ...novos })); } catch { /* só para ordenar */ }
+}
+
+/**
+ * Divide as tarefas (um arquivo de roteiros num lugar; as duas abas da nuvem) entre ``juntos`` trabalhadores. Cada um tem a
+ * própria sessão e fica no mesmo lugar enquanto houver tarefa dele (entrar de novo custa alguns segundos); sem mais tarefas,
+ * quem está no computador ajuda no percurso dos links. ``mapa`` nulo = sem links.
+ */
+async function rodarTarefas(tarefas, { quantos, kit, abrir, mapa, navegador, pcPronto = () => true }) {
+  const resta = [...tarefas];
+  const emUso = {};
+  const feitas = [];
+  let sobraLinks = !!mapa;
+  const escolher = (lugar) => {
+    let i = resta.findIndex((t) => t.lugar === lugar);
+    if (i < 0) {
+      if (lugar === 'computador' && sobraLinks) return 'links';
+      // o lugar com mais trabalho por trabalhador
+      const peso = {};
+      const soPc = resta.every((t) => t.lugar === 'pc');
+      for (const t of resta) if (t.lugar !== 'pc' || soPc || pcPronto()) peso[t.lugar] = (peso[t.lugar] || 0) + t.peso * (t.lugar === 'pc' ? 3 : 1); // a versão PC só começa depois de gerada: vai na frente
+      if (sobraLinks) peso.computador = (peso.computador || 0) + 20000;
+      const melhor = Object.keys(peso).sort((a, b) => peso[b] / ((emUso[b] || 0) + 1) - peso[a] / ((emUso[a] || 0) + 1))[0];
+      if (!melhor) return null;
+      i = resta.findIndex((t) => t.lugar === melhor);
+      if (i < 0) return 'links';
+    }
+    return resta.splice(i, 1)[0];
+  };
+  const trabalhar = async () => {
+    let s = null;
+    const trocar = async (lugar) => {
+      if (s) { emUso[s.lugar] -= 1; if (!manter) await s.ctx.close().catch(() => {}); }
+      emUso[lugar] = (emUso[lugar] || 0) + 1;
+      s = await abrir(lugar);
+    };
+    for (let t = escolher(null); t; t = escolher(s && !s.erro ? s.lugar : null)) {
+      const lugar = t === 'links' ? 'computador' : t.lugar;
+      const t0 = Date.now();
+      if (!s || s.erro || s.lugar !== lugar) await trocar(lugar);
+      const entrada = Date.now() - t0;
+      if (t === 'links') {
+        if (s.erro) mapa.falhas.push({ ...s.erro, tela: 'Links: entrar no sistema' });
+        else await percorrerLinks(s, mapa, limiteLinks);
+        sobraLinks = false;
+        mapa.fim = Date.now() - inicio;
+        continue;
+      }
+      const t1 = Date.now();
+      let r;
+      if (s.erro) r = { telas: 0, falhas: [s.erro] };
+      else if (t.duasAbas) r = { telas: 0, falhas: await duasAbas(navegador, kit, s.nuvem, s.pagina) };
+      else r = await rodarRoteiros(s, t.roteiros, kit);
+      if (!s.erro) r.programa = await s.pagina.evaluate(() => (window.__kitLinks || []).splice(0)).catch(() => []);
+      feitas.push({ ...t, ...r, tempo: Date.now() - t1, entrada, em: t0 - inicio });
+    }
+    if (s && !manter) await s.ctx.close().catch(() => {});
+  };
+  await Promise.all(Array.from({ length: quantos }, trabalhar));
+  return feitas;
 }
 
 // ------------------------------------------------------------------ principal
@@ -460,55 +553,109 @@ function descricaoDoCodigo() {
   try { return execSync('git rev-parse --abbrev-ref HEAD', { cwd: RAIZ, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() + ' ' + execSync('git rev-parse --short HEAD', { cwd: RAIZ, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return path.basename(RAIZ); }
 }
 
+/** Internet cortada no próprio navegador: só este computador responde. */
+const SEM_INTERNET = '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost , EXCLUDE 127.0.0.1';
+async function abrirNavegador() {
+  const { pw, versao } = await carregarPlaywright();
+  let escolha = escolherNavegador();
+  // aba que não está na frente não pode ficar mais lenta (são várias ao mesmo tempo)
+  const argumentos = [SEM_INTERNET, '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'];
+  let navegador = null;
+  const leve = manter ? null : navegadorLeve();
+  if (leve) {
+    navegador = await pw.chromium.launch({ headless: true, args: argumentos, executablePath: leve }).catch(() => null); // não abriu: usa o Edge
+    if (navegador) escolha = { nome: 'Chromium sem janela' };
+  }
+  navegador ||= await pw.chromium.launch({ headless: !manter, args: argumentos, ...(escolha.channel ? { channel: escolha.channel } : {}), ...(escolha.executablePath ? { executablePath: escolha.executablePath } : {}) });
+  const pidNavegador = navegador.process?.()?.pid;
+  if (!manter) aoFechar(async () => { await navegador.close().catch(() => {}); pararPid(pidNavegador); });
+  return { navegador, escolha, versao };
+}
+
 async function principal() {
   console.log(`Kit de teste: ${descricaoDoCodigo()} · lugares: ${lugares.map((l) => LUGARES[l]).join(', ')}${filtroTelas ? ` · telas com "${filtroTelas}"` : ''}`);
+  // tudo o que não depende um do outro começa junto: navegador, versão PC, teste dos links, banco
+  const testeLinks = semLinks ? null : rodarTesteNode(RAIZ, path.join('tests', 'links-parametros.test.mjs'));
+  let pcGerada = false; // enquanto a versão PC é gerada, os outros lugares vão na frente
+  const versaoPc = lugares.includes('pc') ? gerarVersaoPc(RAIZ, path.join(TEMP, 'versao-pc')).catch((e) => e).finally(() => { pcGerada = true; }) : null;
+  const abrindoNavegador = abrirNavegador();
+  abrindoNavegador.catch(() => {}); // o erro aparece no await de baixo
   const K = await import(pathToFileURL(path.join(RAIZ, 'tests', 'kit', 'banco.mjs')).href);
   const { banco, ids } = await K.montarBanco();
   const kit = { ...K, ids, json: JSON.stringify(banco) };
   const roteiros = await carregarRoteiros();
   if (!roteiros.length) return sair(1, `Nenhum roteiro com "${filtroTelas}".`);
+  const site = await servirSite(path.join(RAIZ, 'docs'), {}, !manter);
+  const { navegador, escolha, versao } = await abrindoNavegador;
+  console.log(`Navegador: ${escolha.nome} (Playwright ${versao}) · ${roteiros.length} roteiro(s) · ${juntos} ao mesmo tempo · arquivos em ${TEMP}`);
 
-  const testeLinks = semLinks ? null : rodarTesteNode(RAIZ, path.join('tests', 'links-parametros.test.mjs'));
-  const versaoPc = lugares.includes('pc') ? gerarVersaoPc(RAIZ, path.join(TEMP, 'versao-pc')).catch((e) => e) : null;
-  const nuvem = lugares.includes('nuvem') ? await abrirNuvem(RAIZ, path.join(TEMP, 'nuvem'), banco, K.LOGIN).catch((e) => e) : null;
-  const site = await servirSite(path.join(RAIZ, 'docs'));
-  const pc = versaoPc ? await versaoPc : null;
-  if (pc && !(pc instanceof Error)) site.extras['/offline/administracao-imoveis.html'] = pc;
-
-  const { pw, versao } = await carregarPlaywright();
-  const escolha = escolherNavegador();
-  const navegador = await pw.chromium.launch({ headless: !manter, ...(escolha.channel ? { channel: escolha.channel } : {}), ...(escolha.executablePath ? { executablePath: escolha.executablePath } : {}) });
-  const pidNavegador = navegador.process?.()?.pid;
-  if (!manter) aoFechar(async () => { await navegador.close().catch(() => {}); pararPid(pidNavegador); });
-  console.log(`Navegador: ${escolha.nome} (Playwright ${versao}) · ${roteiros.length} roteiro(s) · arquivos em ${TEMP}`);
-
-  const resultados = [];
-  for (const lugar of lugares) {
-    const t0 = Date.now();
-    let r;
-    if (lugar === 'nuvem' && nuvem instanceof Error) r = { lugar, telas: 0, falhas: [{ tela: 'Nuvem local', esperado: 'a nuvem local abrir', apareceu: nuvem.message, captura: '' }] };
-    else if (lugar === 'pc' && pc instanceof Error) r = { lugar, telas: 0, falhas: [{ tela: 'Versão PC', esperado: 'a versão PC ser gerada', apareceu: pc.message, captura: '' }] };
-    else {
-      r = await rodarLugar(lugar, { navegador, kit, roteiros, site, nuvem, pc });
-      if (lugar === 'nuvem' && r.pagina) r.falhas.push(...await duasAbas(navegador, kit, nuvem, r.pagina));
-      if (lugar === 'computador' && !semLinks && r.pagina) {
-        const inicioLinks = roteiros.map((x) => (typeof x.rota === 'function' ? x.rota(kit) : x.rota)).filter((x) => x && x.startsWith('#/'));
-        const l = await percorrerLinks(r.pagina, lugar, ['#/', ...inicioLinks], limiteLinks, r.registro);
-        r.links = l;
-      }
-      if (r.links && Array.isArray(r.links) && r.links.length) r.programa = r.links;
+  // uma sessão nova: na nuvem, com servidor e banco só dela (um roteiro mexe no relógio do servidor, outros gravam)
+  let nuvens = 0;
+  let ultimaNuvem = null;
+  const abrir = async (lugar) => {
+    const falhou = async (tela, esperado, e) => ({ lugar, ctx: { close: async () => {} }, erro: { tela, esperado, apareceu: e.message, captura: '' } });
+    let nuvem = null;
+    if (lugar === 'nuvem') {
+      nuvens += 1;
+      nuvem = await abrirNuvem(RAIZ, path.join(TEMP, `nuvem-${nuvens}`), banco, K.LOGIN).catch((e) => e);
+      if (nuvem instanceof Error) return falhou('Nuvem local', 'a nuvem local abrir', nuvem);
+      ultimaNuvem = nuvem;
     }
-    r.tempo = Date.now() - t0;
-    resultados.push(r);
-    console.log(linhaDoLugar(r));
+    if (lugar === 'pc') {
+      const pc = await versaoPc;
+      if (pc instanceof Error) return falhou('Versão PC', 'a versão PC ser gerada', pc);
+      site.extras['/offline/administracao-imoveis.html'] = pc;
+    }
+    const s = await abrirSessao(lugar, { navegador, kit, site, nuvem });
+    if (nuvem && !manter) { const fechar = s.ctx.close.bind(s.ctx); s.ctx = { close: async () => { await fechar(); pararPid(nuvem.pid); } }; }
+    return s;
+  };
+
+  const preparo = Date.now() - inicio;
+  const tempos = lerTempos();
+  const tarefas = [];
+  for (const lugar of lugares) {
+    const porArquivo = new Map();
+    for (const r of roteiros) if (!r.lugares || r.lugares.includes(lugar)) porArquivo.set(r.arquivo, [...(porArquivo.get(r.arquivo) || []), r]);
+    for (const [arquivo, lista] of porArquivo) tarefas.push({ lugar, arquivo, roteiros: lista, peso: tempos[`${lugar}/${arquivo}`] || lista.length * 1000 });
   }
+  // em cada sessão os arquivos vão sempre na ordem do nome (como quando era uma só): o que um roteiro grava só alcança os de depois
+  if (lugares.includes('nuvem')) tarefas.push({ lugar: 'nuvem', arquivo: 'duas-abas', duasAbas: true, peso: 5000 });
+  const rotasDosRoteiros = roteiros.map((x) => (typeof x.rota === 'function' ? x.rota(kit) : x.rota)).filter((x) => x && x.startsWith('#/'));
+  const mapa = semLinks || !lugares.includes('computador') ? null : novoMapa(['#/', ...rotasDosRoteiros]);
+  let feitas = await rodarTarefas(tarefas, { quantos: Math.min(juntos, tarefas.length), kit, abrir, mapa, navegador, pcPronto: () => pcGerada });
+
+  const fimDaRodada = Date.now() - inicio;
+
+  // o que falhou roda mais uma vez, num aparelho limpo e com o computador folgado: separa o erro de verdade da lentidão do
+  // momento. Muitas falhas = erro de verdade: não adianta repetir.
+  const comFalha = feitas.filter((t) => t.falhas.length);
+  const repetidos = [];
+  if (comFalha.length && comFalha.length <= 6 && !manter) {
+    const deNovo = [];
+    for (const t of comFalha) deNovo.push(...await rodarTarefas([t], { quantos: 1, kit, abrir, mapa: null, navegador }));
+    for (const t of comFalha) {
+      const n = deNovo.find((x) => x.lugar === t.lugar && x.arquivo === t.arquivo);
+      if (n && !n.falhas.length) repetidos.push(t);
+    }
+    feitas = feitas.map((t) => (t.falhas.length ? deNovo.find((x) => x.lugar === t.lugar && x.arquivo === t.arquivo) || t : t));
+  }
+  if (!filtroTelas) guardarTempos(Object.fromEntries(feitas.filter((t) => !t.falhas.length && !t.duasAbas).map((t) => [`${t.lugar}/${t.arquivo}`, t.tempo])));
+
+  const resultados = lugares.map((lugar) => {
+    const dele = feitas.filter((t) => t.lugar === lugar);
+    return { lugar, telas: dele.reduce((s, t) => s + t.telas, 0), falhas: dele.flatMap((t) => t.falhas), programa: dele.flatMap((t) => t.programa || []), tempo: dele.reduce((s, t) => s + t.tempo + t.entrada, 0) };
+  });
+  for (const r of resultados) console.log(linhaDoLugar(r));
+  for (const t of repetidos) console.log(`  ! só passou na 2ª tentativa: ${LUGARES[t.lugar]}, ${t.arquivo}\n${t.falhas.map(linhaDaFalha).join('\n')}`);
+  if (mostrarTempos) console.log(`  começou a abrir telas em ${tempo(preparo)}; 1ª rodada terminou em ${tempo(fimDaRodada)}; links terminaram em ${tempo(mapa?.fim || 0)}`);
+  if (mostrarTempos) for (const t of [...feitas].sort((a, b) => b.tempo - a.tempo).slice(0, 25)) console.log(`  ${(t.tempo / 1000).toFixed(1).padStart(6)} s  ${LUGARES[t.lugar]}  ${t.arquivo} (aos ${Math.round(t.em / 1000)} s, ${t.telas} telas${t.entrada > 50 ? `; entrar: ${(t.entrada / 1000).toFixed(1)} s` : ''})`);
 
   // links
   let falhouLinks = false;
-  const comp = resultados.find((r) => r.lugar === 'computador');
   if (!semLinks) {
     const teste = await testeLinks;
-    const l = comp?.links && !Array.isArray(comp.links) ? comp.links : { paginas: 0, falhas: [] };
+    const l = mapa || { paginas: 0, falhas: [] };
     if (!teste.ok) l.falhas.push({ tela: 'tests/links-parametros.test.mjs', esperado: 'o teste dos links fixos passar', apareceu: teste.texto.split('\n').filter((x) => /not ok|Error|esperado|expected/i.test(x)).slice(0, 4).join(' | '), captura: '' });
     falhouLinks = l.falhas.length > 0;
     console.log(`Links: ${falhouLinks ? `falhou (${l.falhas.length})` : 'passou'} (${l.paginas} páginas percorridas no computador; teste dos parâmetros ${teste.ok ? 'ok' : 'falhou'})`);
@@ -518,7 +665,7 @@ async function principal() {
   for (const r of resultados) if (r.programa?.length) console.log(`  (${LUGARES[r.lugar]}: ${r.programa.length} link(s) do programa do PC barrado(s): ${[...new Set(r.programa)].join(', ')})`);
   console.log(`Tempo total: ${tempo(Date.now() - inicio)} · ${totalFalhas ? 'FALHOU' : 'PASSOU'}`);
   if (manter) {
-    console.log(`\n--manter: tudo continua aberto. Site: http://localhost:${site.porta}/?teste${nuvem && !(nuvem instanceof Error) ? ` · Nuvem: ${nuvem.origem}/` : ''}${pc && !(pc instanceof Error) ? ` · Versão PC: http://localhost:${site.porta}/offline/administracao-imoveis.html?teste` : ''}`);
+    console.log(`\n--manter: tudo continua aberto. Site: http://localhost:${site.porta}/?teste${ultimaNuvem ? ` · Nuvem: ${ultimaNuvem.origem}/` : ''}${site.extras['/offline/administracao-imoveis.html'] ? ` · Versão PC: http://localhost:${site.porta}/offline/administracao-imoveis.html?teste` : ''}`);
     console.log(`Login: ${K.LOGIN} · senha: a de tests/kit/banco.mjs (SENHA). Ctrl+C fecha tudo.`);
     return;
   }

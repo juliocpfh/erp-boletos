@@ -16,16 +16,16 @@ export const PASTA_DO_KIT = path.join(LOCAL, 'erp-boletos-kit');
 const versao = (dir) => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')).version || '0'; } catch { return null; } };
 const comparar = (a, b) => { const x = a.split('.').map(Number); const y = b.split('.').map(Number); for (let i = 0; i < 3; i += 1) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
 
-function cacheDoNpm() {
+function cacheDoNpm(perguntar) {
   const lista = [path.join(LOCAL, 'npm-cache'), path.join(os.homedir(), '.npm')];
-  try { lista.unshift(execSync('npm config get cache', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }).trim()); } catch { /* sem npm no caminho */ }
+  if (perguntar) try { lista.unshift(execSync('npm config get cache', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }).trim()); } catch { /* sem npm no caminho */ }
   return [...new Set(lista)];
 }
 
-function candidatos() {
+function candidatos(perguntar = false) {
   const out = [];
   if (process.env.KIT_PLAYWRIGHT) out.push(process.env.KIT_PLAYWRIGHT);
-  for (const cache of cacheDoNpm()) {
+  for (const cache of cacheDoNpm(perguntar)) {
     const npx = path.join(cache, '_npx');
     try { for (const d of fs.readdirSync(npx)) out.push(path.join(npx, d, 'node_modules', 'playwright')); } catch { /* sem cache */ }
   }
@@ -35,7 +35,9 @@ function candidatos() {
 
 /** O módulo do Playwright ({ chromium }) e de onde veio. */
 export async function carregarPlaywright({ instalar = true } = {}) {
-  let lista = candidatos().sort((a, b) => comparar(versao(b), versao(a)));
+  const achar = (perguntar) => candidatos(perguntar).sort((a, b) => comparar(versao(b), versao(a)));
+  let lista = achar(false);
+  if (!lista.length) lista = achar(true); // `npm config` leva mais de 1 s: só se não achou nos lugares de costume
   if (!lista.length && instalar) {
     console.log(`Playwright não encontrado: instalando ${VERSAO_PLAYWRIGHT} em ${PASTA_DO_KIT} (fora do Git, uma vez só)…`);
     fs.mkdirSync(PASTA_DO_KIT, { recursive: true });
@@ -47,6 +49,31 @@ export async function carregarPlaywright({ instalar = true } = {}) {
   const dir = lista[0];
   const mod = await import(pathToFileURL(path.join(dir, 'index.js')).href);
   return { pw: mod.default || mod, de: dir, versao: versao(dir) };
+}
+
+/** O esbuild.exe já baixado pelo npx (o mesmo de tools/gerar-offline.mjs), sem passar pelo npx, que leva alguns segundos. */
+export function acharEsbuild(numero) {
+  if (!WIN) return null;
+  for (const cache of cacheDoNpm(false)) {
+    const npx = path.join(cache, '_npx');
+    let pastas = [];
+    try { pastas = fs.readdirSync(npx); } catch { continue; }
+    for (const d of pastas) {
+      const dir = path.join(npx, d, 'node_modules', '@esbuild', 'win32-x64');
+      if (versao(dir) === numero && fs.existsSync(path.join(dir, 'esbuild.exe'))) return path.join(dir, 'esbuild.exe');
+    }
+  }
+  return null;
+}
+
+/** O .exe do navegador sem janela do Playwright (chromium_headless_shell, o mais novo), se já foi baixado, ou null: mesmo motor do Edge e do Chrome, abre bem mais rápido. */
+export function navegadorLeve() {
+  if (!WIN || process.env.KIT_NAVEGADOR) return null;
+  const pasta = path.join(LOCAL, 'ms-playwright');
+  try {
+    return fs.readdirSync(pasta).filter((d) => d.startsWith('chromium_headless_shell-')).sort((a, b) => Number(b.split('-')[1]) - Number(a.split('-')[1]))
+      .map((d) => path.join(pasta, d, 'chrome-headless-shell-win64', 'chrome-headless-shell.exe')).find((x) => fs.existsSync(x)) || null;
+  } catch { return null; }
 }
 
 /** Opções do launch: o Edge ou o Chrome instalado (channel) ou o Chromium baixado pelo Playwright. */
